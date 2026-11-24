@@ -433,7 +433,7 @@ export class EurekaBrowser extends HTMLElement {
       if (next) { e.preventDefault(); for (const c of controls) c.tabIndex = c === next ? 0 : -1; next.focus(); }
       return;
     }
-    if (row && target === row && e.key === 'ArrowRight') { // into the row's actions, like moving to the next cell (KEY-B2)
+    if (row && target === row && e.key === 'ArrowRight' && !MENU_MODES.has(this.#store.getState().view.mode)) { // into the row's actions, like moving to the next cell (KEY-B2); tiles have no inline toolbar, so ArrowRight moves across (KEY-B1a)
       const first = row.querySelector<HTMLElement>('[data-row-actions] a, [data-row-actions] button');
       if (first) { e.preventDefault(); first.focus(); }
       return;
@@ -447,6 +447,7 @@ export class EurekaBrowser extends HTMLElement {
     const folder = row?.dataset.kind === 'folder' ? this.#folderAt(row.dataset.path) : undefined; // a subfolder item (02 HTML-62)
     const rows = this.#rows();
     const index = row ? rows.indexOf(row) : -1;
+    const tiles = MENU_MODES.has(state.view.mode); // items laid out in two dimensions (KEY-B1a)
     let handled = true;
     switch (m.binding.action) {
       case 'toggleSourcePanel': this.#store.dispatch({ type: 'view/togglePanel' }); break;
@@ -478,13 +479,45 @@ export class EurekaBrowser extends HTMLElement {
         if (item && target === row && state.view.chooseMode === 'single') this.#store.dispatch({ type: 'selection/select', path: state.selection.selected === item.path ? null : item.path }); // Space selects in single mode (STATE-11)
         else if (item && target === row && state.view.chooseMode === 'multiple') this.#store.dispatch({ type: 'selection/toggle', path: item.path, checked: !(state.selection.inverted !== state.selection.checked.includes(item.path)) });
         else handled = false; break;
-      case 'nextRow': handled = this.#focusRow(rows[index + 1]); break;
-      case 'previousRow': handled = this.#focusRow(rows[index - 1]); break;
+      case 'nextRow': handled = this.#focusRow(tiles && row ? this.#tileNeighbour(row, rows, 'down') : rows[index + 1]); break;
+      case 'previousRow': handled = this.#focusRow(tiles && row ? this.#tileNeighbour(row, rows, 'up') : rows[index - 1]); break;
+      case 'itemRight': handled = tiles && !!row && target === row && this.#focusRow(this.#tileNeighbour(row, rows, 'right')); break;
+      case 'itemLeft': handled = tiles && !!row && target === row && this.#focusRow(this.#tileNeighbour(row, rows, 'left')); break;
       case 'firstRow': handled = this.#focusRow(rows[0]); break;
       case 'lastRow': handled = this.#focusRow(rows[rows.length - 1]); break;
       default: handled = false;
     }
     if (handled) { e.preventDefault(); e.stopPropagation(); }
+  }
+
+  /**
+   * The tile drawn next to `from` in a direction (05 KEY-B1a). Thumb, grid and masonry lay rows out in two dimensions, and
+   * masonry's column fallback runs DOM order down a column, so neighbours come from the drawn boxes, not the DOM index.
+   * Up/down take the nearest tile overlapping this one's column, then the one most nearly centred on it; left/right take
+   * the nearest column, then the tile whose middle is closest to this one's, so moving across a masonry layout lands at the
+   * same height. Nothing further counts (the bottom of a masonry column, the short last row of a grid): at an edge the
+   * arrow does nothing, as in the ARIA grid pattern.
+   */
+  #tileNeighbour(from: HTMLTableRowElement, rows: HTMLTableRowElement[], dir: 'up' | 'down' | 'left' | 'right'): HTMLTableRowElement | undefined {
+    const a = from.getBoundingClientRect();
+    const midX = (r: DOMRect) => (r.left + r.right) / 2;
+    const midY = (r: DOMRect) => (r.top + r.bottom) / 2;
+    const slack = 1; // sub-pixel layout
+    let best: HTMLTableRowElement | undefined;
+    let bestScore = [Infinity, Infinity];
+    for (const row of rows) {
+      if (row === from) continue;
+      const b = row.getBoundingClientRect();
+      if (!b.width && !b.height) continue; // not laid out
+      const vertical = dir === 'down' || dir === 'up';
+      const gap = dir === 'down' ? b.top - a.bottom : dir === 'up' ? a.top - b.bottom : dir === 'right' ? b.left - a.right : a.left - b.right;
+      if (gap < -slack) continue; // not on that side
+      if (vertical && !(b.left < a.right - slack && b.right > a.left + slack)) continue; // another column
+      if (!vertical && Math.abs(midY(b) - midY(a)) > Math.max(a.height, b.height)) continue; // another row
+      const score = [Math.round(gap), vertical ? Math.abs(midX(b) - midX(a)) : Math.abs(midY(b) - midY(a))];
+      if (score[0]! < bestScore[0]! || (score[0] === bestScore[0] && score[1]! < bestScore[1]!)) { best = row; bestScore = score; }
+    }
+    return best;
   }
 
   #focusRow(row: HTMLTableRowElement | undefined): boolean {

@@ -175,7 +175,9 @@ DOM order is the reading order and the tab order.
   mode, and `aria-describedby` pointing at a visually-hidden sentence of
   usage instructions ("Use the up and down arrow keys to move between
   items, the right arrow key for an item's actions, and Enter to
-  choose."). Rationale: the rows are one tab stop navigated with arrow
+  choose."; in the thumb, grid and masonry modes "Use the arrow keys to
+  move between items, Shift+F10 for an item's actions, and Enter to
+  choose.", 05 KEY-B1a). Rationale: the rows are one tab stop navigated with arrow
   keys (HTML-63, 05 KEY-B1/B2), which is the ARIA grid pattern; screen
   readers switch to focus mode on a grid so those keys reach the browser
   rather than the virtual cursor, and the description tells first-time
@@ -213,7 +215,8 @@ DOM order is the reading order and the tab order.
   single mode's thumbnail modes at Level 1+ the radio is visually hidden
   and the selected tile is ringed instead, 06 A11Y-56): the current row
   `tabindex="0"`, all others `tabindex="-1"`, Arrow Up/Down move between
-  rows. v2 gave every row `tabindex="0"`; v3 adopts roving tabindex so a
+  rows (in thumb, grid and masonry all four arrows move between the
+  drawn tiles, 05 KEY-B1a). v2 gave every row `tabindex="0"`; v3 adopts roving tabindex so a
   5,000 row listing is one tab stop.
 - **HTML-64** Each row's id is `{p}row__{cssSafe(filename)}`, a valid
   HTML id (the prefix defaults to `eureka__`, so it starts with a letter).

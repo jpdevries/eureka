@@ -45,6 +45,24 @@ around it.
   (HTML-60) and carries a one-sentence description of these keys. v2 gave
   every row `tabindex="0"`; v3 trades Tab-per-row for the arrow keys so a
   5,000-item listing stays one stop.
+- **KEY-B1a** In the thumb, grid and masonry modes the rows are drawn
+  in two dimensions, so all four arrow keys move, by what is drawn
+  rather than by DOM order: ArrowUp/ArrowDown (KEY-25/26) to the nearest
+  tile above or below that overlaps the focused tile's column,
+  ArrowLeft/ArrowRight (KEY-33/32) to the nearest tile beside it,
+  preferring the one whose middle is closest to the focused tile's (so
+  moving across a masonry layout keeps its height). At an edge the key
+  does nothing, as in the ARIA grid pattern; Home/End still go to the
+  first/last item in sort order. Directions are visual, so they need no
+  mirroring under `dir="rtl"`. ArrowRight therefore does not enter a
+  row toolbar in these modes (there is none; HTML-71 puts the actions
+  in the row menu, KEY-29), and the shortcuts reference (KEY-A5) lists
+  KEY-32/33 instead of the toolbar movement. Through 3.0.0-alpha.1 the
+  tiles kept the table's Up/Down-by-DOM-order movement: in masonry's
+  column fallback (04 LAY-34) that walked down one column and jumped to
+  the top of the next, in grid ArrowDown moved sideways, and
+  ArrowLeft/ArrowRight did nothing (found in VQA, multiple choice in
+  masonry).
 - **KEY-B2** From a focused row, Tab moves into that row's actions
   toolbar (when visible), then out of the listing. The toolbar is a single
   tab stop with a roving tabindex: ArrowLeft/ArrowRight move between its

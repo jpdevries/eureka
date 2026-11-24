@@ -290,6 +290,28 @@ const data = {
       "v2": []
     },
     {
+      "id": "KEY-32",
+      "action": "itemRight",
+      "scope": "row",
+      "keys": [
+        "ArrowRight"
+      ],
+      "v2": [],
+      "when": "thumb, grid or masonry layout",
+      "notes": "Moves to the item drawn to the right (KEY-B1a); in table and list ArrowRight enters the row's actions (KEY-B2)"
+    },
+    {
+      "id": "KEY-33",
+      "action": "itemLeft",
+      "scope": "row",
+      "keys": [
+        "ArrowLeft"
+      ],
+      "v2": [],
+      "when": "thumb, grid or masonry layout",
+      "notes": "Moves to the item drawn to the left (KEY-B1a)"
+    },
+    {
       "id": "KEY-27",
       "action": "firstRow",
       "scope": "row",

@@ -226,6 +226,13 @@ describe('enhanced render (02)', () => {
     expect(open).toContain('<kbd>Alt</kbd>+<kbd>0</kbd></span> to <span class="eureka__chord"><kbd>Alt</kbd>+<kbd>9</kbd>');
     expect(open).not.toContain('Create a file'); // no createFile handler configured
     expect(open).not.toContain('context menu');
+    expect(open).toContain('Into the item'); // table: ArrowRight enters the toolbar (KEY-B2)
+    expect(open).not.toContain('Item to the right');
+    const tiles = instance({ ...ctx, state: { ...ctx.state, view: { ...ctx.state.view, mode: 'masonry' }, dialog: { kind: 'shortcuts' } } }).value;
+    expect(tiles).toContain('<th scope="row">Item to the right</th>'); // tiles: every arrow moves (05 KEY-B1a)
+    expect(tiles).toContain('<th scope="row">Item to the left</th>');
+    expect(tiles).not.toContain('Into the item');
+    expect(tiles).toContain('id="eureka__listing-help">Use the arrow keys to move between items, Shift+F10');
   });
   it('renders the request locale from a catalog and embeds it for the element (09 I18N-12)', () => {
     const catalog = { 'media.contents': '[Media Content]', 'listing.caption': '[Contents of {cd}]' };

@@ -5,6 +5,8 @@ import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
 import { row, folderRow } from './row.js';
 
+const TILE_MODES = new Set(['thumb', 'grid', 'masonry']); // laid out in two dimensions: every arrow key moves (05 KEY-B1a)
+
 const COLUMNS: Array<{ key: string; sort?: SortBy; label: string; cls: string }> = [
   { key: 'media', label: 'media', cls: 'eureka__th-media' },
   { key: 'name', sort: 'filename', label: 'name', cls: 'eureka__th-filename' },
@@ -57,7 +59,7 @@ export function listing(ctx: Ctx): Raw {
   // Level 1+: the rows are a keyboard widget (arrow keys, one tab stop), which ARIA calls a grid (02 HTML-60). Screen readers
   // switch to focus mode on a grid, so the arrow keys reach the browser instead of the virtual cursor.
   const grid = level > 0 ? raw(` role="grid" aria-describedby="${ids.id('listing-help')}"${multiple ? ' aria-multiselectable="true"' : ''}`) : '';
-  const help = level > 0 ? html`<p class="visually-hidden" id="${ids.id('listing-help')}">${t('listing.instructions')}</p>` : '';
+  const help = level > 0 ? html`<p class="visually-hidden" id="${ids.id('listing-help')}">${t(TILE_MODES.has(state.view.mode) ? 'listing.instructionsTiles' : 'listing.instructions')}</p>` : '';
   return html`${help}<table class="eureka__table" id="${ids.id('table')}" data-count="${files.length}"${grid}>
     <caption class="visually-hidden" id="${ids.id('caption')}">${t('listing.caption', { cd: state.listing.path })}, ${t('listing.count', { n: files.length })}</caption>
     ${header(ctx)}

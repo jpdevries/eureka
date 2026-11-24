@@ -26,6 +26,9 @@ describe('keymap', () => {
     expect(km.match(ev('3', { alt: true }), { inRow: false, inTextField: false })).toMatchObject({ binding: { action: 'setSource' }, arg: '3' });
     expect(km.match(ev('Delete'), { inRow: true, inTextField: false })?.binding.action).toBe('deleteItem');
     expect(km.match(ev('Delete'), { inRow: false, inTextField: false })).toBeNull();
+    expect(km.match(ev('ArrowRight'), { inRow: true, inTextField: false })?.binding.action).toBe('itemRight'); // across the tiles (05 KEY-B1a)
+    expect(km.match(ev('ArrowLeft'), { inRow: true, inTextField: false })?.binding.action).toBe('itemLeft');
+    expect(km.match(ev('ArrowLeft'), { inRow: false, inTextField: false })).toBeNull();
     expect(km.match(ev('n', { alt: true }), { inRow: false, inTextField: true })).toBeNull();
     expect(km.match(ev('/'), { inRow: false, inTextField: true })).toBeNull();
     expect(km.match(ev('/'), { inRow: false, inTextField: false })?.binding.action).toBe('focusFilter');

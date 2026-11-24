@@ -224,6 +224,54 @@ test('KEY-25..28 arrow keys move between rows with a roving tabindex', async ({ 
   await expect(page.locator('tr[tabindex="0"]')).toHaveCount(1);
 });
 
+for (const mode of ['thumb', 'grid', 'masonry']) {
+  test(`KEY-B1a in ${mode} all four arrows move between drawn tiles, and Space checks several`, async ({ page }) => {
+    v3only('two-dimensional tile navigation');
+    await openDirectory(page, 'assets/img/redwoods');
+    await page.getByRole('heading', { name: 'Browse Media Content' }).click();
+    await chooseModeRadio(page, 'multiple').check({ force: true });
+    await setView(page, mode);
+    const focused = () => page.locator('tbody tr[data-path]:focus');
+    // in the tbody's content box, since moving focus scrolls the listing (or the tbody itself) between measurements
+    const box = () => focused().evaluate((r) => {
+      const b = r.getBoundingClientRect(); const p = r.parentElement; const o = p.getBoundingClientRect();
+      const y = p.scrollTop - o.top; const x = p.scrollLeft - o.left;
+      return { top: b.top + y, bottom: b.bottom + y, left: b.left + x, right: b.right + x, path: r.dataset.path };
+    });
+    await rows(page).first().focus();
+    const start = await box();
+    await page.keyboard.press(' ');
+    await page.keyboard.press(chord('itemRight'));
+    const right = await box();
+    expect(right.path).not.toBe(start.path);
+    expect(right.left).toBeGreaterThanOrEqual(start.right - 1); // beside it
+    expect(right.top).toBeLessThan(start.bottom); // at the same height
+    expect(right.bottom).toBeGreaterThan(start.top);
+    await page.keyboard.press(' ');
+    await page.keyboard.press(chord('nextRow'));
+    const below = await box();
+    expect(below.top).toBeGreaterThanOrEqual(right.bottom - 1); // under it, in the same column
+    expect(below.left).toBeLessThan(right.right);
+    expect(below.right).toBeGreaterThan(right.left);
+    await page.keyboard.press(' ');
+    await page.keyboard.press(chord('previousRow'));
+    await expect(focused()).toHaveAttribute('data-path', right.path);
+    await page.keyboard.press(chord('itemLeft'));
+    await expect(focused()).toHaveAttribute('data-path', start.path);
+    await page.keyboard.press(chord('itemLeft')); // the edge: nowhere to go
+    await expect(focused()).toHaveAttribute('data-path', start.path);
+    await expect(page.locator('tbody tr[aria-selected="true"]')).toHaveCount(3);
+    await expect(page.locator('tbody tr[tabindex="0"]')).toHaveCount(1);
+  });
+}
+
+test('KEY-B1a ArrowRight still enters the row toolbar in table mode', async ({ page }) => {
+  v3only('two-dimensional tile navigation');
+  const row = await focusRow(page, 'schildpad.jpg');
+  await page.keyboard.press('ArrowRight');
+  await expect(row.locator('[data-row-actions] :is(a, button)').first()).toBeFocused();
+});
+
 test('HTML-63 the listing is a single tab stop', async ({ page }) => {
   baselineDefect('v2 gives every row tabindex="0"');
   await expect(page.locator('tbody tr[tabindex="0"]')).toHaveCount(1);

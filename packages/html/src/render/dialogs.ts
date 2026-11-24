@@ -89,6 +89,8 @@ function shortcuts(ctx: Ctx, footer: Raw): Raw {
   if (!config.allowDownload) hide.add('downloadItem');
   if (!config.allowChoose) { hide.add('chooseItem'); hide.add('chooseSingle'); }
   if (!config.allowChooseMultiple) { hide.add('chooseMultiple'); hide.add('invertSelection'); hide.add('toggleItemChecked'); }
+  const tiles = ['thumb', 'grid', 'masonry'].includes(ctx.state.view.mode); // 05 KEY-B1a: across the tiles; table and list have the toolbar instead (KEY-B2)
+  if (!tiles) { hide.add('itemRight'); hide.add('itemLeft'); }
   const chords = (keys: string[]) => keys.length > 4
     ? html`${chordLabel(keys[0]!, t, mac)} ${t('key.to')} ${chordLabel(keys[keys.length - 1]!, t, mac)}`
     : html`${keys.map((k, i) => html`${i ? html`<span class="eureka__chord-or">, </span>` : ''}${chordLabel(k, t, mac)}`)}`;
@@ -96,7 +98,7 @@ function shortcuts(ctx: Ctx, footer: Raw): Raw {
   const extra = html`<tr><th scope="row">${t('shortcut.rowActions')}</th><td>${chordLabel('ArrowRight', t, mac)}<span class="eureka__chord-or">, </span>${chordLabel('ArrowLeft', t, mac)}</td></tr>`; // KEY-B2 focus movement, not a keymap binding
   return html`<p>${t('shortcuts.intro')}</p>
     <table class="eureka__shortcuts"><caption>${t('shortcuts.scope.instance')}</caption><tbody>${rowsFor('instance')}</tbody></table>
-    <table class="eureka__shortcuts"><caption>${t('shortcuts.scope.row')}</caption><tbody>${rowsFor('row')}${extra}</tbody></table>
+    <table class="eureka__shortcuts"><caption>${t('shortcuts.scope.row')}</caption><tbody>${rowsFor('row')}${tiles ? '' : extra}</tbody></table>
     <section class="eureka__filter-syntax" aria-labelledby="${ctx.ids.id('filter-syntax')}"><h3 id="${ctx.ids.id('filter-syntax')}">${t('filter.syntax')}</h3><p>${t('filter.syntax.intro')}</p>
       <ul>${['type', 'ext', 'is', 'size', 'modified', 'created', 'pixels', 'location'].map((k) => html`<li><code>${k === 'pixels' ? 'width: height: px: min: orientation: ratio:' : k === 'location' ? 'has: near: within:' : k + ':'}</code> ${t('filter.q.' + k)}</li>`)}</ul></section>
     ${footer}`;
