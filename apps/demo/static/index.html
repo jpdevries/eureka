@@ -28,6 +28,8 @@
 </div>
 </main>
 <script type="module">
+  // Service workers need a secure context; until the host enforces HTTPS, move plain-HTTP visitors over.
+  if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace(`https:${location.href.slice(5)}`);
   // The element calls the API from its worker too, so both URLs are root-relative paths under wherever this page is hosted.
   const base = new URL('./', location.href).pathname;
   const el = document.querySelector('eureka-browser');
