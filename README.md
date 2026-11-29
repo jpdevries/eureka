@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/brand/wordmark.svg" alt="Eureka" width="420" height="96"></p>
 
-> **Eureka 3 is being built on the `v3` branch.** The plan is in
+> **This is Eureka 3, in alpha.** The plan is in
 > [docs/v3-modernization-plan.md](docs/v3-modernization-plan.md), the
 > framework-agnostic specification in [spec/](spec/README.md), the code
 > in [packages/](packages/) (`@mrktps/eureka-core`, `html`, `css`, `element`,
@@ -8,8 +8,10 @@
 > (`npm run demo`), the upgrade path in
 > [docs/migrating-from-v2.md](docs/migrating-from-v2.md), and the release
 > flow in [docs/releasing.md](docs/releasing.md). The packages are at
-> `3.0.0-alpha.1` and not yet on npm. Everything below
-> describes Eureka 2.0 (`release-2.0`), which remains the published
+> `3.0.0-alpha.1`; prereleases publish under npm's `alpha` tag
+> (`npm install @mrktps/eureka@alpha`). Everything below describes
+> Eureka 2.0, which lives on the [`release-2.0`](https://github.com/jpdevries/eureka/tree/release-2.0)
+> branch (last release tagged `v0.0.129`) and remains the published
 > `eureka-browser` package.
 
 # Eureka 🌲

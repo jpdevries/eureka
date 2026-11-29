@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [v3]
+    branches: [main, v3] # v3 only until that branch is retired (main is the default since 2026-11-28)
   pull_request:
-    branches: [v3]
+    branches: [main, v3]
 
 concurrency:
   group: ci-${{ github.ref }}

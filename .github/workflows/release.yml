@@ -1,11 +1,11 @@
 name: Version packages
 
-# Changesets flow, first half: on every push to v3 with pending changesets, open
+# Changesets flow, first half: on every push to main with pending changesets, open
 # or update the "Version packages" pull request. Publishing is a separate,
 # manually started workflow (publish.yml), so nothing reaches npm by accident.
 on:
   push:
-    branches: [v3]
+    branches: [main]
 
 concurrency: version-${{ github.ref }}
 

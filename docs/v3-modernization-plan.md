@@ -3,6 +3,9 @@
 Status: direction agreed 2026-11-01 (element-first, same repo on branch `v3`,
 PHP templates deferred, no JS masonry). Phase 1 (spec seed) is in progress
 under `spec/`.
+Branch: `main` is the default and carries v3 since 2026-11-28 (`v3`
+was the working branch until then; `release-2.0` keeps v2, tagged
+`v0.0.129`).
 Date: 2026-11-01. Baseline: `release-2.0` at v0.0.129 (last commit August 2017).
 
 ## 1. What v2 actually is

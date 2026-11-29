@@ -18,7 +18,7 @@
     "email": "mail@devries.jp",
     "url": "https://devries.jp/"
   },
-  "homepage": "https://github.com/mrktps/eureka/tree/v3/packages/core#readme",
+  "homepage": "https://github.com/mrktps/eureka/tree/main/packages/core#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mrktps/eureka.git",

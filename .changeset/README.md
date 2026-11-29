@@ -8,5 +8,5 @@ lockstep (one `fixed` group). See [docs/releasing.md](../docs/releasing.md).
   internal dependency ranges, `CHANGELOG.md` files.
 - `npm run release` builds and publishes what is not on npm yet.
 
-The `v3` line is in alpha pre-release mode (`pre.json`), so versions are
+The 3.x line is in alpha pre-release mode (`pre.json`), so versions are
 `3.0.0-alpha.N` until `npx changeset pre exit`.

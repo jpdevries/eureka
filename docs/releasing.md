@@ -1,7 +1,8 @@
 # Releasing Eureka 3
 
 The `@mrktps/eureka*` packages version together (a Changesets `fixed` group) and
-publish from the `v3` branch. Node 22, npm workspaces.
+publish from `main` (the default branch; `v3` was the working branch until
+2026-11-28 and `release-2.0` keeps Eureka 2, tagged `v0.0.129`). Node 22, npm workspaces.
 
 `@changesets/cli` is pinned to the 2.x line: 3.x moves applied changesets
 into `.changeset/pre/` during pre-release mode, which `changesets/action`
@@ -13,12 +14,12 @@ them; they feed the aggregated changelog when the line leaves alpha.
 
 1. Make the change, with its spec amendment and tests.
 2. `npx changeset` and describe it. Pick the bump for the group; while
-   `v3` is in alpha pre-release mode every bump produces the next
+   the 3.x line is in alpha pre-release mode every bump produces the next
    `3.0.0-alpha.N`.
 3. Commit the `.changeset/*.md` file with the change.
 
 CI (`.github/workflows/ci.yml`) runs on every push and pull request to
-`v3`: typecheck, unit tests, build, schema validation, a dry-run `npm pack`
+`main`: typecheck, unit tests, build, schema validation, a dry-run `npm pack`
 of every package, and the v3 conformance suite in Chromium, uploading the
 Playwright results on failure.
 
@@ -27,11 +28,11 @@ Playwright results on failure.
 Two workflows, so a push never publishes by itself:
 
 - `.github/workflows/release.yml` ("Version packages") runs on every push
-  to `v3`. With pending changesets it opens or updates the **Version
+  to `main`. With pending changesets it opens or updates the **Version
   packages** pull request (`npm run version-packages`: versions, internal
   dependency ranges, `CHANGELOG.md` files). Merging that PR lands the bump.
 - `.github/workflows/publish.yml` ("Publish to npm") is started by hand
-  from the Actions tab or with `gh workflow run publish.yml --ref v3`. It
+  from the Actions tab or with `gh workflow run publish.yml --ref main`. It
   typechecks, tests, builds, refuses to run while changesets are pending,
   then `changeset publish` releases every package whose version is not on
   npm yet (with provenance, tagged `alpha` while in pre mode) and pushes
