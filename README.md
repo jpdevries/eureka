@@ -1,11 +1,12 @@
 <p align="center"><img src="docs/brand/wordmark.svg" alt="Eureka" width="420" height="96"></p>
 
-> **This is Eureka 3, in alpha.** The plan is in
+> **This is Eureka 3, in alpha. [Try the live demo](https://jpdevries.github.io/eureka/)**, which runs
+> entirely in your browser. The plan is in
 > [docs/v3-modernization-plan.md](docs/v3-modernization-plan.md), the
 > framework-agnostic specification in [spec/](spec/README.md), the code
 > in [packages/](packages/) (`@mrktps/eureka-core`, `html`, `css`, `element`,
 > `react`, `server-node`), the demo site in [apps/demo/](apps/demo/README.md)
-> (`npm run demo`), the upgrade path in
+> (`npm run demo` locally; the static build is what the live demo serves), the upgrade path in
 > [docs/migrating-from-v2.md](docs/migrating-from-v2.md), and the release
 > flow in [docs/releasing.md](docs/releasing.md). The packages are at
 > `3.0.0-alpha.1`; prereleases publish under npm's `alpha` tag
@@ -19,7 +20,7 @@
 
 Eureka is a progressively enhanced flexible media browser. Connected to your media sources through a REST API, this accessible web component allows users to browse media sources, upload files, and choose media items.
 
-[🤗 Try the demo](https://eureka.markup.tips/). 
+[🤗 Try the Eureka 3 demo](https://jpdevries.github.io/eureka/). The Eureka 2 demo is no longer online.
 
 > With `eureka.js` users will be saying "I found it!" in no time.
 &emsp;&emsp;&mdash; [@mrktps](https://twitter.com/mrktps)
@@ -45,12 +46,11 @@ The Eureka Media Browser is pretty lightweight all things&nbsp;considered.
 | SVG Icons      | `7.88kB`      |
 | React Component | `75.83kB`    |
 
-[Have a gander at our Webpack Visualizer](https://eureka.markup.tips/assets/js/stats.html)&nbsp;👀 .
 
 ### 📄 HTML&ndash;first
 As a progressively enhanced web component, Eureka is functional HTML&ndash;first. This means that technically anything other than the initial HTML layer is a non&ndash;critical enhancement. Critical features supported by the HTML layer, such as browse, upload, and choose, are universally supported and do not depend on modern&nbsp;browsers, CSS styles, or&nbsp;script.
 
-😲 Take a gander at Eureka in the nued by waking our incredibly lightweight [raw HTML&nbsp;example](https://reacteureka.herokuapp.com/nued).
+😲 The v2 raw HTML example is no longer hosted. To see Eureka in the nued today, run Eureka 3's demo (`npm run demo`) and open `/browser/` with JavaScript turned off.
 
 We also encourage you to temporarily disable JavaScript in your browser and party with Eureka like it's&nbsp;1999.
 

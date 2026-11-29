@@ -445,6 +445,11 @@ Taken on 2026-11-01:
   into an editor). `npm run demo`; `.claude/launch.json` has a `demo`
   entry. The `@mrktps/eureka-css` and `@mrktps/eureka` package exports now
   expose `package.json`, which the server's asset helpers resolve.
+- Static demo (2026-11-28): `apps/demo/scripts/build-static.mjs` snapshots the
+  server over freshly seeded media and `apps/demo/static/sw.js` answers the API
+  in the browser, so the client-only page runs on GitHub Pages
+  (https://jpdevries.github.io/eureka/, published by `.github/workflows/pages.yml` on every
+  push to `main`). It replaces eureka.markup.tips, which no longer resolves.
 - `docs/migrating-from-v2.md`: migration notes for `eureka-browser` 0.0.x
   users (packages, mounting, options, shortcuts, markup, SSR, browser
   support).
