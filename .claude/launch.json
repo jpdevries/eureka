@@ -40,6 +40,20 @@
       ],
       "port": 3100,
       "url": "http://localhost:3100"
+    },
+    {
+      "name": "static-demo",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3104",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "apps/demo"
+      ],
+      "port": 3104
     }
   ]
 }

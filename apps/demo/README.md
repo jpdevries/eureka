@@ -31,8 +31,33 @@ start: SVG "photos" in several aspect ratios, logos, a Markdown file, a
 JSON file, a small PDF and a short WAV clip. It is deterministic. Use
 `npm run seed -- --force` to regenerate after experimenting.
 
+## Static demo (GitHub Pages)
+
+`npm run build:static` (after `npm run build` at the repo root) writes
+`dist-static/`, a version of the client-only page that needs no server, so
+it can be hosted on GitHub Pages. `.github/workflows/pages.yml` builds and
+publishes it on every push to `main`.
+
+- At build time `scripts/build-static.mjs` seeds fresh sample media, runs
+  `@mrktps/eureka-server` over it, and records every directory listing and
+  every file it serves (`demo-data.json`, `files/`). The library is the
+  real server's output: dimensions, previews and all.
+- In the browser `static/sw.js`, a service worker, answers the Eureka API
+  (`{base}api/media/`) and the media URLs (`{base}sources/`) from that
+  snapshot. Upload, rename, delete, new folder and zip download work.
+  Changes are kept in the visitor's Cache Storage until they press "Reset
+  the library" or a build ships a different library.
+- Sources: `library` (writable) and `gallery`, a read-only view of the
+  photos that shows a browse-only source.
+
+What it cannot show is the server-rendered page and the no-JavaScript form
+protocol; those need `server.mjs`. Preview locally by serving this
+directory with any static server and opening `/dist-static/`, for example
+`python3 -m http.server 3104 --directory apps/demo`.
+
 ## Files
 
 - `server.mjs` the site: static pages, the handler, the page renderer for `/browser/`
 - `build.mjs` esbuild for `src/react-demo.tsx` → `public/assets/js/react-demo.js` (gitignored), with the workspace packages aliased to their sources
 - `public/` the pages and `assets/demo.css`
+- `static/` the static demo's page and service worker; `scripts/build-static.mjs` builds it

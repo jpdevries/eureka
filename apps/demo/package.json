@@ -8,7 +8,8 @@
   "scripts": {
     "build": "node build.mjs",
     "seed": "node scripts/seed-media.mjs",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "build:static": "node scripts/build-static.mjs"
   },
   "dependencies": {
     "@mrktps/eureka-core": "3.0.0-alpha.1",

@@ -51,3 +51,4 @@ __snapshots__
 apps/demo/media
 apps/demo/public/assets/js
 apps/demo/.thumbnails/
+apps/demo/dist-static/

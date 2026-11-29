@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eureka 3 demo</title>
+<meta name="description" content="Eureka 3, the progressively enhanced media browser: a live demo running entirely in your browser.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/css/eureka.css">
+<link rel="stylesheet" href="assets/demo.css">
+<style>
+  .demo-static-note { margin: 0; padding: .5rem 1rem; font-size: .9rem; background: var(--demo-card); border-block-end: 1px solid var(--demo-border); }
+  .demo-static-note button { font: inherit; margin-inline-start: .5rem; padding: .15rem .6rem; min-block-size: 24px; border-radius: .3rem; border: 1px solid var(--demo-border); background: transparent; color: inherit; cursor: pointer; }
+  .demo-static-note button:focus-visible { outline: 2px solid var(--demo-accent); outline-offset: 2px; }
+  .demo-static-status { padding: 1rem; }
+</style>
+</head>
+<body class="demo-page demo-page--browser">
+<nav class="demo-nav" aria-label="Eureka"><a class="demo-brand" href="./">Eureka</a><ul><li><a href="https://github.com/jpdevries/eureka/tree/main/spec">Specification</a></li><li><a href="https://www.npmjs.com/package/@mrktps/eureka">npm</a></li></ul><a class="demo-nav-link" href="https://github.com/jpdevries/eureka">Source</a></nav>
+<p class="demo-static-note">This demo runs entirely in your browser: a service worker answers the Eureka API from sample media. Uploads, renames and deletes stay on this device.<button type="button" id="demo-reset">Reset the library</button></p>
+<main class="demo-main">
+<h1 class="visually-hidden">Eureka Media Browser</h1>
+<div id="root" class="eureka-root">
+  <eureka-browser storage-prefix="eureka_static__"></eureka-browser>
+  <p class="demo-static-status" id="demo-status" role="status"></p>
+  <noscript><p class="demo-static-status">This demo needs JavaScript. Eureka itself works without it when a server renders the page; see the <a href="https://github.com/jpdevries/eureka/tree/main/apps/demo">demo site</a>.</p></noscript>
+</div>
+</main>
+<script type="module">
+  // The element calls the API from its worker too, so both URLs are root-relative paths under wherever this page is hosted.
+  const base = new URL('./', location.href).pathname;
+  const el = document.querySelector('eureka-browser');
+  const status = document.getElementById('demo-status');
+  el.setAttribute('api', `${base}api/`);
+  el.setAttribute('assets', `${base}assets/`);
+  el.config = { callbacks: { choose: (items) => { status.textContent = `Chose ${[].concat(items).map((i) => i.path).join(', ')}`; } } };
+  el.addEventListener('eureka-error', (e) => console.error('eureka-error', e.detail));
+
+  async function controlled() {
+    if (navigator.serviceWorker.controller) return;
+    const reg = await navigator.serviceWorker.ready;
+    const taken = new Promise((resolve) => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+    reg.active?.postMessage({ type: 'claim' }); // first visit, or a hard reload that bypassed the worker
+    await taken;
+  }
+  async function boot() {
+    if (!('serviceWorker' in navigator)) { status.textContent = 'This demo needs service workers, which this browser does not offer here (a private window can turn them off).'; return; }
+    try {
+      await navigator.serviceWorker.register('./sw.js', { scope: './' });
+      await controlled();
+      status.remove();
+      await import('./assets/js/eureka-browser.js');
+    } catch (err) {
+      status.textContent = `The demo could not start: ${err?.message ?? err}`;
+      console.error(err);
+    }
+  }
+  document.getElementById('demo-reset').addEventListener('click', async () => {
+    const sw = navigator.serviceWorker?.controller;
+    if (!sw) return location.reload();
+    const done = new Promise((resolve) => navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'reset-done') resolve(); }));
+    sw.postMessage({ type: 'reset' });
+    await done;
+    location.reload();
+  });
+  boot();
+</script>
+</body>
+</html>
