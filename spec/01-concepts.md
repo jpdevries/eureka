@@ -97,7 +97,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `headers` | `{}` | Extra request headers for every API call |
 | `endpoints.i18n` | `{assetsBasePath}js/i18n/locales/` | Where locale catalogs are fetched from |
 | `assetsBasePath`, `iconSVG` | `"./assets/"`, `img/icons.svg` | Icon sprite location |
-| `intervals.fetchDirectoryContents` | `false` | Poll the listing every n ms (`false` off) |
+| `intervals.fetchDirectoryContents` | `false` | Poll the listing every n ms (`false` off), refreshing it in place (07 STATE-22); at least 1000 |
 | `intervals.updateSourceTree` | `false` | Poll the tree every n ms |
 | `intervals.searchBarPlaceholder` | `false` | Rotate the filter placeholder every n ms |
 | `callbacks.choose(items)` | required for Choose | Receives one entry (single) or an array (multiple) |

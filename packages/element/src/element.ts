@@ -114,7 +114,8 @@ export class EurekaBrowser extends HTMLElement {
     await this.#loadDirectory(sid, path);
   }
   setView(mode: ViewMode): void { if (this.#started && VIEW_MODES.includes(mode)) this.#store.dispatch({ type: 'view/setMode', mode }); }
-  async refresh(): Promise<void> { if (!this.#started) return; const s = this.#store.getState().listing; if (s.source !== null) await this.#loadDirectory(s.source, s.path); }
+  /** Re-fetches the current folder in place: rows, filter, focus and selection stay (07 STATE-22). */
+  async refresh(): Promise<void> { await this.#refresh(false); }
   /** Choose the effective selection (single: focused item; multiple: checked items). */
   choose(): void { this.#choose(); }
 
@@ -200,6 +201,8 @@ export class EurekaBrowser extends HTMLElement {
     if (looksStructured(state.view.filter) && !getFilterCompiler()) void this.#loadFilterParser(); // a remembered or hydrated query (10 PERF-29)
     const every = config.intervals.searchBarPlaceholder;
     if (typeof every === 'number' && every > 0) { const t = setInterval(() => { this.#placeholderIndex++; this.#queueRender(); }, Math.max(every, 50)); this.#timers.add(t as unknown as ReturnType<typeof setTimeout>); } // 02 HTML-40a
+    const poll = config.intervals.fetchDirectoryContents;
+    if (typeof poll === 'number' && poll > 0) { const t = setInterval(() => { if (!this.#store.getState().dialog && document.visibilityState !== 'hidden') void this.#refresh(false); }, Math.max(poll, 1000)); this.#timers.add(t as unknown as ReturnType<typeof setTimeout>); } // 07 STATE-22
 
     if (init?.listing) this.#store.dispatch({ type: 'listing/records', records: this.#recordsFor(init.listing.entries, locale) });
     if (config.welcome && (config.alwaysWelcome || !persisted.welcomed)) this.#notify(this.#t('welcomeToEureka'), 'info', { sticky: true, learnMore: config.learnMore, id: 'welcome' }); // the renderer adds the hints checkbox and the ? hint (02 HTML-96)
@@ -394,6 +397,7 @@ export class EurekaBrowser extends HTMLElement {
     switch (el.dataset.action) {
       case 'toggle-panel': this.#store.dispatch({ type: 'view/togglePanel' }); break;
       case 'shortcuts': this.#openDialog('shortcuts', undefined, el); break;
+      case 'refresh': void this.#refresh(true); break; // 02 HTML-11b; aria-disabled while one runs, which #refresh ignores
       case 'play': { const p = el.dataset.path; if (p) this.#toggleAnimation(p); break; }
       case 'host': this.#runHostAction(el.dataset.hostAction, el.dataset.path); break; // 07 STATE-50a; a choose-bar button has no data-path (bulk)
       case 'menu': { const row = el.closest<HTMLTableRowElement>('tr[data-path]'); if (row) { const r = el.getBoundingClientRect(); this.#openContextMenu(row, { x: r.right, y: r.bottom + 4, align: 'end' }); } break; } // the tile menu (02 HTML-71a) drops from its button
@@ -538,6 +542,7 @@ export class EurekaBrowser extends HTMLElement {
       case 'createFile': { const h = this.#config.handlers.createFile; const r = h?.(state.listing.source ?? '', state.listing.path); if (r?.onClick) r.onClick(state.listing.source ?? '', state.listing.path); else if (r?.href) window.open(r.href, r.target ?? '_self'); else handled = false; break; }
       case 'focusFilter': { const f = this.#filterInput(); if (f) { f.focus(); f.select(); } else handled = false; break; }
       case 'goToFolder': { const f = this.querySelector<HTMLInputElement>('input[name="eureka__goto"]'); if (f) { f.focus(); f.select(); } else handled = false; break; } // 05 KEY-B6a
+      case 'refresh': if (state.listing.source !== null) void this.#refresh(true); else handled = false; break; // 05 KEY-B6b
       case 'sortAscending': this.#setSort(undefined, 'ascending'); break;
       case 'sortDescending': this.#setSort(undefined, 'descending'); break;
       case 'sortBy': if (m.arg) this.#setSort(m.arg as SortBy); else handled = false; break;
@@ -974,6 +979,38 @@ export class EurekaBrowser extends HTMLElement {
       if (this.#store.getState().listing.requestId !== requestId) return;
       this.#store.dispatch({ type: 'listing/failed', error: this.#t('listing.failed', { cd: p, error: errorMessage(err) }) });
       this.#fail(this.#t('listing.failed', { cd: p, error: errorMessage(err) }), err);
+    }
+  }
+
+  /**
+   * Refresh in place (07 STATE-22): no navigate, so rows, filter, sort, focus and selection stay. `announce` (the button and its
+   * shortcut) says so in the status region; `refresh()` and polling stay quiet, since nothing was asked for. After a failed load
+   * it loads the folder again; while one runs or the folder is still loading it does nothing.
+   */
+  async #refresh(announce: boolean): Promise<void> {
+    if (!this.#started) return;
+    const l = this.#store.getState().listing;
+    if (l.source === null || l.refreshing || l.status === 'loading' || l.status === 'idle') return;
+    if (l.status === 'error') { await this.#loadDirectory(l.source, l.path); return; }
+    const at = { source: l.source, path: l.path };
+    this.#store.dispatch({ type: 'listing/refreshing' });
+    try {
+      const { result } = await this.#engine.request({ type: 'listDirectory', source: at.source, path: at.path });
+      if (!this.#stillHere(at)) return; // navigated meanwhile: that navigation's listing wins (STATE-20)
+      // A focused row the new listing lacks hands focus to the row that took its place, as after a delete (05 KEY-B3, KEY-B6b).
+      const active = document.activeElement;
+      const row = active instanceof Element && this.contains(active) ? active.closest<HTMLTableRowElement>('tbody > tr[data-path]') : null;
+      const index = row ? this.#rows().indexOf(row) : -1;
+      this.#store.dispatch({ type: 'listing/loaded', source: at.source, path: at.path, entries: result.entries, records: result.records });
+      if (row && index >= 0 && !result.entries.some((x) => x.path === row.dataset.path)) {
+        this.#focusNext = () => { const rows = this.#rows(); return rows[Math.min(index, rows.length - 1)] ?? this.querySelector<HTMLElement>('.eureka__empty-row [role="status"]'); };
+      }
+      if (announce) this.#announce(`${this.#t('refresh.done', { cd: at.path })} ${this.#t('listing.count', { n: selectVisibleFiles(this.#store.getState()).length })}`);
+      void this.#ensureTreePath(at.source, at.path);
+    } catch (err) {
+      if (!this.#stillHere(at)) return;
+      this.#store.dispatch({ type: 'listing/refreshFailed' });
+      this.#fail(this.#t('listing.failed', { cd: at.path, error: errorMessage(err) }), err);
     }
   }
 

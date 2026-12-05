@@ -24,7 +24,7 @@ interface State {
   config: Config;                                   // 01 §3, frozen after init
   sources: { all: Source[]; current: SourceId | null; status: Status };
   tree:    { bySource: Record<SourceId, TreeNode[]>; open: string[]; status: Status };
-  listing: { source: SourceId | null; path: string; entries: Entry[]; status: Status; error?: string; receivedAt?: number };
+  listing: { source: SourceId | null; path: string; entries: Entry[]; status: Status; error?: string; receivedAt?: number; refreshing?: boolean };
   selection: { focused: string | null; selected: string | null; checked: string[]; inverted: boolean };
   view:    { mode: 'table'|'thumb'|'grid'|'list'|'masonry'; sort: { by: 'filename'|'dimensions'|'fileSize'|'editedOn'; dir: 'ascending'|'descending' };
              filter: string; panelOpen: boolean; chooseMode: 'single'|'multiple'; fullscreen: boolean;
@@ -109,6 +109,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 | `directory/navigate {source?, path}` | set `listing.source/path`, `status: loading`; clear selection, filter and `dialog`; keep sort and mode |
 | `listing/loaded {source, path, entries}` | ignored unless it matches the current `listing` request; set entries, `status: ready` |
 | `listing/failed {error}` | `status: error`, push a danger notification |
+| `listing/refreshing` · `listing/refreshFailed` | set / clear `listing.refreshing`; entries, focus and selection stay (STATE-22) |
 | `view/setMode {mode}` · `view/setSort {by?, dir?}` · `view/setFilter {text}` · `view/togglePanel {open?}` · `view/setChooseMode {mode}` · `view/setFullscreen {on}` | set the field; `setSort` keeps the other half (v2 lost `dir`, KEY-10 defect); switching to single clears `checked` and `inverted` |
 | `selection/focus {path|null}` | set `focused` |
 | `selection/select {path|null}` | set `selected` (single mode, STATE-11) |
@@ -130,6 +131,19 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   (delete removes the row immediately) and pessimistic where it is not
   (rename waits for the server's listing). A failed optimistic mutation
   restores the entry and raises an alert.
+- **STATE-22** A refresh (02 HTML-11b, 05 KEY-B6b, `refresh()`, and
+  each tick of `intervals.fetchDirectoryContents`) re-fetches the
+  current folder without navigating: `listing/refreshing` sets
+  `listing.refreshing` and keeps entries, status, filter, sort, focus,
+  selection and dialog; no `eureka-navigate` fires. The answer arrives as
+  `listing/loaded` (STATE-20 still applies), which clears `refreshing`
+  and keeps `selected`, `checked` and `focused` only for paths still in
+  the listing. A failed refresh (`listing/refreshFailed`) clears
+  `refreshing` and raises the danger notification but keeps the rows, so
+  a passing network fault does not empty the view. A refresh while one
+  runs, or while the listing is still loading, does nothing; one after a
+  failed load (status `error`) loads the folder again. A poll tick is
+  also skipped while a dialog is open or the document is hidden.
 
 ## 5. Persistence
 
@@ -194,7 +208,8 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   backend. This replaces v2's "decorated actions".
 - **STATE-52** The element exposes imperative methods mirroring the
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
-  `refresh()`, `choose()`, and a read-only `state` getter.
+  `refresh()` (in place, STATE-22), `choose()`, and a read-only `state`
+  getter.
 - **STATE-53** Location in the URL (issue #101). With `history` on (01;
   the `history` attribute or option, off by default, Level 1+), the
   element keeps its place in the page's own URL, for hosts that run the

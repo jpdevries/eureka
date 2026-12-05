@@ -31,6 +31,33 @@ describe('store', () => {
     expect(s.sources.current).toBe(0);
     expect(s.listing.source).toBe(0);
   });
+  it('refreshes in place: rows, filter, focus and selection stay, and paths gone from the new listing drop out (STATE-22)', () => {
+    let s = loaded();
+    s = reduce(s, { type: 'view/setChooseMode', mode: 'multiple' });
+    s = reduce(s, { type: 'selection/focus', path: 'd/a.jpg' });
+    s = reduce(s, { type: 'selection/toggle', path: 'd/a.jpg', checked: true });
+    s = reduce(s, { type: 'selection/toggle', path: 'd/b.jpg', checked: true });
+    s = reduce(s, { type: 'view/setFilter', text: 'jpg' });
+    const before = s.listing.requestId;
+    s = reduce(s, { type: 'listing/refreshing' });
+    expect(s.listing).toMatchObject({ status: 'ready', refreshing: true, requestId: before });
+    expect(s.listing.entries.length).toBe(4);
+    expect(s.view.filter).toBe('jpg');
+    expect(s.selection).toMatchObject({ focused: 'd/a.jpg', checked: ['d/a.jpg', 'd/b.jpg'] });
+    expect(reduce(s, { type: 'listing/refreshing' })).toBe(s); // one at a time
+    s = reduce(s, { type: 'listing/loaded', source: 0, path: 'd', entries: entries.filter((e) => e.path !== 'd/a.jpg') });
+    expect(s.listing).toMatchObject({ status: 'ready', refreshing: false });
+    expect(s.selection).toMatchObject({ focused: null, checked: ['d/b.jpg'] });
+    expect(s.view.filter).toBe('jpg');
+  });
+  it('a failed refresh keeps the rows; navigating cancels the refreshing flag (STATE-22)', () => {
+    let s = reduce(loaded(), { type: 'listing/refreshing' });
+    s = reduce(s, { type: 'listing/refreshFailed' });
+    expect(s.listing).toMatchObject({ status: 'ready', refreshing: false });
+    expect(s.listing.entries.length).toBe(4);
+    s = reduce(reduce(s, { type: 'listing/refreshing' }), { type: 'directory/navigate', path: 'd/sub' });
+    expect(s.listing.refreshing).toBe(false);
+  });
   it('drops stale listings and clears selection on navigate', () => {
     let s = loaded();
     s = reduce(s, { type: 'selection/focus', path: 'd/a.jpg' });
