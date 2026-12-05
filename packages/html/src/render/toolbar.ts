@@ -106,6 +106,17 @@ export function gotoField(ctx: Ctx): Raw {
   return html`<div class="eureka__goto">${level === 0 ? inner : html`<form action="#" data-form="goto">${inner}</form>`}</div>`;
 }
 
+/**
+ * Refresh (02 HTML-11b): re-fetches the current folder in place (07 STATE-22). Level 1+ only; at Level 0 a reload or the
+ * directory selector's Set does it. While a refresh runs the button is aria-disabled (it stays focusable) and its icon turns.
+ */
+export function refreshButton(ctx: Ctx): Raw {
+  const { state, t, ids, level } = ctx;
+  if (level === 0) return html``;
+  const busy = !!state.listing.refreshing;
+  return html`<div class="eureka__refresh-wrapper"><button type="button" id="${ids.id('refresh')}" class="${classes({ eureka__refresh: true, 'eureka__refresh--busy': busy })}" data-action="refresh" title="${t('refresh.label')}"${attr('aria-disabled', busy ? 'true' : null)}${keyshortcuts(ctx, 'refresh')}>${icon(ctx, 'refresh')}${hidden(t('refresh.name', { cd: state.listing.path }))}${kbdHint(ctx, 'refresh')}</button></div>`;
+}
+
 export function uploadControl(ctx: Ctx): Raw {
   const { state, t, ids, level } = ctx;
   if (!selectCan(state).upload) return html``;
@@ -137,6 +148,7 @@ export function toolbar(ctx: Ctx): Raw {
     ${toggle}
     ${open ? '' : directorySelector(ctx)}
     ${gotoField(ctx)}
+    ${refreshButton(ctx)}
     ${sort}
     ${open ? '' : uploadControl(ctx)}
     ${chooser}

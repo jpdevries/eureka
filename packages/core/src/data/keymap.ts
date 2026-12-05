@@ -124,6 +124,16 @@ const data = {
       "notes": "Focuses the Go to folder input (02 HTML-11a, 05 KEY-B6a); Finder's Shift+Command+G is the browser's Find Previous"
     },
     {
+      "id": "KEY-07b",
+      "action": "refresh",
+      "scope": "instance",
+      "keys": [
+        "Alt+Shift+R"
+      ],
+      "v2": [],
+      "notes": "Re-fetches the current folder in place (02 HTML-11b, 05 KEY-B6b, 07 STATE-22); Control+R and F5 reload the page"
+    },
+    {
       "id": "KEY-08",
       "action": "sortAscending",
       "scope": "instance",

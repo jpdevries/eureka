@@ -63,7 +63,9 @@ Events (07 STATE-50): `eureka-choose` (`detail.items`), `eureka-close`,
 `eureka-navigate` (`detail.{source, path}`), `eureka-error`
 (`detail.{message, cause}`), `eureka-statechange` (`detail.state`, once
 per render). Methods (STATE-52): `navigate(source, path)`,
-`setView(mode)`, `refresh()`, `choose()`; `state` and `store` getters.
+`setView(mode)`, `refresh()` (re-fetches the current folder in place,
+keeping filter, focus and selection; STATE-22), `choose()`; `state` and
+`store` getters.
 
 Host actions (01 CON-12a): register your own verbs on the rows and the
 choose bar. Each is a real button in the row toolbar and the row menu,
