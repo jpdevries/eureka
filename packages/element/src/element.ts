@@ -59,6 +59,9 @@ export class EurekaBrowser extends HTMLElement {
   #placeholderIndex = 0; // which filter example the placeholder shows (02 HTML-40a)
   #filterChunk: Promise<void> | null = null; // the side-loaded query parser (10 PERF-29)
   #thumbObserver: IntersectionObserver | null = null;
+  #chooseBar: HTMLElement | null = null; // 04 LAY-15a: measured into --eureka-choose-bar-block-size
+  #chooseBarObserver: ResizeObserver | null = null;
+  #revealFocused = false; // a keyboard move to reveal again once the render that follows it has laid out
   #mediaBound = new WeakSet<Element>();
   #contextOrigin: { x: number; y: number } | null = null; // pointer position for engines without anchor positioning
   #contextDismiss: AbortController | null = null;
@@ -121,6 +124,7 @@ export class EurekaBrowser extends HTMLElement {
 
   #teardown(): void {
     this.#thumbObserver?.disconnect(); this.#thumbObserver = null;
+    this.#chooseBarObserver?.disconnect(); this.#chooseBarObserver = null; this.#chooseBar = null;
     for (const url of this.#textThumbs.values()) URL.revokeObjectURL(url);
     this.#textThumbs.clear(); this.#thumbPending.clear();
     this.#contextDismiss?.abort(); this.#contextDismiss = null; this.#contextTarget = null;
@@ -280,6 +284,7 @@ export class EurekaBrowser extends HTMLElement {
     this.#markLoadedMedia();
     this.#syncAnimations();
     this.#observeTextPlaceholders();
+    this.#observeChooseBar();
     if (this.#contextTarget && !this.#menu()) this.#closeContextMenu(false); // the row left the listing
     const dialog = this.querySelector<HTMLDialogElement>('dialog.eureka__modal');
     if (dialog && !dialog.open) { try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); } }
@@ -292,6 +297,12 @@ export class EurekaBrowser extends HTMLElement {
       if ((!active || active === document.body || !this.contains(active)) && opener.isConnected && opener instanceof HTMLElement) opener.focus();
     }
     if (!dialog) this.#dialogOpener = null;
+    if (this.#revealFocused) {
+      // The render after a keyboard move can grow the row (its actions, 04 LAY-21) or make the choose bar stick (LAY-15a): reveal it again.
+      this.#revealFocused = false;
+      const active = document.activeElement;
+      if (active instanceof HTMLTableRowElement && this.contains(active)) active.scrollIntoView({ block: 'nearest' });
+    }
     const announcer = this.querySelector('[data-announcer]');
     if (announcer && announcer.textContent !== this.#announcement) announcer.textContent = this.#announcement;
     if (this.#dragging) this.#applyDragging(true);
@@ -564,7 +575,23 @@ export class EurekaBrowser extends HTMLElement {
     if (!row) return false;
     row.focus();
     row.scrollIntoView({ block: 'nearest' });
+    this.#revealFocused = true;
+    this.#queueRender();
     return true;
+  }
+
+  /** 04 LAY-15a: rows keep clear of the stuck choose bar by its measured block size (WCAG 2.4.11). */
+  #observeChooseBar(): void {
+    const bar = this.querySelector<HTMLElement>(':scope > .eureka > .eureka__choose-bar');
+    if (bar === this.#chooseBar) return;
+    this.#chooseBar = bar;
+    this.#chooseBarObserver ??= new ResizeObserver(() => {
+      const b = this.#chooseBar;
+      if (b) this.style.setProperty('--eureka-choose-bar-block-size', `${Math.ceil(b.getBoundingClientRect().height)}px`);
+    });
+    this.#chooseBarObserver.disconnect();
+    if (bar) this.#chooseBarObserver.observe(bar);
+    else this.style.setProperty('--eureka-choose-bar-block-size', '0px'); // no bar (no choose or close callback): rows need no room below them
   }
 
   // ---- drag and drop, paste (HTML-34, Level 2) -----------------------------------------

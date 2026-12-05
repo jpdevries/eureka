@@ -48,6 +48,52 @@ Narrow (`< 40em`):
   single row of icon radios.
 - **LAY-15** Notifications become a sticky bar at the top of the instance
   (`position: sticky; top: 0`).
+- **LAY-15a** The choose bar (02 §2 item 7) sticks to the bottom of the
+  instance's scroll container (`position: sticky; bottom: 0`) while it can
+  act: at Level 1+ while its Choose button is enabled (something is
+  chosen, which is also the only time the bulk Download and Delete
+  buttons exist), at Level 0 while an item's radio is checked. Otherwise
+  it stays in flow after the path bar, as before. A stuck bar covers rows,
+  so it earns that room only when choosing is one tap away; with nothing
+  chosen the only live control is Cancel, which a phone user rarely needs
+  mid-listing and still reaches at the end. Sticking never adds height,
+  so the switch moves nothing else.
+  - Below 40em it is always opaque (`--bg-color`), with `.5rem` of block
+    padding and a `--border-color` rule on its top edge (a real border,
+    so forced colors keep it), stuck or not, so rows never show through
+    it and starting to stick changes nothing but its offset.
+  - Focus Not Obscured (WCAG 2.4.11): below 40em every row and every
+    control in a row (Level 0 focuses the radios) has a
+    `scroll-margin-block-end` of the bar's block size plus `1rem`, so a
+    focus move or `scrollIntoView({ block: 'nearest' })` (arrow
+    navigation) stops with the focused row clear of the bar. The `1rem`
+    also covers the root's own padding when the root is the scroll
+    container (a sticky box is inset by its scroll container's padding;
+    scroll margins are not). The margin applies whether or not the bar
+    sticks: gating it on the bar's state needs a `:has()` on the instance
+    with every row as its subject, which restyles every row on each
+    insertion (a 5,000-row load went from 15 s to over 90 s), and a
+    margin with nothing to clear only stops a row a little higher. The
+    element measures the bar into `--eureka-choose-bar-block-size` on the
+    host (`0px` when it renders no bar) and, after a keyboard move,
+    reveals the row again once the render that follows has laid out (its
+    actions row, LAY-21, or the bar starting to stick, can move it);
+    without script (Level 0) the stylesheet reserves room for two
+    wrapped lines of buttons.
+  - The bar sticks to its nearest scrolling ancestor: the viewport when
+    the page scrolls (LAY-02), or the root when `.eureka-root--fill` or a
+    host bounds it. Below 40em the instance never shrinks to a bounded
+    root (`flex-shrink: 0` on the root's child): it keeps its stacked
+    height and the root scrolls it whole, so the bar's sticky range is
+    the whole listing. A host that bounds the root's block size (a
+    modal, a fixed panel) MUST let it scroll below 40em
+    (`overflow: auto`): `overflow: hidden` there clips the stacked
+    listing out of reach. A host whose root grows with the page MUST NOT
+    give it `hidden` or `auto` (use `clip` if it must clip), because
+    either makes the root the scroll container, and the bar (and
+    LAY-15's) would stick to a box that never scrolls.
+  - Wide layout is unchanged: the listing body scrolls (LAY-12) and the
+    bar is always in view (LAY-10).
 
 ## 3. Rows as grids
 

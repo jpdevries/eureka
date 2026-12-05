@@ -969,9 +969,15 @@ go-ahead before code.
   the loaded tree and a fetch of the branch for deeper paths (11 MS-43).
   An unknown path is a notification, not an error state.
 - **Choose bar in reach on phones** ([#110](https://github.com/jpdevries/eureka/issues/110)).
-  On a long listing at phone width the choose bar sits after the last row.
-  Make it sticky at the bottom of the instance under 04's narrow layout,
-  without covering the focused row (WCAG 2.4.11).
+  On a long listing at phone width the choose bar sat after the last row.
+  **Landed** as 04 LAY-15a: below 40em the bar sticks to the bottom of the
+  instance's scroll container while it can act (Choose enabled at Level
+  1+, a radio checked at Level 0), and rows and their controls carry a
+  `scroll-margin-block-end` of the bar's measured height, so arrowing
+  never hides the focused row under it (WCAG 2.4.11). On the way it fixed two
+  narrow-width faults in bounded roots: the instance no longer shrinks to a
+  modal or `--fill` root and overflows it, and the demo's modal root
+  scrolls (`overflow: auto`) instead of clipping the listing out of reach.
 - **Prefetch the next listing** ([#71](https://github.com/jpdevries/eureka/issues/71)).
   Optional and off by default: fetch a folder's listing into the cache
   when its row or tree node has had focus or hover for a moment, within

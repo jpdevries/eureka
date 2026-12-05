@@ -19,7 +19,7 @@ body.demo-page { background: var(--demo-bg); color: var(--demo-fg); font: 400 1r
 .demo-prose h1 { font-family: var(--eureka-brand-font); font-weight: 900; letter-spacing: 0.03em; }
 .demo-nav-link { margin-inline-start: auto; }
 .demo-main { display: flex; flex-direction: column; flex: 1 1 auto; min-block-size: 0; }
-.demo-page--browser .eureka-root { flex: 1 1 auto; min-block-size: 0; display: flex; flex-direction: column; overflow: hidden; }
+.demo-page--browser .eureka-root { flex: 1 1 auto; min-block-size: 0; display: flex; flex-direction: column; overflow: clip; } /* clip, not hidden: below 40em the page scrolls, and a hidden root would catch the sticky bars (04 LAY-15a) */
 @media (min-width: 40em) { html, body.demo-page--browser, body.demo-page--browser .demo-main { block-size: 100%; } }
 .demo-prose { max-inline-size: 46rem; padding: 1.5rem 1rem 3rem; margin-inline: auto; inline-size: 100%; box-sizing: border-box; }
 .demo-prose h1 { font-size: 2rem; line-height: 1.15; margin: .5rem 0 1rem; }
@@ -36,7 +36,7 @@ body.demo-page { background: var(--demo-bg); color: var(--demo-fg); font: 400 1r
 /* react page */
 .demo-app { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 auto; min-block-size: 0; }
 @media (min-width: 60em) { .demo-app { grid-template-columns: minmax(0, 1fr) 20rem; } }
-.demo-app .eureka-root { display: flex; flex-direction: column; min-block-size: 24rem; overflow: hidden; }
+.demo-app .eureka-root { display: flex; flex-direction: column; min-block-size: 24rem; overflow: clip; }
 @media (min-width: 60em) { .demo-app .eureka-root { min-block-size: 0; } }
 .demo-side { padding: 1rem; border-inline-start: 1px solid var(--demo-border); background: var(--demo-card); overflow: auto; font-size: .95rem; }
 .demo-side h2 { font-size: 1rem; margin: 0 0 .5rem; }
@@ -58,7 +58,7 @@ body.demo-page { background: var(--demo-bg); color: var(--demo-fg); font: 400 1r
 .demo-editor button.primary { background: var(--demo-accent); border-color: var(--demo-accent); color: #fff; }
 dialog.demo-modal { inline-size: min(96vw, 72rem); block-size: min(92vh, 48rem); padding: 0; border: 1px solid var(--demo-border); border-radius: .75rem; background: var(--demo-bg); color: var(--demo-fg); }
 dialog.demo-modal::backdrop { background: #0008; }
-dialog.demo-modal .eureka-root { block-size: 100%; display: flex; flex-direction: column; overflow: hidden; }
+dialog.demo-modal .eureka-root { block-size: 100%; display: flex; flex-direction: column; overflow: auto; } /* bounded: the root scrolls the stacked layout below 40em (04 LAY-15a) */
 .demo-preview img { max-inline-size: 100%; block-size: auto; }
 .visually-hidden { position: absolute !important; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .demo-choose-result { display: block; margin: .5rem 1rem; padding: .5rem .75rem; border: 1px solid #2f3b45; border-radius: .25rem; background: #141a20; color: #e6edf3; font: .9rem/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
