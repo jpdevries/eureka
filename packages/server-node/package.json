@@ -20,14 +20,14 @@
     "email": "mail@devries.jp",
     "url": "https://devries.jp/"
   },
-  "homepage": "https://github.com/mrktps/eureka/tree/main/packages/server-node#readme",
+  "homepage": "https://github.com/jpdevries/eureka/tree/main/packages/server-node#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mrktps/eureka.git",
+    "url": "git+https://github.com/jpdevries/eureka.git",
     "directory": "packages/server-node"
   },
   "bugs": {
-    "url": "https://github.com/mrktps/eureka/issues"
+    "url": "https://github.com/jpdevries/eureka/issues"
   },
   "type": "module",
   "main": "./dist/index.js",

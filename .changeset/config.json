@@ -3,7 +3,7 @@
   "changelog": [
     "@changesets/changelog-github",
     {
-      "repo": "mrktps/eureka"
+      "repo": "jpdevries/eureka"
     }
   ],
   "commit": false,

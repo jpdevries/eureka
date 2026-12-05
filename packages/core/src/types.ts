@@ -158,7 +158,7 @@ export const defaultConfig: Config = Object.freeze({
   emphasisFocusedMediaItem: true,
   welcome: true,
   alwaysWelcome: false,
-  learnMore: 'https://github.com/mrktps/eureka',
+  learnMore: 'https://github.com/jpdevries/eureka',
   headers: {},
   endpoints: {},
   assetsBasePath: './assets/',
