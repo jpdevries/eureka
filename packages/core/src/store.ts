@@ -1,5 +1,5 @@
 // The instance store (07). Pure transitions, no framework, no effects.
-import { ancestors, normalizePath, parentPath } from './paths.js';
+import { ancestors, joinPath, normalizePath, parentPath } from './paths.js';
 import { visibleFiles, visibleFolders } from './sort-filter.js';
 import type { FilterContext } from './filter-examples.js';
 import { filterCompilerVersion, looksStructured } from './filter-registry.js';
@@ -13,8 +13,9 @@ export interface State {
   /** `selected` is the single-mode selection (STATE-11): Space or a click on an item sets it; Enter or Choose commits it. */
   selection: { focused: string | null; selected: string | null; checked: string[]; inverted: boolean };
   view: { mode: ViewMode; sort: Sort; filter: string; panelOpen: boolean; chooseMode: ChooseMode; fullscreen: boolean; hints: boolean };
-  pending: { uploading: boolean; deleting: string[]; renaming: string | null; creating: boolean; cropping: boolean };
-  dialog: null | { kind: DialogKind; target?: string; input?: string };
+  pending: { uploading: boolean; deleting: string[]; renaming: string | null; moving: string[]; creating: boolean; cropping: boolean };
+  /** `target` is the one item of a row action; `targets` the items of a bulk move or copy (02 HTML-90b); `input` the dialog field's text. */
+  dialog: null | { kind: DialogKind; target?: string; targets?: string[]; input?: string };
   notifications: Notification[];
   locale: { tag: string; catalogStatus: Status };
 }
@@ -54,8 +55,11 @@ export type Event =
   | { type: 'items/renaming'; path: string }
   | { type: 'items/renamed'; from: string; to: string; entries: Entry[] }
   | { type: 'items/renameFailed'; error: string }
+  | { type: 'items/moving'; paths: string[]; to: string; copy?: boolean } // 02 HTML-91a, 11 MS-06a; pessimistic (STATE-21)
+  | { type: 'items/moved'; paths: string[]; to: string; copy?: boolean; entries?: Entry[] }
+  | { type: 'items/moveFailed'; paths: string[]; error: string; entries?: Entry[] }
   | { type: 'directory/created'; path: string }
-  | { type: 'dialog/open'; kind: DialogKind; target?: string }
+  | { type: 'dialog/open'; kind: DialogKind; target?: string; targets?: string[] }
   | { type: "dialog/close" }
   | { type: 'dialog/input'; value: string }
   | { type: 'notification/push'; message: string; kind?: 'info' | 'danger'; sticky?: boolean; learnMore?: string; id?: string }
@@ -91,7 +95,7 @@ export function initialState({ config, locale = config.lang ?? 'en', persisted, 
     listing: { source, path, entries: [], records: {}, status: 'idle', requestId: 0, ...(hydrated?.listing ?? {}) },
     selection: { focused: null, selected: null, checked: [], inverted: false },
     view,
-    pending: { uploading: false, deleting: [], renaming: null, creating: false, cropping: false },
+    pending: { uploading: false, deleting: [], renaming: null, moving: [], creating: false, cropping: false },
     dialog: null,
     notifications: [],
     locale: { tag: locale, catalogStatus: locale.toLowerCase().startsWith('en') ? 'ready' : 'idle' }
@@ -193,6 +197,33 @@ export function reduce(s: State, e: Event): State {
       listing: { ...s.listing, entries: e.entries },
       selection: { ...s.selection, focused: s.selection.focused === e.from ? e.to : s.selection.focused, checked: s.selection.checked.map((p) => (p === e.from ? e.to : p)) } };
     case 'items/renameFailed': return { ...s, pending: { ...s.pending, renaming: null } };
+    case 'items/moving': return { ...s, pending: { ...s.pending, moving: [...new Set([...s.pending.moving, ...e.paths])] } };
+    case 'items/moved': { // 07 §4: the server's listing, the selection without what left, the tree following a moved or copied folder
+      const done = new Set(e.paths);
+      const moving = s.pending.moving.filter((p) => !done.has(p));
+      const entries = e.entries ?? (e.copy ? s.listing.entries : s.listing.entries.filter((x) => !done.has(x.path)));
+      const sel = s.selection;
+      const selection = e.copy ? sel : { ...sel, focused: sel.focused && done.has(sel.focused) ? null : sel.focused, selected: sel.selected && done.has(sel.selected) ? null : sel.selected, checked: sel.checked.filter((p) => !done.has(p)) };
+      const src = String(s.listing.source);
+      let tree = s.tree;
+      const nodes = s.tree.bySource[src];
+      if (nodes) {
+        let next = nodes, open = s.tree.open;
+        for (const p of e.paths) {
+          const from = normalizePath(p);
+          if (!findTreeNode(next, from)) continue;
+          const moved = transferTreeNode(next, from, normalizePath(e.to), !!e.copy);
+          next = moved.nodes;
+          if (!e.copy) open = open.map((o) => (o === from || o.startsWith(from + '/') ? moved.path + o.slice(from.length) : o));
+        }
+        tree = { ...s.tree, bySource: { ...s.tree.bySource, [src]: next }, open };
+      }
+      return { ...s, pending: { ...s.pending, moving }, listing: { ...s.listing, entries }, selection, tree, dialog: null };
+    }
+    case 'items/moveFailed': {
+      const failed = new Set(e.paths);
+      return { ...s, pending: { ...s.pending, moving: s.pending.moving.filter((p) => !failed.has(p)) }, listing: e.entries ? { ...s.listing, entries: e.entries } : s.listing };
+    }
     case 'directory/created': {
       const p = normalizePath(e.path), parent = parentPath(p), name = p.slice(p.lastIndexOf('/') + 1);
       const src = String(s.listing.source);
@@ -207,7 +238,7 @@ export function reduce(s: State, e: Event): State {
         : s.listing.entries;
       return { ...s, tree, listing: { ...s.listing, entries }, pending: { ...s.pending, creating: false }, dialog: null };
     }
-    case 'dialog/open': return { ...s, dialog: { kind: e.kind, ...(e.target !== undefined ? { target: e.target } : {}) } };
+    case 'dialog/open': return { ...s, dialog: { kind: e.kind, ...(e.target !== undefined ? { target: e.target } : {}), ...(e.targets ? { targets: [...e.targets] } : {}) } };
     case 'dialog/close': return s.dialog === null ? s : { ...s, dialog: null };
     case 'dialog/input': return s.dialog === null ? s : { ...s, dialog: { ...s.dialog, input: e.value } };
     case 'notification/push': {
@@ -271,7 +302,8 @@ export function selectCan(s: State): Readonly<Required<MutationCapabilities>> {
     upload: c.allowUploads && sourceAllows(src, 'upload'),
     createDirectory: sourceAllows(src, 'createDirectory'),
     rename: c.allowRename && sourceAllows(src, 'rename'),
-    delete: c.allowDelete && sourceAllows(src, 'delete')
+    delete: c.allowDelete && sourceAllows(src, 'delete'),
+    move: c.allowMove && sourceAllows(src, 'move')
   };
 }
 
@@ -285,6 +317,29 @@ export function findTreeNode(nodes: TreeNode[], cd: string): TreeNode | undefine
   }
   return undefined;
 }
+/**
+ * The tree after the folder at `from` was moved (or copied) into `to` (07 §4, 11 MS-06a): a move takes the node out and
+ * puts it, with its loaded branch and every path rewritten, under `to`; a copy adds an unloaded node there (11 MS-43).
+ * `to` gains the node only where its children are loaded; an unloaded `to` will list it when opened. Returns the new path.
+ */
+export function transferTreeNode(nodes: TreeNode[], from: string, to: string, copy: boolean): { nodes: TreeNode[]; path: string } {
+  const node = findTreeNode(nodes, from);
+  const path = joinPath(to, from.slice(from.lastIndexOf('/') + 1));
+  if (!node) return { nodes, path };
+  const rebase = (n: TreeNode): TreeNode => ({ ...n, cd: path + normalizePath(n.cd).slice(from.length), ...(n.children ? { children: n.children.map(rebase) } : {}) });
+  const placed: TreeNode = copy ? { name: node.name, cd: path } : rebase(node);
+  const without = (ns: TreeNode[]): TreeNode[] => ns.filter((n) => normalizePath(n.cd) !== from).map((n) => (n.children && (from + '/').startsWith(normalizePath(n.cd) + '/') ? { ...n, children: without(n.children) } : n));
+  const insert = (ns: TreeNode[]): TreeNode[] => (ns.some((n) => normalizePath(n.cd) === path) ? ns : [...ns, placed].sort((a, b) => a.name.localeCompare(b.name)));
+  const base = copy ? nodes : without(nodes);
+  if (to === '/') return { nodes: insert(base), path };
+  const add = (ns: TreeNode[]): TreeNode[] => ns.map((n) => {
+    const ncd = normalizePath(n.cd);
+    if (ncd === to) return n.children ? { ...n, children: insert(n.children) } : n;
+    return n.children && (to + '/').startsWith(ncd + '/') ? { ...n, children: add(n.children) } : n;
+  });
+  return { nodes: add(base), path };
+}
+
 /** `nodes` with the children of the node at `cd` replaced; other branches untouched. */
 export function graftBranch(nodes: TreeNode[], cd: string, children: TreeNode[]): TreeNode[] {
   return nodes.map((n) => {

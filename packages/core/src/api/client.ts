@@ -14,6 +14,10 @@ export interface EurekaApi {
   upload(source: SourceId, path: string, files: Iterable<File> | FormData, opts?: RequestOptions): Promise<Entry[]>;
   createDirectory(source: SourceId, path: string, opts?: RequestOptions): Promise<Entry[] | true>;
   rename(source: SourceId, path: string, name: string, opts?: RequestOptions): Promise<Entry[]>;
+  /** Move the item at `path` into the folder `to` of the same source (11 MS-06a); the listing of the directory it was in. */
+  move(source: SourceId, path: string, to: string, opts?: RequestOptions): Promise<Entry[]>;
+  /** Copy the item at `path` into the folder `to` of the same source (11 MS-06a); the listing of the directory it is in. */
+  copy(source: SourceId, path: string, to: string, opts?: RequestOptions): Promise<Entry[]>;
   remove(source: SourceId, path: string, opts?: RequestOptions): Promise<Entry[] | true>;
   removeMany(source: SourceId, cd: string, filenames: string[], opts?: RequestOptions): Promise<Entry[]>;
   /** URL and form fields for the bulk zip download; the UI submits it as a form so the browser handles the download. */
@@ -70,6 +74,8 @@ export function createRestApi({ basePath = '/', headers = {}, fetch: f = globalT
     upload: (source, path, files, o) => call<unknown>('POST', url(`sources/${encodeURIComponent(String(source))}`, dirParam(path)), { body: toFormData(files), ...o }).then(asEntries),
     createDirectory: (source, path, o) => call<Entry[] | true>('PUT', url(`sources/${encodeURIComponent(String(source))}`, dirParam(path)), o).then((x) => (Array.isArray(x) ? x : true)),
     rename: (source, path, name, o) => call<unknown>('PUT', url(`sources/${encodeURIComponent(String(source))}`, { ...dirParam(path), name }), o).then(asEntries),
+    move: (source, path, to, o) => call<unknown>('PUT', url(`sources/${encodeURIComponent(String(source))}`, { ...dirParam(path), to: normalizePath(to) }), o).then(asEntries),
+    copy: (source, path, to, o) => call<unknown>('PUT', url(`sources/${encodeURIComponent(String(source))}`, { ...dirParam(path), to: normalizePath(to), copy: 'true' }), o).then(asEntries),
     remove: (source, path, o) => call<Entry[] | true>('DELETE', url(`sources/${encodeURIComponent(String(source))}`, dirParam(path)), o).then((x) => (Array.isArray(x) ? x : true)),
     removeMany(source, cd, filenames, o) {
       const fd = new FormData();

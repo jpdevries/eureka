@@ -939,14 +939,34 @@ go-ahead before code.
   itself. A paired one carries `captionFor` and its row says "Captions
   (English) for clip.mp4". Hosts that want a tidy view set
   `hideCaptionFiles`. `is:caption` and `has:captions` find them in the
-  filter. Renaming or deleting a video does not carry its sidecars yet
-  (with #137).
+  filter. Moving, copying and renaming a video carry its sidecars since
+  #137 (11 MS-06b); deleting one does not, on purpose.
 - **Move and copy** ([#137](https://github.com/jpdevries/eureka/issues/137)).
   An API operation (copy, and move as copy plus delete where the store has
   no rename), a `move` capability (01 CON-04), and a "Move to…" dialog
   that picks a folder from the tree, so the feature never depends on a
   pointer. Dragging a row onto a tree folder is the Level 2 shortcut
-  (Option to copy, as in Finder).
+  (Option to copy, as in Finder). **Landed:** the API is `PUT
+  ?path=…&to=…[&copy=true]`, one source only (11 MS-06a): nothing is
+  overwritten (409), a folder never goes into itself or a move to where
+  it is (400). Every driver does it natively: filesystem rename and
+  recursive copy, S3 CopyObject per key plus one DeleteObjects (keeping
+  a marker-less folder it empties), WebDAV MOVE/COPY with `Overwrite: F`,
+  Drive one parents patch and `files.copy` with folders rebuilt. The
+  handler carries a video's caption sidecars on move, copy and rename
+  (MS-06b), which closes the gap #123 left; deleting a video still
+  leaves them, on purpose. UI (02 HTML-68, HTML-90b, HTML-91a): Move to…
+  and Copy to… on rows, in the row menu and as bulk buttons, shortcuts
+  `Alt+Shift+M` and `Alt+Shift+Y` (05 KEY-23a/b; C stays free for host
+  actions), one dialog with a destination field (the Go to folder
+  completion, fetching cut-off branches) and the loaded tree as a native
+  radio group, invalid folders disabled with the reason in the label;
+  focus after a move as after a delete (KEY-B3a), the result announced.
+  Level 2 (HTML-91b): rows are draggable onto tree folders and folder
+  rows, Option copies; the dialog is the accessible path, so drop
+  targets carry no ARIA (`aria-dropeffect` is deprecated). Level 0 has
+  none of it, as it has no rename or delete. Option `allowMove`
+  (attribute `no-move`, React `noMove`).
 - **Location in the URL** ([#101](https://github.com/jpdevries/eureka/issues/101)).
   Opt-in for hosts that run the browser as a page rather than in a modal:
   the current source and path, and the focused item, in the query string

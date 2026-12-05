@@ -282,6 +282,28 @@ const data = {
       ]
     },
     {
+      "id": "KEY-23a",
+      "action": "moveItem",
+      "scope": "row",
+      "keys": [
+        "Alt+Shift+M"
+      ],
+      "v2": [],
+      "when": "move is offered (01 CON-04)",
+      "notes": "Opens Move to… for the focused item (02 HTML-91a)"
+    },
+    {
+      "id": "KEY-23b",
+      "action": "copyItem",
+      "scope": "row",
+      "keys": [
+        "Alt+Shift+Y"
+      ],
+      "v2": [],
+      "when": "move is offered (01 CON-04)",
+      "notes": "Opens Copy to… for the focused item (02 HTML-91a); Alt+Shift+C is left to hosts (the demo's Copy URL)"
+    },
+    {
       "id": "KEY-24",
       "action": "toggleItemChecked",
       "scope": "row",

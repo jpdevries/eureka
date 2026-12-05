@@ -114,6 +114,16 @@
   .eureka__modal-panel input[type="text"] { inline-size: 100%; }
   .eureka__modal-panel .flex-bar > .growable { flex: 1 1 0; }
   .eureka__modal label.dangerous { color: var(--dangerous); }
+  /* Move to… / Copy to… (02 HTML-91a): the folder picker scrolls inside the dialog; radios indent by depth */
+  .eureka__move-modal .eureka__folder-picker { margin: 0; padding: 0.25rem 0.5rem 0.5rem; border: 1px solid var(--very-subtle); border-radius: 0.25rem; min-inline-size: 0; }
+  .eureka__move-modal .eureka__folder-picker legend { padding-inline: 0.25rem; }
+  .eureka__folder-picker__list { max-block-size: min(16rem, 40vh); overflow: auto; }
+  .eureka__folder-picker__item { display: flex; align-items: center; gap: 0.4rem; padding-inline-start: calc(var(--depth, 0) * 1.25rem); min-block-size: 24px; } /* WCAG 2.5.8 */
+  .eureka__folder-picker__item input { margin: 0; flex: none; accent-color: var(--active); }
+  .eureka__folder-picker__item input:disabled + label { color: var(--subtle); }
+  /* Drag to move (02 HTML-91b): the folder a dragged row would land in */
+  .eureka .eureka__drop-target { outline: 2px dashed var(--active); outline-offset: -2px; background: color-mix(in srgb, var(--active) 12%, transparent); }
+  .eureka .eureka__row[draggable="true"] { -webkit-user-drag: element; }
   /* shortcuts reference (05 KEY-A5) */
   .eureka__modal.eureka__shortcuts-modal { inline-size: min(40rem, 92vw); max-block-size: 90vh; }
   .eureka__shortcuts-modal .eureka__modal-panel { max-block-size: calc(90vh - 2 * var(--border-width, 1px)); overflow: auto; box-sizing: border-box; }

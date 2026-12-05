@@ -143,6 +143,16 @@ export class DriveClient {
     return this.json<DriveFile>('PATCH', `${this.api}/files/${encodeURIComponent(id)}?${this.common({ fields: this.FIELDS })}`, { headers: { 'content-type': 'application/json' }, body: JSON.stringify(metadata) });
   }
 
+  /** Move a file or folder from one parent to another (one metadata patch; the id stays, 11 MS-06a). */
+  async move(id: string, fromParent: string, toParent: string): Promise<DriveFile> {
+    return this.json<DriveFile>('PATCH', `${this.api}/files/${encodeURIComponent(id)}?${this.common({ addParents: toParent, removeParents: fromParent, fields: this.FIELDS })}`, { headers: { 'content-type': 'application/json' }, body: '{}' });
+  }
+
+  /** Copy a file (not a folder: Drive copies none) into `parentId` under `name`. */
+  async copy(id: string, parentId: string, name: string): Promise<DriveFile> {
+    return this.json<DriveFile>('POST', `${this.api}/files/${encodeURIComponent(id)}/copy?${this.common({ fields: this.FIELDS })}`, { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, parents: [parentId] }) });
+  }
+
   /**
    * Fetch a thumbnail by its link. The link is a signed URL on another host, so the bearer token is deliberately not
    * sent; null when Google says it has expired or gone (the caller refreshes the file's metadata and tries once more).

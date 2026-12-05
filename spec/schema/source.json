@@ -41,6 +41,10 @@
         "delete": {
           "type": "boolean"
         },
+        "move": {
+          "type": "boolean",
+          "description": "Move and copy items within the source (11 MS-06a)."
+        },
         "location": {
           "type": "boolean",
           "description": "Entries may carry `location` and the location filter qualifiers are live (01 CON-05)."

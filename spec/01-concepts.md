@@ -84,6 +84,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `doDragNDrop` | `true` | Drop area and drop-on-listing (Level 2) |
 | `allowRename` | `true` | Rename action and dialog |
 | `allowDelete` | `true` | Delete action and bulk delete |
+| `allowMove` | `true` | Move to… and Copy to… on rows, in the row menu and as bulk actions, and dragging rows onto folders (CON-04, 02 HTML-91a); Level 1+ only |
 | `confirmBeforeDelete` | `false` | Confirm dialog before deleting |
 | `allowDownload` | `true` | Download action on rows |
 | `allowDownloadMultiple` | `true` | Bulk zip download |
@@ -107,8 +108,9 @@ defaults live in `schema/config.json`; the table is the human index.
 | `api` | REST client | Optional adapter replacing the REST calls (07 §7); supersedes v2 "decorated actions" |
 
 - **CON-04** A source MAY declare `capabilities` (`upload`,
-  `createDirectory`, `rename`, `delete`; a field left out means allowed;
-  schema `source.json`). What the instance offers for the current source
+  `createDirectory`, `rename`, `delete`, `move`; a field left out means
+  allowed; schema `source.json`; `move` covers moving and copying items
+  within the source, 11 MS-06a). What the instance offers for the current source
   is the instance option AND the source capability: `allowDelete: true`
   with a source whose `delete` is `false` shows no Delete control, bulk
   delete, context menu entry or shortcut, in Level 0 as in Level 2. The

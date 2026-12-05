@@ -1,6 +1,6 @@
 // An in-memory WebDAV server for tests: PROPFIND Depth 0/1 (multistatus with a rotating namespace prefix, so the parser's
 // tolerance is exercised), GET with Range, PUT, MKCOL (405 exists / 409 no parent), MOVE (Overwrite: F → 412),
-// DELETE (collections whole), basic auth, a read-only switch, and a Nextcloud-shaped preview endpoint.
+// COPY (Depth: infinity), DELETE (collections whole), basic auth, a read-only switch, and a Nextcloud-shaped preview endpoint.
 import http from 'node:http';
 
 export interface FakeDavNode { collection: boolean; data: Buffer; contentType: string; modified: Date; etag: string }
@@ -83,6 +83,14 @@ export async function startFakeDav(base = '/remote.php/dav/files/jp/Photos'): Pr
       const dest = norm(decodeURIComponent(new URL(String(req.headers.destination), url).pathname));
       if (nodes.has(dest) && String(req.headers.overwrite ?? 'T').toUpperCase() === 'F') { res.writeHead(412); return res.end(); }
       for (const [k, v] of [...nodes.entries()]) if (k === p || k.startsWith(p + '/')) { nodes.delete(k); nodes.set(dest + k.slice(p.length), v); }
+      res.writeHead(201); return res.end();
+    }
+    if (req.method === 'COPY') { // RFC 4918 9.8: a collection whole with Depth: infinity
+      if (!node) { res.writeHead(404); return res.end(); }
+      const dest = norm(decodeURIComponent(new URL(String(req.headers.destination), url).pathname));
+      if (nodes.has(dest) && String(req.headers.overwrite ?? 'T').toUpperCase() === 'F') { res.writeHead(412); return res.end(); }
+      if (node.collection && String(req.headers.depth ?? 'infinity') !== 'infinity') { res.writeHead(400); return res.end(); }
+      for (const [k, v] of [...nodes.entries()]) if (k === p || k.startsWith(p + '/')) nodes.set(dest + k.slice(p.length), { ...v, data: Buffer.from(v.data), etag: `"e${++etags}"` });
       res.writeHead(201); return res.end();
     }
     if (req.method === 'DELETE') {

@@ -48,12 +48,12 @@ try {
 // example hydration state and events
 check('example state', 'state.json', { view: { mode: 'grid', sort: { by: 'fileSize', dir: 'descending' }, filter: '', panelOpen: true, chooseMode: 'single', fullscreen: false }, selection: { focused: 'assets/img/schildpad.jpg', checked: [], inverted: false }, notifications: [] });
 const ev = ajv.compile({ $ref: base + 'state.json#/$defs/events' });
-for (const e of [{ type: 'directory/navigate', path: 'assets' }, { type: 'view/setSort', dir: 'descending' }, { type: 'selection/toggle', path: 'a.jpg', checked: true }, { type: 'notification/push', message: 'hi', kind: 'info' }]) {
+for (const e of [{ type: 'directory/navigate', path: 'assets' }, { type: 'view/setSort', dir: 'descending' }, { type: 'selection/toggle', path: 'a.jpg', checked: true }, { type: 'notification/push', message: 'hi', kind: 'info' }, { type: 'items/moved', paths: ['assets/img/a.jpg'], to: 'uploads', copy: true }, { type: 'dialog/open', kind: 'move', targets: ['a.jpg', 'b.jpg'] }]) {
   const ok = ev(e); console.log(`${ok ? 'ok  ' : 'FAIL'} event ${e.type}`); if (!ok) { failures++; console.log(ev.errors); }
 }
 const bad = ev({ type: 'view/setMode', mode: 'carousel' }); console.log(`${!bad ? 'ok  ' : 'FAIL'} event rejects unknown mode`); if (bad) failures++;
 const wm = ajv.compile({ $ref: base + 'worker-messages.json' });
-for (const m of [{ id: '1', type: 'listDirectory', locale: 'en', headers: {}, source: 0, path: 'assets' }, { id: '1', ok: true, result: [] }, { id: '2', ok: false, error: { message: 'boom', status: 500 } }]) {
+for (const m of [{ id: '1', type: 'listDirectory', locale: 'en', headers: {}, source: 0, path: 'assets' }, { id: '3', type: 'move', locale: 'en', headers: {}, source: 0, path: 'assets/a.jpg', to: 'uploads', copy: false }, { id: '1', ok: true, result: [] }, { id: '2', ok: false, error: { message: 'boom', status: 500 } }]) {
   const ok = wm(m); console.log(`${ok ? 'ok  ' : 'FAIL'} worker message ${m.type ?? (m.ok ? 'response ok' : 'response error')}`); if (!ok) { failures++; console.log(wm.errors); }
 }
 console.log(failures ? `\n${failures} schema check(s) failed` : '\nall schema checks passed');

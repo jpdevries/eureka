@@ -31,6 +31,7 @@
     "doDragNDrop": { "type": "boolean", "default": true },
     "allowRename": { "type": "boolean", "default": true },
     "allowDelete": { "type": "boolean", "default": true },
+    "allowMove": { "type": "boolean", "default": true, "description": "Move to… and Copy to… (02 HTML-91a); also needs the source capability move (01 CON-04)" },
     "confirmBeforeDelete": { "type": "boolean", "default": false },
     "allowDownload": { "type": "boolean", "default": true },
     "allowDownloadMultiple": { "type": "boolean", "default": true },

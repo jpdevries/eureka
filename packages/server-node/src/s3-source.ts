@@ -8,7 +8,7 @@ import { ZipFile } from 'yazl';
 import { encodePathForURL, normalizePath, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail, pairCaptionTracks } from '@mrktps/eureka-core';
 import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
 import { READ_ONLY } from '@mrktps/eureka-core';
-import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, type MediaSource } from './fs-source.js';
+import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, transferTarget, type MediaSource } from './fs-source.js';
 import { readExifGps, type GpsLocation } from './exif-gps.js';
 import { sanitizeFilename } from './multipart.js';
 import { S3Client, S3Error, type S3Credentials, type S3Object } from './s3/client.js';
@@ -156,6 +156,35 @@ export function createS3Source(opts: S3SourceOptions): MediaSource {
     return keys;
   }
 
+  /** Is anything at or under this folder path (a marker or a key below it)? The root always is. */
+  async function folderExists(rel: string): Promise<boolean> {
+    if (rel === '/') return true;
+    if (await client.head(dirKey(rel))) return true;
+    const l = await client.list(dirKey(rel), '/');
+    return l.objects.length > 0 || l.prefixes.length > 0;
+  }
+  /**
+   * 11 MS-06a, as rename (MS-25): CopyObject per key, then, for a move, one DeleteObjects; n + 1 requests, not atomic, a
+   * failure midway leaves both copies. The name is checked free as a file and as a folder first.
+   */
+  async function transfer(p: string, to: string, copy: boolean): Promise<Entry[]> {
+    const { rel, key } = resolve(p);
+    const dest = resolve(to);
+    const targetRel = transferTarget(rel, dest.rel, copy);
+    if (!(await folderExists(dest.rel))) throw new PathError(`no such directory: ${dest.rel}`, 404);
+    const isFile = (await client.head(key)) !== null;
+    const keys = isFile ? [key] : await keysUnder(rel);
+    if (keys.length === 0) throw new PathError(`no such file or directory: ${rel}`, 404);
+    if ((await client.head(rootPrefix + targetRel)) || (await folderExists(targetRel))) throw new PathError(`${basename(targetRel)} already exists in ${dest.rel}`, 409);
+    if (isFile) await client.copy(key, rootPrefix + targetRel);
+    else for (const k of keys) await client.copy(k, dirKey(targetRel) + k.slice(dirKey(rel).length));
+    const parent = parentPath(rel);
+    if (!copy && parent !== '/' && !(await client.head(dirKey(parent)))) await client.put(dirKey(parent), Buffer.alloc(0), 'application/x-directory'); // a folder that existed only through its keys stays where the user is
+    if (!copy) await client.deleteMany(keys);
+    invalidate();
+    return listDirectory(parentPath(rel));
+  }
+
   /** A write refused with 403 means the credentials are read-only: say so from now on (11 MS-09, "retroactive"). */
   const refused = (err: unknown): never => { if (err instanceof S3Error && err.status === 403) source.capabilities = { ...READ_ONLY, ...(source.capabilities?.location ? { location: true } : {}) }; throw err; };
   const guarded = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { try { return await fn(...a); } catch (err) { return refused(err); } };
@@ -199,6 +228,8 @@ export function createS3Source(opts: S3SourceOptions): MediaSource {
       invalidate();
       return listDirectory(parentPath(rel));
     }),
+    move: guarded((p: string, to: string) => transfer(p, to, false)),
+    copy: guarded((p: string, to: string) => transfer(p, to, true)),
     remove: guarded(async (p) => {
       const { rel, key } = resolve(p);
       if (rel === '/') throw new PathError('refusing to delete the source root', 400);

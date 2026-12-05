@@ -89,6 +89,16 @@ around it.
 - **KEY-B3** After an item is deleted, focus moves to the row that took
   its place (the next row, or the previous one for the last row, or the
   empty-state message when none remain).
+- **KEY-B3a** After a move (02 HTML-91a, HTML-91b), focus moves as
+  after a delete (KEY-B3): to the row that took the first moved row's
+  place, the previous one for the last row, or the empty-state message;
+  when focus was not in the listing (a drag), it stays where it is.
+  After a copy nothing leaves the listing and focus returns to the
+  control that opened the dialog (KEY-B5), or stays put after a drag.
+  Move to… and Copy to… on a focused row (KEY-23a `Alt+Shift+M`,
+  KEY-23b `Alt+Shift+Y`) open the dialog with that row as its opener.
+  They follow KEY-A4's `Alt+Shift` scheme; C is left for hosts (a "Copy
+  URL" action is the usual one, KEY-A1a) and R for a refresh. The outcome is read from the notification (02 HTML-20).
 - **KEY-B4** After a rename, focus returns to the renamed row. After a
   directory change, focus stays on the control that caused it (the
   directory selector, a tree button, a tree bar button) and the first row

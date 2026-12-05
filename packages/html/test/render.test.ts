@@ -61,15 +61,15 @@ describe('folders as items (02 HTML-62, 03 NOJS-32a)', () => {
     expect(folder).not.toContain('type="radio"'); expect(folder).not.toContain('eureka__chosen');
     expect(out).toContain('data-count="1"'); // files only
   });
-  it('Level 1: the tile navigates, the toolbar offers Open, Rename and Delete only, and a read-only source drops the last two', () => {
+  it('Level 1: the tile navigates, the toolbar offers Open, Rename, Move to…, Copy to… and Delete only, and a read-only source drops all but Open', () => {
     const out = renderEnhanced(input);
     const folder = /<tr[^>]*data-kind="folder"[^>]*>[\s\S]*?<\/tr>/.exec(out)![0];
     expect(folder).toContain('data-action="navigate" data-cd="photos/trips"');
     expect(folder).toContain('tabindex="0"'); // first row: the roving tab stop
     const actions = [...folder.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]);
-    expect(actions).toEqual(['navigate', 'navigate', 'rename', 'delete']); // the tile and the Open button both navigate
+    expect(actions).toEqual(['navigate', 'navigate', 'rename', 'move', 'copy', 'delete']); // the tile and the Open button both navigate
     expect(folder).not.toContain('chooseItem'); expect(folder).not.toContain('download');
-    const ro = renderEnhanced({ ...input, sources: [{ id: 0, name: 's', capabilities: { rename: false, delete: false } }], source: { id: 0, name: 's', capabilities: { rename: false, delete: false } } });
+    const ro = renderEnhanced({ ...input, sources: [{ id: 0, name: 's', capabilities: { rename: false, delete: false, move: false } }], source: { id: 0, name: 's', capabilities: { rename: false, delete: false, move: false } } });
     const roFolder = /<tr[^>]*data-kind="folder"[^>]*>[\s\S]*?<\/tr>/.exec(ro)![0];
     expect([...roFolder.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1])).toEqual(['navigate', 'navigate']);
     const off = renderEnhanced({ ...input, config: { listFolders: false } });
@@ -491,5 +491,71 @@ describe('host actions (01 CON-12a, 02 HTML-68a, HTML-90a, 05 KEY-A1a)', () => {
     const out = instance(withActions(0)).value;
     expect(out).not.toContain('data-host-action');
     expect(out).not.toContain('Copy URL');
+  });
+});
+
+describe('move and copy (02 HTML-68, HTML-90b, HTML-91a, HTML-91b)', () => {
+  const focused = (state = contextFromPage({ ...input, config: { callbacks: { choose: () => {} } } }, 1)) => { state.state = reduce(state.state, { type: 'selection/focus', path: 'assets/img/schildpad.jpg' }); return state; };
+  it('rows offer Move to… and Copy to… after Rename, opening a dialog, with their shortcuts; Level 0 and a source without move offer neither', () => {
+    const out = instance(focused()).value;
+    const row = /<tr[^>]*data-path="assets\/img\/schildpad\.jpg"[^>]*>[\s\S]*?<\/tr>/.exec(out)![0];
+    const actions = [...row.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]);
+    expect(actions.slice(actions.indexOf('rename'), actions.indexOf('rename') + 4)).toEqual(['rename', 'move', 'copy', 'delete']);
+    const move = /<button[^>]*data-action="move"[^>]*>[\s\S]*?<\/button>/.exec(row)![0];
+    expect(move).toContain('aria-haspopup="dialog"');
+    expect(move).toContain('aria-keyshortcuts="Alt+Shift+M"');
+    expect(move).toContain('Move to…<span class="visually-hidden"> schildpad.jpg</span>');
+    expect(row).toMatch(/<tr[^>]*draggable="true"/); // 02 HTML-91b
+    expect(renderLevel0(input)).not.toContain('data-action="move"');
+    const ro = { ...input, sources: [{ id: 0, name: 's', capabilities: { move: false } }], source: { id: 0, name: 's', capabilities: { move: false } } };
+    const roOut = instance(focused(contextFromPage(ro, 1))).value;
+    expect(roOut).not.toContain('data-action="move"');
+    expect(roOut).not.toContain('draggable="true"');
+  });
+  it('the choose bar offers bulk Move and Copy for two or more chosen items', () => {
+    const ctx = focused();
+    let s = reduce(ctx.state, { type: 'view/setChooseMode', mode: 'multiple' });
+    s = reduce(s, { type: 'selection/toggle', path: 'assets/img/schildpad.jpg', checked: true });
+    expect(instance({ ...ctx, state: s }).value).not.toContain('data-action="move-many"');
+    s = reduce(s, { type: 'selection/toggle', path: 'assets/img/archive.zip', checked: true });
+    const bar = /<div class="eureka__button-bar eureka__choose-bar">[\s\S]*?<\/div>/.exec(instance({ ...ctx, state: s }).value)![0];
+    expect(bar).toContain('<button type="button" data-action="move-many" aria-haspopup="dialog">Move 2 items to…</button>');
+    expect(bar).toContain('data-action="copy-many"');
+  });
+  it('the dialog: a destination field with the folder list, the tree as radios, disabled where the items cannot go, and a named primary button', () => {
+    const ctx = focused();
+    ctx.state = reduce(ctx.state, { type: 'dialog/open', kind: 'move', targets: ['assets/img/redwoods', 'assets/img/schildpad.jpg'] });
+    let out = instance(ctx).value;
+    const dialog = /<dialog[\s\S]*?<\/dialog>/.exec(out)![0];
+    expect(dialog).toContain('class="eureka__modal eureka__move-modal"');
+    expect(dialog).toContain('data-dialog="move"');
+    expect(dialog).toMatch(/<h2[^>]*>Move 2 items to…<\/h2>/);
+    expect(dialog).toMatch(/<input type="text"[^>]*name="eureka__move-to" list="eureka__move-list"[^>]*autofocus/);
+    expect(dialog).toContain('<option value="assets/img/redwoods"></option>');
+    const radio = (cd: string) => new RegExp(`<input type="radio"[^>]*value="${cd.replace(/\//g, '\\/')}"[^>]*>`).exec(dialog)![0];
+    expect(radio('/')).not.toContain('disabled');
+    expect(radio('assets/img')).toContain('disabled'); // where the items are
+    expect(radio('assets/img/redwoods')).toContain('disabled'); // a folder into itself
+    expect(radio('uploads')).not.toContain('disabled');
+    expect(radio('assets/img')).toContain('aria-label="assets/img"'); // named by its path
+    expect(/<button type="submit"[^>]*>/.exec(dialog)![0]).toContain('disabled');
+    ctx.state = reduce(ctx.state, { type: 'dialog/input', value: 'uploads' });
+    out = instance(ctx).value;
+    expect(radio('uploads').includes('checked')).toBe(false); // the old markup
+    expect(/<input type="radio"[^>]*value="uploads"[^>]*>/.exec(out)![0]).toContain('checked');
+    expect(/<button type="submit"[^>]*>[\s\S]*?<\/button>/.exec(/<dialog[\s\S]*?<\/dialog>/.exec(out)![0])![0]).toMatch(/^<button type="submit" class="growable eureka__primary">Move<span class="visually-hidden"> 2 items to uploads<\/span><\/button>$/);
+    ctx.state = reduce(ctx.state, { type: 'dialog/input', value: 'assets/img/redwoods/x' });
+    out = instance(ctx).value;
+    expect(out).toMatch(/<label for="eureka__dialog-input" aria-live="polite">Destination folder\. Cannot move redwoods into itself<\/label>/);
+    expect(out).toContain('aria-invalid="true"');
+    out = instance({ ...ctx, state: reduce(ctx.state, { type: 'dialog/input', value: 'nowhere' }), moveMissing: 'nowhere' }).value;
+    expect(out).toContain('Destination folder. There is no folder nowhere in filesystem.');
+  });
+  it('the shortcuts reference lists Move and Copy only while moving is offered', () => {
+    const ctx = focused();
+    ctx.state = reduce(ctx.state, { type: 'dialog/open', kind: 'shortcuts' });
+    expect(instance(ctx).value).toContain('Move the item to another folder');
+    ctx.state = { ...ctx.state, config: { ...ctx.state.config, allowMove: false } };
+    expect(instance(ctx).value).not.toContain('Move the item to another folder');
   });
 });

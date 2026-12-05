@@ -185,10 +185,48 @@ describe('Google Drive media source over a fake Drive (11 MS-40..MS-44, MS-50..M
     try {
       const r = await j(await fetch(api('/sources/0?path=Photos%2Fblocked'), { method: 'PUT' }));
       expect(r.status).toBe(403);
-      expect((await j(await fetch(api('/sources/')))).body[0].capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false });
+      expect((await j(await fetch(api('/sources/')))).body[0].capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false, move: false });
       drive.requests.length = 0;
       expect((await j(await fetch(api('/sources/0?path=readme.txt'), { method: 'DELETE' }))).status).toBe(403);
       expect(drive.requests).toEqual([]); // refused up front, Drive not asked
     } finally { drive.readOnly = false; }
+  });
+});
+
+describe('Drive move and copy (11 MS-06a, MS-54)', () => {
+  let drive: FakeDrive;
+  let src: ReturnType<typeof createGoogleDriveSource>;
+  const ids: Record<string, string> = {};
+  beforeAll(async () => {
+    drive = await startFakeDrive({ publicKeyPem: PUBLIC_PEM });
+    ids.a = drive.add({ name: 'a', mimeType: FOLDER_MIME }).id;
+    ids.b = drive.add({ name: 'b', mimeType: FOLDER_MIME, parents: [ids.a] }).id;
+    ids.two = drive.add({ name: 'two.txt', mimeType: 'text/plain', parents: [ids.b], data: Buffer.from('two') }).id;
+    ids.one = drive.add({ name: 'one.txt', mimeType: 'text/plain', parents: [ids.a], data: Buffer.from('one') }).id;
+    ids.dest = drive.add({ name: 'dest', mimeType: FOLDER_MIME }).id;
+    drive.add({ name: 'one.txt', mimeType: 'text/plain', parents: [ids.dest], data: Buffer.from('taken') });
+    src = createGoogleDriveSource({ id: 0, name: 'drive', getToken: createServiceAccountToken({ clientEmail: 'x@y', privateKey: PRIVATE_PEM, tokenUrl: drive.tokenUrl }), apiBase: drive.apiBase, uploadBase: drive.uploadBase, cacheTtl: 0, probe: false });
+  });
+  afterAll(async () => { await drive.close(); });
+  const inFolder = (parent: string) => [...drive.files.values()].filter((f) => !f.trashed && f.parents.includes(parent)).map((f) => f.name).sort();
+  it('moves with one parents patch, keeping the id', async () => {
+    drive.requests.length = 0;
+    const left = await src.move('a/b', '/');
+    expect(left.map((e) => e.filename ?? e.foldername)).toEqual(['one.txt']);
+    expect(drive.files.get(ids.b)!.parents).toEqual(['root']);
+    expect(drive.requests.filter((r) => r.startsWith('PATCH') && r.includes('addParents=root') && r.includes(`removeParents=${ids.a}`))).toHaveLength(1);
+  });
+  it('copies a folder by creating it and copying what is inside, since Drive copies no folders', async () => {
+    await src.copy('b', 'a');
+    const copy = [...drive.files.values()].find((f) => f.name === 'b' && f.parents.includes(ids.a))!;
+    expect(copy.id).not.toBe(ids.b);
+    expect(inFolder(copy.id)).toEqual(['two.txt']);
+    expect(inFolder(ids.b)).toEqual(['two.txt']);
+  });
+  it('refuses a taken display name (409) and a folder into itself (400) without a write', async () => {
+    drive.requests.length = 0;
+    await expect(src.move('a/one.txt', 'dest')).rejects.toMatchObject({ status: 409 });
+    await expect(src.move('a', 'a/b')).rejects.toMatchObject({ status: 400 });
+    expect(drive.requests.filter((r) => !r.startsWith('GET') && !r.startsWith('POST /token'))).toEqual([]);
   });
 });

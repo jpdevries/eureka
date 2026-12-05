@@ -127,7 +127,7 @@ describe('WebDAV media source over a fake server (11 MS-60..MS-65)', () => {
     dav.readOnly = true;
     try {
       expect((await j(await fetch(api('/sources/0?path=empty%2Fblocked'), { method: 'PUT' }))).status).toBe(403);
-      expect((await j(await fetch(api('/sources/')))).body[0].capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false });
+      expect((await j(await fetch(api('/sources/')))).body[0].capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false, move: false });
     } finally { dav.readOnly = false; }
   });
   it('without a Nextcloud URL there are no previews and images preview as themselves', async () => {
@@ -139,5 +139,33 @@ describe('WebDAV media source over a fake server (11 MS-60..MS-65)', () => {
       expect(a!.absolutePreviewURL).toBe('/sources/plain/a.png'); expect(a!.renditions).toBeUndefined();
       expect(await src.preview!('a.png', { width: 220 })).toBeNull();
     } finally { await plain.close(); }
+  });
+});
+
+describe('WebDAV move and copy (11 MS-06a, MS-62)', () => {
+  let dav: FakeDav;
+  const B = '/remote.php/dav/files/jp/Photos';
+  beforeAll(async () => {
+    dav = await startFakeDav(B);
+    dav.mkcol(`${B}/a`); dav.mkcol(`${B}/a/b`); dav.put(`${B}/a/b/two.txt`, 'two'); dav.put(`${B}/a/one.txt`, 'one'); dav.mkcol(`${B}/dest`); dav.put(`${B}/dest/one.txt`, 'taken');
+  });
+  afterAll(async () => { await dav.close(); });
+  const source = () => createWebDavSource({ id: 0, name: 'dav', url: dav.url, ...FAKE_DAV_CREDENTIALS, treeTtl: 0 });
+  it('moves with MOVE and copies a collection whole with COPY, Overwrite: F', async () => {
+    dav.requests.length = 0;
+    await source().copy('a/b', 'dest');
+    expect(dav.nodes.get(`${B}/dest/b/two.txt`)?.data.toString()).toBe('two');
+    expect(dav.nodes.has(`${B}/a/b/two.txt`)).toBe(true);
+    expect(dav.requests.some((r) => r.startsWith('COPY'))).toBe(true);
+    const left = await source().move('a/b', '/');
+    expect(left.map((e) => e.filename ?? e.foldername)).toEqual(['one.txt']);
+    expect(dav.nodes.has(`${B}/b/two.txt`)).toBe(true);
+    expect(dav.nodes.has(`${B}/a/b`)).toBe(false);
+  });
+  it('turns the 412 of an occupied name into 409, and refuses a folder into itself and a missing destination', async () => {
+    await expect(source().move('a/one.txt', 'dest')).rejects.toMatchObject({ status: 409 });
+    expect(dav.nodes.get(`${B}/dest/one.txt`)?.data.toString()).toBe('taken');
+    await expect(source().move('dest', 'dest/b')).rejects.toMatchObject({ status: 400 });
+    await expect(source().copy('a/one.txt', 'nowhere')).rejects.toMatchObject({ status: 404 });
   });
 });

@@ -30,6 +30,8 @@ export interface Ctx {
   gotoNotFound?: string;
   /** Level 1+: the Go to folder field's text (02 HTML-11a); element-local, never in State. */
   goto?: string;
+  /** Level 1+: a Move to… / Copy to… destination that named no folder (02 HTML-91a), for the dialog's label; element-local. */
+  moveMissing?: string;
   /** The instance's keymap (with host overrides) for the shortcuts reference (05 KEY-A5); the default keymap when absent. */
   keymap?: Keymap;
   /** Names modifier keys for the platform in the shortcuts reference ("Option" on a Mac). */
