@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './paths.js';
+export * from './goto.js';
 export * from './format.js';
 export * from './tracks.js';
 export * from './sort-filter.js';

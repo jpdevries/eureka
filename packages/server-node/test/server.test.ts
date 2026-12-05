@@ -127,6 +127,25 @@ describe('Level 0 protocol (03)', () => {
     const r = await fetch(`${origin}/assets/components/eureka/`, { method: 'POST', body: fd });
     expect(await r.text()).toContain('<p id="cd">assets/img/redwoods</p>');
   });
+  it('goes to a typed folder, whichever button submitted, and keeps the folder on an unknown path (NOJS-32b)', async () => {
+    const post = async (goto: string, extra: Record<string, string> = {}) => {
+      rendered = [];
+      const fd = new FormData(); fd.append('eureka__mediaSourceId', '0'); fd.append('eureka__upload-dir', 'assets/img'); fd.append('eureka__media-browser_0__browsing', '0||assets/img'); fd.append('eureka__goto', goto);
+      for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+      const r = await fetch(`${origin}/assets/components/eureka/`, { method: 'POST', body: fd });
+      expect(r.status).toBe(200);
+      return rendered[0]!;
+    };
+    expect(await post(' /assets/img/redwoods/ ', { eureka__action: 'navigate' })).toMatchObject({ path: 'assets/img/redwoods', locationRequested: true }); // Enter submits through "Set Directory"
+    expect((await post('uploads', { eureka__action: 'goto' })).gotoNotFound).toBeUndefined();
+    expect((await post('/')).path).toBe('/');
+    const missing = await post('assets/nowhere', { eureka__action: 'goto' });
+    expect(missing).toMatchObject({ path: 'assets/img', gotoNotFound: 'assets/nowhere' }); // not an error: the same folder, with a notice
+    expect((await post('assets/img/pixel.png')).gotoNotFound).toBe('assets/img/pixel.png'); // a file is not a folder
+    expect((await post('../..')).gotoNotFound).toBe('../..');
+    expect((await post('   ')).path).toBe('assets/img'); // blank: the directory selector decides, as before
+    expect((await post('uploads', { eureka__open: '0||assets' })).path).toBe('assets'); // a folder item's button wins (NOJS-32a)
+  });
   it('uploads then re-renders (NOJS-30) and chooses (NOJS-31)', async () => {
     rendered = [];
     const fd = new FormData(); fd.append('eureka__mediaSourceId', '0'); fd.append('eureka__upload-dir', 'uploads'); fd.append('eureka__media-browser_0__browsing', '0||uploads');

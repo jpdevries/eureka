@@ -39,6 +39,9 @@
     .eureka__toolbar > * { inline-size: 100%; }
     .eureka__toolbar label { display: block; margin-block-end: 0.25rem; }
     .eureka__toolbar select, .eureka__toolbar input[type="search"] { inline-size: 100%; }
+    .eureka__goto, .eureka__goto > form { display: flex; flex-wrap: wrap; } /* label over a full-width field, Go beside it */
+    .eureka__goto > form, .eureka__goto label { flex: 1 0 100%; }
+    .eureka__goto input { flex: 1 1 0; inline-size: auto; min-inline-size: 0; }
     .eureka__toolbar > .eureka__layout-chooser { margin-inline-start: 0; }
     .eureka__stage__filter-view > .eureka__heading { flex-basis: 100%; }
     /* LAY-15a: the choose bar is styled to stick at all times below 40em (so sticking shifts nothing) and sticks only while it can act */

@@ -99,6 +99,14 @@ around it.
 - **KEY-B5** Opening a dialog moves focus into it; closing it returns
   focus to the control that opened it (native `<dialog>` behaviour).
   Escape closes the topmost dialog.
+- **KEY-B6a** Go to folder (KEY-07a, `Alt+Shift+G`; 02 HTML-11a)
+  moves focus to the "Go to folder" input and selects its text. Finder's
+  Shift+Command+G is Find Previous in every browser and Control+Shift+G
+  is Find Previous on Windows and Linux, so v3 follows KEY-A4's
+  `Alt+Shift` scheme; G is not a browser or screen reader command with
+  Alt+Shift. Like every chord it does not fire inside a text field
+  (KEY-A3). In the input, Enter goes, the datalist's arrow keys pick a
+  suggestion, Tab moves on, and Escape keeps its instance meaning.
 - **KEY-B6** Activating "Try another search" focuses the filter;
   activating "upload some files" opens the file picker; activating the
   source panel toggle leaves focus on the toggle.

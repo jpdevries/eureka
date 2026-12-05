@@ -5,7 +5,7 @@ export { listing } from './render/listing.js';
 export { row, actions, rowActions, rowTargetName, media, isPlaying, breakableName, type RowAction } from './render/row.js';
 export { contextMenu } from './render/menu.js';
 export { sourcePanel } from './render/panel.js';
-export { stageHeader, toolbar, directorySelector, uploadControl } from './render/toolbar.js';
+export { stageHeader, toolbar, directorySelector, gotoField, uploadControl } from './render/toolbar.js';
 export { notifications, pathBar, chooseBar } from './render/bars.js';
 export { dialogs } from './render/dialogs.js';
 export { icon, hidden } from './render/icon.js';

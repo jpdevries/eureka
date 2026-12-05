@@ -177,11 +177,11 @@ function nojsHtml(fragment) {
   return indexHtml().replace(/<script[\s\S]*?<\/script>/g, '').replace('<div id="root" class="eureka-root"></div>', `<div id="root" class="eureka-root">${fragment}</div>`);
 }
 /** v3: the real Level 0 page from the in-memory listings (03). */
-function renderV3Page({ sourceId = '0', dir = '/', lang = 'en', uploaded, requested = false, enhanced = false } = {}) {
+function renderV3Page({ sourceId = '0', dir = '/', lang = 'en', uploaded, requested = false, enhanced = false, gotoNotFound } = {}) {
   const source = sources.find((s) => String(s.id) === String(sourceId)) ?? sources[0];
   const entries = withPreviews(listings[norm(dir)] ?? []);
   const catalog = catalogFor(lang);
-  const form = RENDER.renderLevel0({ sources, source, path: norm(dir), entries, tree: tree('/'), lang, basePath: '/', timeZone: 'UTC', config: { assetsBasePath: '/assets/' }, locationRequested: requested, ...(uploaded ? { uploaded } : {}), ...(catalog ? { catalog } : {}) });
+  const form = RENDER.renderLevel0({ sources, source, path: norm(dir), entries, tree: tree('/'), lang, basePath: '/', timeZone: 'UTC', config: { assetsBasePath: '/assets/' }, locationRequested: requested, ...(uploaded ? { uploaded } : {}), ...(gotoNotFound !== undefined ? { gotoNotFound } : {}), ...(catalog ? { catalog } : {}) });
   // Enhanced: the same form wrapped in the element, plus the demo's host integration (choose/close report through alert(), as the v2 demo did).
   const body = enhanced ? `<eureka-browser api="${API.replace(/\/media$/, '/')}" assets="/assets/" lang="${esc(lang)}">${form}</eureka-browser>` : form;
   const head = enhanced ? `<script type="module">const el = document.querySelector('eureka-browser'); el.config = { callbacks: { choose: (items) => alert(JSON.stringify(items)), close: () => alert('close') } };</script>` : '';
@@ -314,6 +314,12 @@ http.createServer(async (req, res) => {
       // fixture server cannot render an implementation, so it echoes what it
       // understood; the Level 0 tests assert on this echo.
       if (chosen) return html(res, echoPage('Eureka!', { action: 'choose', source: first(fields.eureka__mediaSourceId), directory: uploadDir, chosen, uploaded: files.map(f => f.filename) }));
+      const goto = first(fields.eureka__goto);
+      if (RENDER && !first(fields.eureka__open) && !files.length && goto?.trim()) { // Go to folder (NOJS-32b): a known folder, else the same folder and a notice
+        const target = norm(goto.trim().replace(/\/{2,}/g, '/'));
+        const found = target === '/' || (!target.split('/').includes('..') && listings[target] !== undefined);
+        return html(res, renderV3Page({ sourceId: first(fields.eureka__mediaSourceId), dir: found ? target : uploadDir, requested: true, enhanced: true, ...(found ? {} : { gotoNotFound: goto }) }));
+      }
       if (RENDER) return html(res, renderV3Page({ sourceId: cs || first(fields.eureka__mediaSourceId), dir: browsing ? cd : uploadDir, uploaded: files.length ? files.map(f => f.filename) : undefined, requested: true, enhanced: true }));
       return html(res, echoPage('Eureka', { action: 'navigate', source: cs, directory: cd, uploaded: files.map(f => f.filename), fields }));
     }

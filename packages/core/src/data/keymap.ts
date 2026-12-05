@@ -114,6 +114,16 @@ const data = {
       "notes": "'/' only when focus is not in a text field"
     },
     {
+      "id": "KEY-07a",
+      "action": "goToFolder",
+      "scope": "instance",
+      "keys": [
+        "Alt+Shift+G"
+      ],
+      "v2": [],
+      "notes": "Focuses the Go to folder input (02 HTML-11a, 05 KEY-B6a); Finder's Shift+Command+G is the browser's Find Previous"
+    },
+    {
       "id": "KEY-08",
       "action": "sortAscending",
       "scope": "instance",
