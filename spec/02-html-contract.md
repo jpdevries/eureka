@@ -43,7 +43,7 @@ DOM order is the reading order and the tab order.
 1. Notifications (live region)
 2. Source panel (`aside`): source selector, directory tree, drop area, tree bar
 3. Stage header: heading, choose-mode radios, filter
-4. Toolbar: source panel toggle, directory selector, go to folder (HTML-11a), sort controls, upload, view chooser
+4. Toolbar: source panel toggle, directory selector, go to folder (HTML-11a), refresh (HTML-11b), sort controls, upload, view chooser
 5. Listing (the table)
 6. Path bar (status for the focused or selected items)
 7. Choose bar: Cancel, bulk Download, bulk Delete, Choose
@@ -89,6 +89,21 @@ DOM order is the reading order and the tab order.
   carries the NOJS-32b notice, it keeps the typed text, turns the notice
   into that notification and focuses the input. Binding: 05 KEY-07a; the
   label carries its hint (HTML-96).
+- **HTML-11b** Refresh (issue #145). At Level 1+ the toolbar holds,
+  right after Go to folder, `<button type="button" class="eureka__refresh"
+  data-action="refresh">` with the `refresh` icon, a visible title
+  "Refresh" and the accessible name "Refresh {cd}" (the visible word
+  first, WCAG 2.5.3), carrying its hint (HTML-96). It re-fetches the
+  current folder in place (07 STATE-22): the rows stay while it runs,
+  the button gets `aria-disabled="true"` and its icon turns (still under
+  `prefers-reduced-motion`), and when the listing arrives the status
+  region announces "Refreshed {cd}. {n items}". It is rendered whether
+  or not polling is on (01 `intervals.fetchDirectoryContents`), since a
+  poll can be minutes apart; with polling off it is the only way to see a
+  change made elsewhere without leaving the folder. After a listing
+  failure it retries the folder. Level 0 has no Refresh: reloading the
+  page, or the directory selector's "Set" with the current folder,
+  re-requests it. Binding: 05 KEY-07b.
 
 ## 3. Notifications
 

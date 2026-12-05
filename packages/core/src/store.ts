@@ -9,7 +9,7 @@ export interface State {
   config: Config;
   sources: { all: Source[]; current: SourceId | null; status: Status };
   tree: { bySource: Record<string, TreeNode[]>; open: string[]; status: Status };
-  listing: { source: SourceId | null; path: string; entries: Entry[]; records: Record<string, DisplayRecord>; status: Status; error?: string; receivedAt?: number; requestId: number };
+  listing: { source: SourceId | null; path: string; entries: Entry[]; records: Record<string, DisplayRecord>; status: Status; error?: string; receivedAt?: number; requestId: number; /** A refresh in place is running (STATE-22). */ refreshing?: boolean };
   /** `selected` is the single-mode selection (STATE-11): Space or a click on an item sets it; Enter or Choose commits it. */
   selection: { focused: string | null; selected: string | null; checked: string[]; inverted: boolean };
   view: { mode: ViewMode; sort: Sort; filter: string; panelOpen: boolean; chooseMode: ChooseMode; fullscreen: boolean; hints: boolean };
@@ -31,6 +31,8 @@ export type Event =
   | { type: 'listing/loaded'; source: SourceId; path: string; entries: Entry[]; records?: Record<string, DisplayRecord>; fromCache?: boolean }
   | { type: 'listing/records'; records: Record<string, DisplayRecord> }
   | { type: 'listing/failed'; error: string }
+  | { type: 'listing/refreshing' }
+  | { type: 'listing/refreshFailed' }
   | { type: 'view/setMode'; mode: ViewMode }
   | { type: 'view/setSort'; by?: SortBy; dir?: SortDir }
   | { type: 'view/setFilter'; text: string }
@@ -126,18 +128,26 @@ export function reduce(s: State, e: Event): State {
     case 'directory/navigate': {
       const source = e.source ?? s.listing.source;
       return { ...s, sources: e.source !== undefined ? { ...s.sources, current: e.source } : s.sources,
-        listing: { ...s.listing, source, path: normalizePath(e.path), status: 'loading', error: undefined, requestId: s.listing.requestId + 1 },
+        listing: { ...s.listing, source, path: normalizePath(e.path), status: 'loading', error: undefined, refreshing: false, requestId: s.listing.requestId + 1 },
         tree: { ...s.tree, open: openWith(s.tree.open, e.path) },
         selection: clearedSelection(), view: { ...s.view, filter: '' }, dialog: null };
     }
     case 'listing/loaded': {
       if (String(e.source) !== String(s.listing.source) || normalizePath(e.path) !== s.listing.path) return s; // stale (STATE-20)
       if (e.fromCache && s.listing.status === 'ready') return s;
-      const selected = s.selection.selected && e.entries.some((x) => x.path === s.selection.selected) ? s.selection.selected : null;
-      return { ...s, selection: selected === s.selection.selected ? s.selection : { ...s.selection, selected }, listing: { ...s.listing, entries: e.entries, records: e.records ?? {}, status: e.fromCache ? 'loading' : 'ready', error: undefined, receivedAt: Date.now() } };
+      // Keep the selection only for paths still listed: a refresh in place (STATE-22) may have lost some.
+      const present = new Set(e.entries.map((x) => x.path));
+      const sel = s.selection;
+      const selected = sel.selected && present.has(sel.selected) ? sel.selected : null;
+      const focused = sel.focused && present.has(sel.focused) ? sel.focused : null;
+      const checked = sel.checked.every((p) => present.has(p)) ? sel.checked : sel.checked.filter((p) => present.has(p));
+      const selection = selected === sel.selected && focused === sel.focused && checked === sel.checked ? sel : { ...sel, selected, focused, checked };
+      return { ...s, selection, listing: { ...s.listing, entries: e.entries, records: e.records ?? {}, status: e.fromCache ? 'loading' : 'ready', error: undefined, refreshing: false, receivedAt: Date.now() } };
     }
     case 'listing/records': return { ...s, listing: { ...s.listing, records: { ...s.listing.records, ...e.records } } };
-    case 'listing/failed': return { ...s, listing: { ...s.listing, status: 'error', error: e.error } };
+    case 'listing/failed': return { ...s, listing: { ...s.listing, status: 'error', error: e.error, refreshing: false } };
+    case 'listing/refreshing': return s.listing.refreshing ? s : { ...s, listing: { ...s.listing, refreshing: true } }; // STATE-22: rows, focus and selection stay
+    case 'listing/refreshFailed': return s.listing.refreshing ? { ...s, listing: { ...s.listing, refreshing: false } } : s;
     case 'view/setMode': return s.view.mode === e.mode ? s : { ...s, view: { ...s.view, mode: e.mode } };
     case 'view/setSort': return { ...s, view: { ...s.view, sort: { by: e.by ?? s.view.sort.by, dir: e.dir ?? s.view.sort.dir } } };
     case 'view/setFilter': return s.view.filter === e.text ? s : { ...s, view: { ...s.view, filter: e.text } };

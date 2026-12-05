@@ -971,6 +971,17 @@ go-ahead before code.
   the only way to see a change made elsewhere is to navigate away and
   back. A Refresh control in the toolbar and a shortcut, calling the
   element's existing `refresh()`, announced through the status region.
+  **Landed** as 02 HTML-11b, 05 KEY-07b/KEY-B6b (`Alt+Shift+R`; Control+R
+  and F5 reload the page) and 07 STATE-22: an icon button after Go to
+  folder, named "Refresh {cd}", that re-fetches the folder in place. The
+  old `refresh()` navigated, which cleared the filter, focus and selection
+  and swapped the rows for a spinner; now rows stay while it runs, the
+  selection keeps whatever is still listed, a focused row that went away
+  hands focus to the next one (KEY-B3), and a failure is a notification
+  that leaves the rows. `intervals.fetchDirectoryContents`, specified in
+  01 but never wired up in v3, now polls through the same refresh
+  (skipped while a dialog is open or the tab is hidden). Level 0 has no
+  button: a reload or the selector's Set re-requests the folder.
 - **Go to a folder by path** ([#105](https://github.com/jpdevries/eureka/issues/105)).
   Landed: 02 HTML-11a, 03 NOJS-32b, 05 KEY-07a/KEY-B6a. A "Go to folder"
   field in the toolbar (after the directory selector, panel open or

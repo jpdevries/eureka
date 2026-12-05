@@ -107,6 +107,13 @@ around it.
   Alt+Shift. Like every chord it does not fire inside a text field
   (KEY-A3). In the input, Enter goes, the datalist's arrow keys pick a
   suggestion, Tab moves on, and Escape keeps its instance meaning.
+- **KEY-B6b** Refresh (KEY-07b, `Alt+Shift+R`; 02 HTML-11b) re-fetches
+  the current folder in place (07 STATE-22) and leaves focus where it
+  is. Control+R and F5 reload the page in every browser, so v3 follows
+  KEY-A4's `Alt+Shift` scheme; R is not a browser or screen reader
+  command with Alt+Shift. If the focused row is gone from the new
+  listing, focus moves to the row that took its place, as after a delete
+  (KEY-B3).
 - **KEY-B6** Activating "Try another search" focuses the filter;
   activating "upload some files" opens the file picker; activating the
   source panel toggle leaves focus on the toggle.
