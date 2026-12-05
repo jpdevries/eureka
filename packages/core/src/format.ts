@@ -1,6 +1,7 @@
 // Display formatting (09 I18N-20..22, 02 HTML-64/66/69). Pure functions over Intl.
 import { extname } from './paths.js';
 import { isTextLike } from './thumbs/kinds.js';
+import { captionInfo, languageName } from './tracks.js';
 import type { DisplayRecord, Entry, MediaKind } from './types.js';
 
 export type Translate = (id: string, values?: Record<string, unknown>) => string;
@@ -100,9 +101,16 @@ export const englishTranslate: Translate = (id, v = {}) => {
     case 'item.descriptionNoDimensions': return `${v.filename} weighs ${v.size}, and was edited on ${v.date}`;
     case 'item.pages': return `${v.n} ${v.n === 1 ? 'page' : 'pages'}`;
     case 'item.descriptionPages': return `${v.description}, ${v.pages}`;
+    case 'item.descriptionCaption': return `${v.description}. ${v.caption}`;
+    case 'item.captionFor': return `${trackKindName(v.kind)} (${v.language}) for ${v.video}`;
+    case 'item.captionForNoLanguage': return `${trackKindName(v.kind)} for ${v.video}`;
+    case 'track.kind': return trackKindName(v.kind);
+    case 'track.label': return `${v.language}${v.kind === 'subtitles' || !v.kind ? '' : ` (${trackKindName(v.kind).toLowerCase()})`}`;
     default: return id;
   }
 };
+
+const trackKindName = (kind: unknown): string => ({ captions: 'Captions', descriptions: 'Audio descriptions', chapters: 'Chapters' } as Record<string, string>)[String(kind)] ?? 'Subtitles';
 
 export interface RecordOptions { locale: string; timeZone?: string; t?: Translate }
 
@@ -118,8 +126,13 @@ export function buildDisplayRecord(entry: Entry, { locale, timeZone, t = english
   const described = entry.dimensions
     ? t('item.description', { filename: name, width: entry.dimensions[0], height: entry.dimensions[1], size: sizeRounded, date: dates.long })
     : t('item.descriptionNoDimensions', { filename: name, size: sizeRounded, date: dates.long });
-  const description = pagesText ? t('item.descriptionPages', { description: described, pages: pagesText }) : described;
-  const haystack = [name, dims, pagesText, sizeText, sizeText.replace(/\s+/g, ''), sizeRounded, sizeRounded.replace(/\s+/g, ''), dates.short, dates.long, dates.verbose].join(' ').toLowerCase();
+  const paged = pagesText ? t('item.descriptionPages', { description: described, pages: pagesText }) : described;
+  // a caption sidecar says whose captions it holds (02 HTML-66g, 11 MS-04c), in words a search can find
+  const sidecar = captionInfo(entry);
+  const language = sidecar ? languageName(sidecar.srclang, locale) : undefined;
+  const captionText = sidecar ? (language ? t('item.captionFor', { kind: sidecar.kind, language, video: entry.captionFor }) : t('item.captionForNoLanguage', { kind: sidecar.kind, video: entry.captionFor })) : '';
+  const description = captionText ? t('item.descriptionCaption', { description: paged, caption: captionText }) : paged;
+  const haystack = [name, dims, pagesText, captionText, sizeText, sizeText.replace(/\s+/g, ''), sizeRounded, sizeRounded.replace(/\s+/g, ''), dates.short, dates.long, dates.verbose].join(' ').toLowerCase();
   return {
     path: entry.path,
     kind: entry.filename ? mediaKind(entry.filename) : 'other',

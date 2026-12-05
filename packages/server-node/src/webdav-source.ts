@@ -4,7 +4,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { ZipFile } from 'yazl';
 import { readImageDimensions, readPageCount, isTiff } from './image-dimensions.js';
-import { encodePathForURL, normalizePath, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail } from '@mrktps/eureka-core';
+import { encodePathForURL, normalizePath, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail, pairCaptionTracks } from '@mrktps/eureka-core';
 import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
 import { READ_ONLY } from '@mrktps/eureka-core';
 import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, type MediaSource, type PreviewResult } from './fs-source.js';
@@ -127,7 +127,7 @@ export function createWebDavSource(opts: WebDavSourceOptions): MediaSource {
     const rs = await children(rel);
     const entries: Entry[] = [];
     for (let i = 0; i < rs.length; i += 4) entries.push(...await Promise.all(rs.slice(i, i + 4).map((r) => entryFor(r, rel, saveData))));
-    return entries;
+    return pairCaptionTracks(entries); // caption sidecars (11 MS-04c)
   }
 
   async function listTree(cd = '/', depth = DEFAULT_TREE_DEPTH): Promise<TreeNode[]> {

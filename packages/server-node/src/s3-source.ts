@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { readImageDimensions, readPageCount, isTiff } from './image-dimensions.js';
 import { ZipFile } from 'yazl';
-import { encodePathForURL, normalizePath, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail } from '@mrktps/eureka-core';
+import { encodePathForURL, normalizePath, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail, pairCaptionTracks } from '@mrktps/eureka-core';
 import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
 import { READ_ONLY } from '@mrktps/eureka-core';
 import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, type MediaSource } from './fs-source.js';
@@ -122,7 +122,7 @@ export function createS3Source(opts: S3SourceOptions): MediaSource {
     const files = objects.filter((o) => o.key !== prefix && !o.key.endsWith('/') && !hidden(basename(o.key)));
     const entries: Entry[] = [...folders];
     for (let i = 0; i < files.length; i += 4) entries.push(...await Promise.all(files.slice(i, i + 4).map((o) => fileEntry(o, rel, saveData)))); // four probes at a time
-    return entries.sort((a, b) => { const x = a.filename ?? a.foldername ?? '', y = b.filename ?? b.foldername ?? ''; return x < y ? -1 : x > y ? 1 : 0; }); // code-point order, like the filesystem source
+    return pairCaptionTracks(entries.sort((a, b) => { const x = a.filename ?? a.foldername ?? '', y = b.filename ?? b.foldername ?? ''; return x < y ? -1 : x > y ? 1 : 0; })); // code-point order, like the filesystem source; caption sidecars paired (11 MS-04c)
   }
 
   /** The subfolders of `cd`, `depth` levels deep, one delimiter listing per folder (four in flight), cached `treeTtl` (11 MS-22). */

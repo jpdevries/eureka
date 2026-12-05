@@ -5,7 +5,7 @@ import path from 'node:path';
 import { readImageDimensions, readPageCount, isTiff } from './image-dimensions.js';
 import { ZipFile } from 'yazl';
 import type { Readable } from 'node:stream';
-import { encodePathForURL, normalizePath, isWithin, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail } from '@mrktps/eureka-core';
+import { encodePathForURL, normalizePath, isWithin, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail, pairCaptionTracks } from '@mrktps/eureka-core';
 import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
 import { READ_ONLY } from '@mrktps/eureka-core';
 import { sanitizeFilename } from './multipart.js';
@@ -158,7 +158,7 @@ export function createFilesystemSource(opts: FilesystemSourceOptions): MediaSour
     let names: string[];
     try { names = await fs.readdir(abs); } catch (err) { throw new PathError(`no such directory: ${rel}`, (err as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 500); }
     const entries = await Promise.all(names.filter((n) => !(hideDot && n.startsWith('.'))).sort().map((n) => entryFor(rel, n, saveData)));
-    return entries.filter((e): e is Entry => e !== null);
+    return pairCaptionTracks(entries.filter((e): e is Entry => e !== null)); // caption sidecars (11 MS-04c)
   }
 
   /** Subfolders of `rel`, `depth` levels deep; at the cut-off `children` is left out (11 MS-43). */

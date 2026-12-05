@@ -42,7 +42,7 @@ try {
   const get = async u => (await fetch(u)).json();
   check('fixture server: sources', '_arr_source.json', await get(`${api}/sources/`));
   check('fixture server: tree', '_arr_tree-node.json', await get(`${api}/sources/0`));
-  for (const dir of ['/', 'assets', 'assets/img', 'assets/img/redwoods', 'large']) check(`fixture server: listing ${dir}`, '_arr_entry.json', await get(`${api}/sources/0?path=${encodeURIComponent(dir)}`));
+  for (const dir of ['/', 'assets', 'assets/img', 'assets/img/redwoods', 'large', 'video']) check(`fixture server: listing ${dir}`, '_arr_entry.json', await get(`${api}/sources/0?path=${encodeURIComponent(dir)}`));
 } finally { srv.kill(); }
 
 // example hydration state and events

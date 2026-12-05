@@ -932,8 +932,15 @@ go-ahead before code.
   An optional `tracks` field on an entry (`src`, `kind`, `srclang`,
   `label`), filled by drivers from WebVTT sidecars that share the video's
   stem (`clip.mp4` → `clip.en.vtt`), rendered as `<track>` children of
-  the row's `<video>` (02 HTML-66, 66d). The sidecars are hidden from
-  the listing.
+  the row's `<video>` (02 HTML-66, 66d). Specified and built as 02
+  HTML-66g, 11 MS-04c/MS-24a and 01 CON-06: the sidecars are not
+  hidden by default. They stay ordinary entries (chosen, downloaded,
+  renamed, deleted like any file), because someone may want the `.vtt`
+  itself. A paired one carries `captionFor` and its row says "Captions
+  (English) for clip.mp4". Hosts that want a tidy view set
+  `hideCaptionFiles`. `is:caption` and `has:captions` find them in the
+  filter. Renaming or deleting a video does not carry its sidecars yet
+  (with #137).
 - **Move and copy** ([#137](https://github.com/jpdevries/eureka/issues/137)).
   An API operation (copy, and move as copy plus delete where the store has
   no rename), a `move` capability (01 CON-04), and a "Move to…" dialog

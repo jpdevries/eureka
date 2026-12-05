@@ -45,8 +45,9 @@ entry objects and compared them by identity, which broke after a refetch.
 Computed, never stored:
 
 - **STATE-10** `visibleEntries`: files of `listing.entries` (folders
-  excluded), filtered by `view.filter` against the display record
-  (filename, dimensions text, size text, the date strings), then sorted
+  excluded, and caption sidecars when `hideCaptionFiles`, 01 CON-06),
+  filtered by `view.filter` against the display record (filename,
+  dimensions text, size text, the date strings), then sorted
   by `view.sort` (collation rules in 09 I18N-22; `dimensions` sorts by
   area; `editedOn` by time; unknown values sort last).
 - **STATE-10a** The filter text is a query (Level 1+ only; the Level 0
@@ -61,7 +62,12 @@ Computed, never stored:
   one case-insensitive substring of the display record's haystack.
   Qualifiers: `type:image|video|audio|pdf|text|raw|design|document|link|
   other` (media kind; the last four are 11 MS-83, planned),
-  `ext:jpg`; `is:animated|folder|chosen` (states only, never formats);
+  `ext:jpg`; `is:animated|folder|chosen|caption` (states only, never formats);
+  `has:captions` (a video with `tracks`, 11 MS-04c); `is:caption` is a
+  sidecar paired with a video (`captionFor`): a relation the server
+  found, not a format, so it sits under `is:`, while `ext:vtt` finds
+  every WebVTT file paired or not and `type:` stays one media kind per
+  file (a `.vtt` is `text`);
   `size:` with `b kb mb gb tb` in binary multiples, the size column's
   units; `modified:` and `created:` with ISO dates at year, month or day
   precision, where `>` means after the period, `<` before it, a bare date

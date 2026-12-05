@@ -21,7 +21,7 @@ export function stageHeader(ctx: Ctx): Raw {
   const filter = level > 0 ? html`<search><form class="eureka__search-bar" role="search" data-form="filter">
       <label for="${ids.id('filter')}">${t('filter')}${hidden(' ' + t('contents.ofby', { cd }))}:${kbdHint(ctx, 'focusFilter')}</label>
       <input type="search" id="${ids.id('filter')}" name="eureka__filter" list="${ids.id('datalist')}" autocomplete="off" value="${state.view.filter}"${attr('placeholder', placeholder(ctx))} aria-describedby="${ids.id('filter-help')}"${keyshortcuts(ctx, 'focusFilter')}>
-      <datalist id="${ids.id('datalist')}">${selectFiles(state).map((f) => html`<option value="${f.filename}"></option>`)}</datalist>
+      <datalist id="${ids.id('datalist')}">${selectFiles(state).filter((f) => !(state.config.hideCaptionFiles && f.captionFor)).map((f) => html`<option value="${f.filename}"></option>`)}</datalist>
     <span class="visually-hidden" id="${ids.id('filter-help')}">${filterDescription(ctx)}</span></form></search>` : '';
   return html`<header class="eureka__stage__filter-view">
     <div class="eureka__heading"><h2 id="${ids.id('heading')}">${hidden(t('media.browse') + ' ')}${t('media.contents')}</h2>${level > 0 ? html`<button type="button" class="eureka__help-button" id="${ids.id('shortcuts')}" data-action="shortcuts" aria-haspopup="dialog" title="${t('shortcuts')}">${hidden(t('shortcuts'))}${icon(ctx, 'keyboard')}</button>` : ''}</div>
@@ -60,6 +60,7 @@ function filterDescription(ctx: Ctx): string {
   if (fctx.created) parts.push(t('filter.q.created'));
   if (files.some((x) => x.dimensions)) parts.push(t('filter.q.pixels'));
   if (fctx.location) parts.push(t('filter.q.location'));
+  if (files.some((x) => x.tracks?.length || x.captionFor)) parts.push(t('filter.q.captions')); // 11 MS-04c
   return t('filter.describe', { list: parts.join('; ') });
 }
 

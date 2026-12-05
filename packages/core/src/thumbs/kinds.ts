@@ -12,7 +12,7 @@ const LANG: Record<string, TextLanguage> = {
   '.md': 'md', '.markdown': 'md', '.mdx': 'md', '.yaml': 'yaml', '.yml': 'yaml', '.toml': 'toml', '.ini': 'ini', '.cfg': 'ini', '.conf': 'ini', '.env': 'ini',
   '.sh': 'sh', '.bash': 'sh', '.zsh': 'sh', '.fish': 'sh', '.py': 'py', '.rb': 'rb', '.php': 'php',
   '.c': 'c', '.h': 'c', '.cpp': 'c', '.hpp': 'c', '.cc': 'c', '.java': 'c', '.kt': 'c', '.swift': 'c', '.cs': 'c', '.go': 'go', '.rs': 'rs', '.sql': 'sql',
-  '.csv': 'csv', '.tsv': 'csv', '.txt': 'txt', '.text': 'txt', '.log': 'txt', '.rtf': 'txt', '.nfo': 'txt', '.gitignore': 'ini', '.editorconfig': 'ini'
+  '.csv': 'csv', '.tsv': 'csv', '.vtt': 'txt', '.srt': 'txt', '.txt': 'txt', '.text': 'txt', '.log': 'txt', '.rtf': 'txt', '.nfo': 'txt', '.gitignore': 'ini', '.editorconfig': 'ini'
 };
 
 /** Files the browser shows as text thumbnails (API: their absolutePreviewURL may be an image rendered from the text). */

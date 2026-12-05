@@ -1,5 +1,5 @@
 // One listing row (02 HTML-62..69).
-import { browserDecodes, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isCroppable, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@mrktps/eureka-core';
+import { browserDecodes, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@mrktps/eureka-core';
 import { attr, classes, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
@@ -47,7 +47,10 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
     }
     case 'video': { // a poster from the source's preview route when it has one; the file's header is fetched only then (HTML-66d)
       const poster = item.absolutePreviewURL && item.absolutePreviewURL !== item.absoluteURL ? item.absolutePreviewURL : null;
-      return html`<video${attr('width', width ?? 320)}${attr('height', height ?? 240)}${attr('controls', controls)}${attr('poster', poster)} preload="${poster ? 'none' : 'metadata'}"><source src="${item.absoluteURL}">${t('support.noVideo')}</video>`;
+      const tracks = item.tracks ?? [];
+      // a cross-origin track loads only from a CORS-mode <video> (HTML-66g, 11 MS-24a); decided from the markup alone so server and element agree
+      const cors = tracks.some((tr) => isAbsoluteUrl(tr.src));
+      return html`<video${attr('width', width ?? 320)}${attr('height', height ?? 240)}${attr('controls', controls)}${attr('poster', poster)} preload="${poster ? 'none' : 'metadata'}"${attr('crossorigin', cors ? 'anonymous' : null)}><source src="${item.absoluteURL}">${tracks.map((tr) => html`<track kind="${tr.kind ?? 'subtitles'}" src="${tr.src}"${attr('srclang', tr.srclang)} label="${trackLabel(tr, state.locale.tag, t)}"${attr('default', tr.default === true)}>`)}${t('support.noVideo')}</video>`;
     }
     case 'audio': return html`<audio${attr('controls', controls)} preload="none"><source src="${src}">${t('support.noAudio')}</audio>`;
     case 'pdf': { // never an inline viewer in a row (HTML-66d): the source's first-page preview, lazy like any thumbnail, else the icon

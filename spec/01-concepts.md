@@ -73,6 +73,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `sort` | `{by:"filename",dir:"ascending"}` | Initial sort |
 | `treeHidden` | `true` | Source panel initially collapsed |
 | `listFolders` | `true` | Subfolders as items at the top of the listing (02 HTML-62); off, folders live only in the tree |
+| `hideCaptionFiles` | `false` | Leave caption sidecars paired with a video (11 MS-04c) out of the listing; they still play as the video's tracks (CON-06) |
 | `treeDepth` | `3` | Levels of the folder tree fetched at once; deeper folders load when opened (11 MS-43) |
 | `useLocalStorage` | `true` | Persist view preferences and remember location |
 | `allowChoose` | `true` | Offer Choose |
@@ -123,6 +124,14 @@ defaults live in `schema/config.json`; the table is the human index.
   client uses it for the `near:`, `within:` and `has:location` filter
   qualifiers (07 STATE-10a). `createdOn` is an optional creation time of
   the same shape as `editedOn`, present where the backend has one.
+- **CON-06** A WebVTT file paired with a video (11 MS-04c) is a file
+  like any other: it lists, can be chosen, downloaded, renamed and
+  deleted, and its row says what it is (02 HTML-66g), because someone
+  may want the `.vtt` itself. A host that wants a tidy view sets
+  `hideCaptionFiles: true` (element attribute `hide-caption-files`):
+  entries with `captionFor` then drop out of the visible items (07
+  STATE-10), the count and the chosen set, at every level, while the
+  video keeps its `tracks`. A `.vtt` paired with nothing is never hidden.
 - **CON-10** Unknown options MUST be ignored, not rejected, so hosts can
   share one configuration object across spec versions.
 - **CON-11** When `useLocalStorage` is on, persisted view state wins over
