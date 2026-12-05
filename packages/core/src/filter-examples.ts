@@ -26,6 +26,8 @@ export function filterExamples(entries: readonly Entry[], ctx: FilterContext = {
   if (dated.length) { const newest = new Date(Math.max(...dated.map((f) => toDate(f.editedOn).getTime()))); out.push(`modified:>${newest.getUTCFullYear()}-${String(newest.getUTCMonth() + 1).padStart(2, '0')}`.replace(/-(\d{2})$/, (_, m) => `-${String(Math.max(1, Number(m) - 1)).padStart(2, '0')}`)); }
   if (files.some((f) => f.dimensions)) { out.push('width:>2000', 'orientation:landscape', 'min:1080p'); }
   if (files.some((f) => f.animated)) out.push('is:animated');
+  if (files.some((f) => f.tracks?.length)) out.push('has:captions');
+  if (files.some((f) => f.captionFor)) out.push('is:caption');
   if (ctx.created || files.some((f) => f.createdOn !== undefined)) out.push(`created:${new Date().getUTCFullYear()}`);
   if (ctx.location) out.push('has:location', 'near:37.77,-122.42,25km');
   if (firstKind && kinds.size > 1) out.push(`-type:${firstKind}`);

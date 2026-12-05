@@ -212,3 +212,36 @@ describe('S3 media source over a fake bucket (spec 11 MS-20..MS-27)', () => {
     await expect(forged.listDirectory('/')).rejects.toMatchObject({ name: 'S3Error', status: 403 });
   });
 });
+
+describe('caption sidecars over S3 (11 MS-04c, MS-24a)', async () => {
+  const fixtures = path.resolve(__dirname, 'fixtures/video');
+  const objects: Record<string, Buffer> = {};
+  for (const f of await fs.readdir(fixtures)) objects[`media/video/${f}`] = await fs.readFile(path.join(fixtures, f));
+  let s3: FakeS3, origin: string, close: () => Promise<void>;
+  beforeAll(async () => {
+    s3 = await startFakeS3('bucket', objects);
+    const proxied = createS3Source({ id: 0, name: 's3', bucket: 'bucket', endpoint: s3.origin, prefix: 'media', credentials: FAKE_CREDENTIALS, treeTtl: 0 });
+    const cdn = createS3Source({ id: 'cdn', name: 'cdn', bucket: 'bucket', endpoint: s3.origin, prefix: 'media', publicBaseUrl: 'https://cdn.example.com', credentials: FAKE_CREDENTIALS, probe: false });
+    const started = await startServer({ sources: [proxied, cdn], port: 0, basePath: '/' });
+    origin = `http://127.0.0.1:${started.port}`; close = started.close;
+  });
+  afterAll(async () => { await close(); await s3.close(); });
+  const list = async (source: string) => (await (await fetch(`${origin}/media/sources/${source}?path=video`)).json()) as Array<Record<string, unknown>>;
+  it('pairs sidecars in the listing, through the proxy route', async () => {
+    const entries = await list('0');
+    expect(validEntries(entries), JSON.stringify(validEntries.errors)).toBe(true);
+    expect(entries.map((e) => e.filename)).toEqual(['clip.en.captions.vtt', 'clip.mp4', 'clip.nl.vtt', 'transcript.vtt']);
+    expect(entries.find((e) => e.filename === 'clip.mp4')!.tracks).toEqual([
+      { src: '/sources/s3/video/clip.en.captions.vtt', kind: 'captions', srclang: 'en' },
+      { src: '/sources/s3/video/clip.nl.vtt', kind: 'subtitles', srclang: 'nl' }
+    ]);
+    expect(entries.find((e) => e.filename === 'clip.nl.vtt')!.captionFor).toBe('clip.mp4');
+    expect(entries.find((e) => e.filename === 'transcript.vtt')!.captionFor).toBeUndefined();
+    const vtt = await fetch(`${origin}/sources/s3/video/clip.en.captions.vtt`);
+    expect(vtt.status).toBe(200); expect(await vtt.text()).toContain('Captions from clip.en.captions.vtt');
+  });
+  it('points tracks at the public base URL when the bucket is served directly, which makes them cross-origin', async () => {
+    const entries = await list('cdn');
+    expect((entries.find((e) => e.filename === 'clip.mp4')!.tracks as Array<{ src: string }>).map((t) => t.src)).toEqual(['https://cdn.example.com/media/video/clip.en.captions.vtt', 'https://cdn.example.com/media/video/clip.nl.vtt']);
+  });
+});

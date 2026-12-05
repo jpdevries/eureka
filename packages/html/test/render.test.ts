@@ -336,3 +336,40 @@ describe('document shell', () => {
     expect(doc).toContain('<script type="module" src="/e.js"></script>');
   });
 });
+
+describe('text tracks and caption sidecars (02 HTML-66g)', () => {
+  const v = (filename: string, extra: Record<string, unknown> = {}) => ({ filename, directory: 'video', path: `video/${filename}`, absoluteURL: `/sources/fs/video/${filename}`, editedOn: 0, fileSize: 10, ...extra });
+  const page = (entries: PageInput['entries'], config: PageInput['config'] = {}, lang = 'en'): PageInput => ({ sources: [{ id: 0, name: 'fs' }], source: { id: 0, name: 'fs' }, path: 'video', entries, tree: [], lang, basePath: '/', timeZone: 'UTC', config });
+  const tracks = [{ src: '/sources/fs/video/clip.en.captions.vtt', kind: 'captions' as const, srclang: 'en' }, { src: '/sources/fs/video/clip.vtt' }];
+  const entries = [v('clip.en.captions.vtt', { captionFor: 'clip.mp4' }), v('clip.mp4', { tracks }), v('clip.vtt', { captionFor: 'clip.mp4' }), v('lonely.vtt')];
+  const videoOf = (out: string) => /<video[^>]*>[\s\S]*?<\/video>/.exec(out)![0];
+  it('renders a <track> per track after the <source>, labelled in the instance locale, at Level 0 too', () => {
+    for (const out of [renderLevel0(page(entries)), renderEnhanced(page(entries))]) {
+      const video = videoOf(out);
+      expect(video).toMatch(/<source src="\/sources\/fs\/video\/clip\.mp4"><track /);
+      expect(video).toContain('<track kind="captions" src="/sources/fs/video/clip.en.captions.vtt" srclang="en" label="English (captions)">');
+      expect(video).toContain('<track kind="subtitles" src="/sources/fs/video/clip.vtt" label="Subtitles">');
+      expect(video).not.toContain('crossorigin'); // same-origin proxy route
+      expect(video).not.toContain(' default');
+    }
+    expect(videoOf(renderLevel0(page(entries, {}, 'nl')))).toContain('label="Engels (captions)"'); // language from Intl; the kind from the catalog, English here
+  });
+  it('marks the <video> crossorigin when a track is absolute, and honours default and label from the API', () => {
+    const remote = [v('clip.mp4', { tracks: [{ src: 'https://cdn.example.com/clip.en.vtt', srclang: 'en', default: true, label: 'English (CMS)' }] })];
+    const video = videoOf(renderLevel0(page(remote)));
+    expect(video).toMatch(/<video[^>]* crossorigin="anonymous"/);
+    expect(video).toContain('<track kind="subtitles" src="https://cdn.example.com/clip.en.vtt" srclang="en" label="English (CMS)" default>');
+  });
+  it('lists sidecars as choosable rows that say whose captions they are, unless the host hides them', () => {
+    const shown = renderLevel0(page(entries));
+    const row = /<tr[^>]*data-path="video\/clip\.en\.captions\.vtt"[^>]*>/.exec(shown)![0];
+    expect(row).toMatch(/aria-label="clip\.en\.captions\.vtt weighs [^"]*\. Captions \(English\) for clip\.mp4"/);
+    expect(shown).toContain('name="eureka__chosen_item" value="clip.en.captions.vtt"');
+    expect(/<tr[^>]*data-path="video\/clip\.vtt"[^>]*>/.exec(shown)![0]).toContain('Subtitles for clip.mp4');
+    const hidden = renderLevel0(page(entries, { hideCaptionFiles: true }));
+    expect(hidden).not.toContain('data-path="video/clip.en.captions.vtt"');
+    expect(hidden).not.toContain('data-path="video/clip.vtt"');
+    expect(hidden).toContain('data-path="video/lonely.vtt"'); // unpaired files never hide
+    expect(videoOf(hidden)).toContain('<track kind="captions"'); // the video keeps its tracks
+  });
+});

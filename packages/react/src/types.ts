@@ -38,6 +38,8 @@ export interface EurekaBrowserAttributes {
   noMasonry?: boolean;
   /** Folders only in the tree, not as items in the listing. */
   noListFolders?: boolean;
+  /** Leave caption sidecars paired with a video out of the listing; the video keeps its tracks. */
+  hideCaptionFiles?: boolean;
   noFullscreen?: boolean;
   noWelcome?: boolean;
   noChoose?: boolean;

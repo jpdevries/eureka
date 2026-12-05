@@ -4,7 +4,7 @@
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { ZipFile } from 'yazl';
-import { encodePathForURL, normalizePath, joinPath, parentPath, basename, isTextLike, looksBinary, mediaKind, renderTextThumbnail } from '@mrktps/eureka-core';
+import { encodePathForURL, normalizePath, joinPath, parentPath, basename, isTextLike, looksBinary, mediaKind, renderTextThumbnail, pairCaptionTracks } from '@mrktps/eureka-core';
 import { readImageDimensions, readPageCount, isTiff } from './image-dimensions.js';
 import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
 import { READ_ONLY } from '@mrktps/eureka-core';
@@ -207,7 +207,7 @@ export function createGoogleDriveSource(opts: GoogleDriveSourceOptions): MediaSo
     const nodes = await childrenOf(rel);
     const entries: Entry[] = [];
     for (let i = 0; i < nodes.length; i += 4) entries.push(...await Promise.all(nodes.slice(i, i + 4).map((n) => entryFor(n, rel, saveData))));
-    return entries;
+    return pairCaptionTracks(entries); // caption sidecars (11 MS-04c)
   }
 
   async function listTree(cd = '/', depth = DEFAULT_TREE_DEPTH): Promise<TreeNode[]> {
