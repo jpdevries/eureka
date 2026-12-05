@@ -73,4 +73,17 @@ describe('<EurekaBrowser>', () => {
     expect(later).toHaveBeenCalledTimes(1);
     expect(onChoose).toHaveBeenCalledTimes(1);
   });
+
+  it('sets actions as an element property and maps eureka-action to onAction (01 CON-12a, 07 STATE-50a)', async () => {
+    const onAction = vi.fn();
+    const actions = [{ id: 'copy-url', label: 'Copy URL' }];
+    const el = await mount(<EurekaBrowser define={false} actions={actions} onAction={onAction} />);
+    expect((el as unknown as { actions: unknown }).actions).toBe(actions);
+    const detail = { id: 'copy-url', scope: 'row', source: 0, entries: [{ path: 'a.jpg', filename: 'a.jpg', directory: '/', absoluteURL: '/a.jpg' }] };
+    el.dispatchEvent(new CustomEvent('eureka-action', { detail, bubbles: true, cancelable: true }));
+    expect(onAction).toHaveBeenCalledWith(detail, expect.any(CustomEvent));
+    const next = [{ id: 'tag', label: 'Tag', scope: 'bulk' as const }];
+    await act(async () => { root!.render(<EurekaBrowser define={false} actions={next} onAction={onAction} />); });
+    expect((el as unknown as { actions: unknown }).actions).toBe(next);
+  });
 });
