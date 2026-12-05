@@ -337,6 +337,30 @@ describe('document shell', () => {
   });
 });
 
+describe('Refresh (02 HTML-11b)', () => {
+  it('Level 1: an icon button after Go to folder, named for the folder, with its shortcut', () => {
+    const out = instance(contextFromPage(input, 1)).value;
+    const btn = /<button type="button" id="eureka__refresh"[^>]*>[\s\S]*?<\/button>/.exec(out)![0];
+    expect(btn).toContain('class="eureka__refresh"'); expect(btn).toContain('data-action="refresh"'); expect(btn).toContain('title="Refresh"');
+    expect(btn).toContain('aria-keyshortcuts="Alt+Shift+R"'); expect(btn).not.toContain('aria-disabled');
+    expect(btn).toContain('#icon-refresh');
+    expect(btn).toContain('Refresh assets/img'); // the visible word first (WCAG 2.5.3)
+    expect(out.indexOf('class="eureka__goto"')).toBeLessThan(out.indexOf('id="eureka__refresh"'));
+    expect(out.indexOf('id="eureka__refresh"')).toBeLessThan(out.indexOf('eureka__sort-select'));
+  });
+  it('while a refresh runs it is aria-disabled and turning, and the rows stay', () => {
+    const ctx = contextFromPage(input, 1);
+    ctx.state = reduce(ctx.state, { type: 'listing/refreshing' });
+    const out = instance(ctx).value;
+    const btn = /<button type="button" id="eureka__refresh"[^>]*>/.exec(out)![0];
+    expect(btn).toContain('eureka__refresh--busy'); expect(btn).toContain('aria-disabled="true"');
+    expect(out).toContain('schildpad.jpg'); expect(out).not.toContain('eureka__empty-row');
+  });
+  it('Level 0 has none', () => {
+    expect(renderLevel0(input)).not.toContain('eureka__refresh');
+  });
+});
+
 describe('Go to folder (02 HTML-11a, 03 NOJS-32b)', () => {
   it('Level 0: a field in the root form with completion from the server tree and its own Go button', () => {
     const out = renderLevel0(input);

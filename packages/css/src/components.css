@@ -35,6 +35,12 @@
   .eureka__sort-select { display: inline-flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
   .eureka__goto, .eureka__goto > form { display: inline-flex; gap: 0.5rem; align-items: center; } /* Go to folder (02 HTML-11a) */
   .eureka__goto input { inline-size: 12em; }
+  /* Refresh (02 HTML-11b): an icon button like the help button; the icon turns while a refresh runs, and holds still for reduced motion */
+  .eureka .eureka__refresh { min-inline-size: 24px; min-block-size: 24px; padding: 0.25rem 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem; }
+  .eureka .eureka__refresh .icon { inline-size: 1.25em; block-size: 1.25em; }
+  .eureka .eureka__refresh[aria-disabled="true"] { cursor: progress; }
+  .eureka .eureka__refresh--busy .icon { animation: eureka-spin 1s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .eureka .eureka__refresh--busy .icon { animation: none; } }
   .eureka__layout-chooser fieldset { border: 0; padding: 0; margin: 0; }
   .eureka__icon-radio-btns { display: inline-flex; gap: 0.25rem; }
   .eureka__icon-radio-btns input { position: absolute; opacity: 0; inline-size: 1px; block-size: 1px; pointer-events: none; }

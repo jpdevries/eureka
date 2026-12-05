@@ -22,6 +22,13 @@ describe('element configuration', () => {
     expect(configFromAttributes(el).hideCaptionFiles).toBe(true);
     expect(ATTRIBUTES).toContain('hide-caption-files');
   });
+  it('history keeps the location in the URL; off by default (07 STATE-53)', () => {
+    const el = document.createElement('eureka-browser');
+    expect(buildConfig(el, undefined).history).toBe(false);
+    el.setAttribute('history', '');
+    expect(configFromAttributes(el).history).toBe(true);
+    expect(ATTRIBUTES).toContain('history');
+  });
   it('merges json child, attributes and property in that order with nested groups', () => {
     const el = document.createElement('eureka-browser');
     el.innerHTML = '<script type="application/json" data-eureka-config>{"mode":"list","headers":{"X-A":"1"},"callbacks":{}}</script>';

@@ -44,7 +44,14 @@ appended), `assets` (base of the stylesheet's icon sprite), `lang`,
 server-rendered page may embed its catalog instead, see spec 09), `tree-open`, and the switches
 `no-storage`, `no-uploads`, `no-dnd`, `no-rename`, `no-delete`, `no-move`,
 `no-download`, `no-crop`, `no-masonry`, `no-fullscreen`, `no-welcome`,
-`no-choose`, `no-choose-multiple`, `confirm-delete`, `always-welcome`.
+`no-choose`, `no-choose-multiple`, `confirm-delete`, `always-welcome`,
+and `history`.
+
+`history` is for a page that is the browser rather than a modal. It
+keeps the folder in the page's URL as `?source=&path=`, which is the
+no-JS page's own format, so the same link works without script. The
+focused item goes in the fragment. Back and Forward walk between
+folders (spec 07 STATE-53). Only one instance per page can do this.
 
 Anything else, including functions, goes through the `config` property
 (the `PartialConfig` of `@mrktps/eureka-core`) or a
@@ -63,7 +70,9 @@ Events (07 STATE-50): `eureka-choose` (`detail.items`), `eureka-close`,
 `eureka-navigate` (`detail.{source, path}`), `eureka-error`
 (`detail.{message, cause}`), `eureka-statechange` (`detail.state`, once
 per render). Methods (STATE-52): `navigate(source, path)`,
-`setView(mode)`, `refresh()`, `choose()`; `state` and `store` getters.
+`setView(mode)`, `refresh()` (re-fetches the current folder in place,
+keeping filter, focus and selection; STATE-22), `choose()`; `state` and
+`store` getters.
 
 Host actions (01 CON-12a): register your own verbs on the rows and the
 choose bar. Each is a real button in the row toolbar and the row menu,

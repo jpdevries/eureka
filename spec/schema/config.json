@@ -23,6 +23,7 @@
     "treeHidden": { "type": "boolean", "default": true },
     "hideCaptionFiles": { "type": "boolean", "default": false, "description": "Leave caption sidecars paired with a video (entries with captionFor, 11 MS-04c) out of the listing; the video keeps its tracks (01 CON-06)." },
     "useLocalStorage": { "type": "boolean", "default": true },
+    "history": { "type": "boolean", "default": false, "description": "Keep the location in the page URL (07 STATE-53)." },
     "allowChoose": { "type": "boolean", "default": true },
     "allowChooseMultiple": { "type": "boolean", "default": true },
     "allowInvertSelection": { "type": "boolean", "default": true },
