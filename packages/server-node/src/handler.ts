@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { normalizePath, sourceAllows, splitSourcePath, type Entry, type MutationKind, type Source, type TreeNode } from '@mrktps/eureka-core';
+import { normalizeGotoPath, normalizePath, parentPath, sourceAllows, splitSourcePath, type Entry, type MutationKind, type Source, type TreeNode } from '@mrktps/eureka-core';
 import { PathError, clampDepth, DEFAULT_TREE_DEPTH, type MediaSource } from './fs-source.js';
 import { withThumbnails, type ThumbnailOptions } from './thumbs/thumbnailer.js';
 import { first, parseMultipart, readBody } from './multipart.js';
@@ -24,6 +24,8 @@ export interface PageContext {
   uploaded?: string[];
   /** True when the location came from the request (POST navigate, ?path=), not the default (07 STATE-40). */
   locationRequested?: boolean;
+  /** A no-JS Go to folder that named no folder: the typed text, for the notice (03 NOJS-32b). */
+  gotoNotFound?: string;
 }
 export interface ChooseContext { source: MediaSource; path: string; filename: string; entry: Entry | undefined; lang: string }
 
@@ -126,13 +128,13 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
     } catch (err) { return fail(res, err); }
   }
 
-  async function page(req: IncomingMessage, res: ServerResponse, url: URL, state: { sourceId?: string; path: string; uploaded?: string[]; requested?: boolean }): Promise<void> {
+  async function page(req: IncomingMessage, res: ServerResponse, url: URL, state: { sourceId?: string; path: string; uploaded?: string[]; requested?: boolean; gotoNotFound?: string }): Promise<void> {
     const source = (state.sourceId !== undefined ? bySourceId(state.sourceId) : undefined) ?? opts.sources[0];
     if (!source || !opts.renderPage) return json(res, { error: 'not found' }, 404);
     const lang = requestLanguage(url.searchParams.get('ln'), req.headers['accept-language']);
     try {
       const [entries, tree] = await Promise.all([source.listDirectory(state.path), treeAlong(source, normalizePath(state.path), treeDepth)]);
-      const body = await opts.renderPage({ sources: sourceList(), source, path: normalizePath(state.path), entries, tree, lang, basePath, locationRequested: state.requested ?? false, ...(state.uploaded ? { uploaded: state.uploaded } : {}) });
+      const body = await opts.renderPage({ sources: sourceList(), source, path: normalizePath(state.path), entries, tree, lang, basePath, locationRequested: state.requested ?? false, ...(state.uploaded ? { uploaded: state.uploaded } : {}), ...(state.gotoNotFound !== undefined ? { gotoNotFound: state.gotoNotFound } : {}) });
       return html(res, body);
     } catch (err) { if (err instanceof PathError && err.status === 404) return page(req, res, url, { sourceId: state.sourceId, path: '/', requested: false }); return fail(res, err); }
   }
@@ -156,9 +158,22 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
       return html(res, `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Eureka!</title></head><body><h1>Eureka!</h1><p>You chose <code>${escapeHtml(entry?.path ?? chosen)}</code> of the ${escapeHtml(source.name)} media source.</p>${entry ? `<p><a href="${escapeHtml(entry.absoluteURL)}">${escapeHtml(entry.absoluteURL)}</a></p>` : ''}</body></html>`);
     }
     const open = first(fields.eureka__open); // a folder item's button (03 NOJS-32a) wins over the directory selector
+    const goto = first(fields.eureka__goto);
+    if (!open && !uploaded && goto?.trim()) { // Go to folder (03 NOJS-32b) wins over the selector, whichever button submitted
+      const target = normalizeGotoPath(goto);
+      const found = await isFolder(source, target);
+      return page(req, res, url, { sourceId: String(source.id), path: found ? target : uploadDir, requested: true, ...(found ? {} : { gotoNotFound: goto }) });
+    }
     const browsing = open ?? Object.entries(fields).find(([k]) => /^eureka__media-browser_.*__browsing$/.test(k))?.[1]?.[0];
     const target = browsing ? splitSourcePath(browsing) : { sourceId: String(source.id), path: uploadDir };
     return page(req, res, url, { sourceId: target.sourceId, path: target.path, requested: true, ...(uploaded ? { uploaded } : {}) });
+  }
+
+  /** The root, or a folder its parent's tree level lists (any driver can answer that; an S3 prefix lists empty either way). */
+  async function isFolder(source: MediaSource, target: string): Promise<boolean> {
+    if (target === '/') return true;
+    if (target.split('/').some((seg) => seg === '.' || seg === '..')) return false;
+    try { return (await source.listTree(parentPath(target), 1)).some((n) => normalizePath(n.cd) === target); } catch (err) { if (err instanceof PathError && err.status < 500) return false; throw err; }
   }
 
   async function serveStatic(res: ServerResponse, url: URL): Promise<boolean> {

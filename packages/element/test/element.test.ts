@@ -74,4 +74,57 @@ describe('<eureka-browser>', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     expect(chosen.length).toBe(before);
   });
+
+  it('goes to a typed folder, fetching cut-off branches, and keeps focus on an unknown path (02 HTML-11a, 05 KEY-B6a)', async () => {
+    const original = globalThis.fetch;
+    const asked: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'http://localhost');
+      asked.push(url.pathname + url.search);
+      if (url.pathname === '/api/media/sources/') return respond([{ id: 0, name: 'fs' }]);
+      if (url.pathname !== '/api/media/sources/0') return new Response('not found', { status: 404 });
+      if (url.searchParams.has('path')) return respond(entries);
+      const at = url.searchParams.get('tree');
+      if (!at) return respond([{ name: 'assets', cd: 'assets', children: [{ name: 'img', cd: 'assets/img' }] }]); // img cut off (11 MS-43)
+      if (at === 'assets/img') { await new Promise((r) => setTimeout(r, 40)); return respond([{ name: 'deep', cd: 'assets/img/deep', children: [] }]); } // slow enough to still be in flight on Enter
+      return new Response('{"error":"not found"}', { status: 404 });
+    }) as typeof fetch;
+    try {
+      const el = mount();
+      await until(() => el.querySelectorAll('tr[data-path]').length === 2 && !!el.querySelector('#eureka__goto-list option'));
+      const root = el.querySelector<HTMLElement>('.eureka')!;
+      root.focus();
+      root.dispatchEvent(new KeyboardEvent('keydown', { key: 'G', code: 'KeyG', altKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+      const field = () => el.querySelector<HTMLInputElement>('input[name="eureka__goto"]')!;
+      expect(document.activeElement).toBe(field());
+      // typing past the loaded depth fetches that branch; Enter while it is still in flight waits for it instead of missing
+      field().value = 'assets/img/'; field().dispatchEvent(new Event('input', { bubbles: true }));
+      field().value = '/assets/img/deep/'; field().dispatchEvent(new Event('input', { bubbles: true }));
+      field().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await until(() => el.state?.listing.path === 'assets/img/deep');
+      expect(asked.filter((u) => u.includes('tree=assets%2Fimg')).length).toBe(1);
+      expect(el.querySelector('#eureka__goto-list option[value="assets/img/deep"]')).not.toBeNull(); // and the completion list has it
+      await new Promise((r) => setTimeout(r, 20));
+      expect(document.activeElement).toBe(field());
+      expect(field().value).toBe('assets/img/deep');
+      // an unknown path: an info notification, the same folder, the typed text and focus kept; never an alert
+      field().value = 'assets/nowhere'; field().dispatchEvent(new Event('input', { bubbles: true }));
+      field().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await until(() => !!el.querySelector('.eureka__notifications--info .eureka__notification'));
+      expect(el.querySelector('.eureka__notifications--info')!.textContent).toContain('There is no folder assets/nowhere in fs.');
+      expect(el.querySelector('.eureka__notifications--danger')!.children.length).toBe(0);
+      expect(el.state?.listing.path).toBe('assets/img/deep');
+      expect(document.activeElement).toBe(field());
+      expect(field().value).toBe('assets/nowhere');
+      expect(field().hasAttribute('aria-invalid')).toBe(false);
+      // a second miss replaces the notice instead of stacking
+      field().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(el.querySelectorAll('.eureka__notifications--info .eureka__notification').length).toBe(1);
+      // navigating some other way clears the field, so it never shows a stale path
+      await el.navigate(0, 'assets');
+      await new Promise((r) => setTimeout(r, 20));
+      expect(field().value).toBe('');
+    } finally { globalThis.fetch = original; }
+  });
 });

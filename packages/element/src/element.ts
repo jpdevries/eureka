@@ -4,7 +4,7 @@
 // re-renders the instance markup from state through a keyed morph, so focus,
 // scroll position and media playback survive updates.
 import {
-  ancestors, basename, buildDisplayRecord, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, splitSourcePath, VIEW_MODES,
+  ancestors, basename, buildDisplayRecord, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, splitSourcePath, VIEW_MODES,
   type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@mrktps/eureka-core';
 import { createIds, instance, type Ctx, type Ids } from '@mrktps/eureka-html';
@@ -52,8 +52,11 @@ export class EurekaBrowser extends HTMLElement {
   #playing = new Set<string>(); // animated items the user asked to play (02 HTML-66b)
   #textThumbs = new Map<string, string>(); // worker-rendered text thumbnails, path → blob URL (02 HTML-66c, thumbnails: 'client')
   #thumbPending = new Set<string>();
-  #branchesLoading = new Set<string>(); // tree branches being fetched (11 MS-43)
+  #branchesLoading = new Map<string, Promise<void>>(); // tree branches being fetched (11 MS-43), shared so a second caller can wait
   #placeholderIndex = 0; // which filter example the placeholder shows (02 HTML-40a)
+  #gotoText = ''; // the Go to folder field's text (02 HTML-11a)
+  #goingTo = false; // a navigation the Go to folder field started keeps its text
+  #gotoNotice: string | null = null; // the last unknown-path notification, replaced by the next
   #filterChunk: Promise<void> | null = null; // the side-loaded query parser (10 PERF-29)
   #thumbObserver: IntersectionObserver | null = null;
   #mediaBound = new WeakSet<Element>();
@@ -83,6 +86,7 @@ export class EurekaBrowser extends HTMLElement {
 
   async navigate(source: SourceId | string, path: string): Promise<void> {
     if (!this.#started) return;
+    if (!this.#goingTo) this.#gotoText = ''; // a stale path would read as the current one (02 HTML-11a)
     const sid = this.#sourceId(source);
     const state = this.#store.getState();
     if (String(sid) !== String(state.listing.source)) { this.#store.dispatch({ type: 'source/select', id: sid }); void this.#loadTree(sid); }
@@ -154,9 +158,14 @@ export class EurekaBrowser extends HTMLElement {
     const workerUrl = workerSetting === 'inline' || workerSetting === 'none' ? null : workerSetting ? workerSetting : new URL('./eureka-worker.js', import.meta.url);
     this.#engine = createEngineClient({ locale, headers: config.headers, basePath: api, workerUrl });
 
+    // A no-JS Go to folder that named no folder (03 NOJS-32b): keep the typed text, the notice and the focus through hydration.
+    const gotoMissed = this.querySelector<HTMLElement>(`#${this.#ids.id('goto-status')}`)?.textContent?.trim();
+    const gotoInput = this.querySelector<HTMLInputElement>('input[name="eureka__goto"]');
+    if (gotoMissed && gotoInput) this.#gotoText = gotoInput.value;
     this.#bind();
     this.#started = true; this.#starting = false;
     this.#render();
+    if (gotoMissed) { this.#gotoNotice = this.#notify(gotoMissed) ?? null; this.querySelector<HTMLInputElement>('input[name="eureka__goto"]')?.focus(); }
     this.#store.subscribe((s) => { this.#queueRender(); persist(this.#storage, prefix, s); });
     if (looksStructured(state.view.filter) && !getFilterCompiler()) void this.#loadFilterParser(); // a remembered or hydrated query (10 PERF-29)
     const every = config.intervals.searchBarPlaceholder;
@@ -224,7 +233,7 @@ export class EurekaBrowser extends HTMLElement {
     if (!this.#started) return;
     const state = this.#store.getState();
     const next = new Map<string, string>();
-    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, keymap: this.#keymap, placeholderIndex: this.#placeholderIndex, platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
+    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, keymap: this.#keymap, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
     this.#rowMarkup = next;
@@ -366,6 +375,7 @@ export class EurekaBrowser extends HTMLElement {
     const t = e.target as HTMLInputElement;
     if (t.name === 'eureka__filter') { if (looksStructured(t.value)) void this.#loadFilterParser(); this.#store.dispatch({ type: 'view/setFilter', text: t.value }); this.#announceCount(); return; } // a qualifier typed or pasted loads the parser even if focus never fired (10 PERF-29)
     if (t.id === this.#ids.id('dialog-input')) { this.#store.dispatch({ type: 'dialog/input', value: t.value }); return; }
+    if (t.name === 'eureka__goto') { this.#gotoText = t.value; const parent = gotoParent(t.value); if (parent !== null) void this.#loadGotoBranch(parent); return; } // completion one level past what is loaded (02 HTML-11a)
   }
 
   #onSubmit(e: SubmitEvent): void {
@@ -385,6 +395,7 @@ export class EurekaBrowser extends HTMLElement {
       case 'rename': { e.preventDefault(); const name = (new FormData(form).get('name') as string | null)?.trim(); if (name && form.dataset.path) void this.#rename(form.dataset.path, name); return; }
       case 'confirm-delete': { e.preventDefault(); const paths = form.dataset.path ? [form.dataset.path] : selectChosen(state).map((f) => f.path); void this.#delete(paths); return; }
       case 'crop': e.preventDefault(); void this.#crop(form); return;
+      case 'goto': { e.preventDefault(); const input = form.querySelector<HTMLInputElement>('input[name="eureka__goto"]'); void this.#goTo(input?.value ?? ''); return; }
       default: e.preventDefault(); // filter, browsing, sort, view, upload: handled on input/change
     }
   }
@@ -458,6 +469,7 @@ export class EurekaBrowser extends HTMLElement {
       case 'showShortcuts': this.#openDialog('shortcuts', undefined, target); break;
       case 'createFile': { const h = this.#config.handlers.createFile; const r = h?.(state.listing.source ?? '', state.listing.path); if (r?.onClick) r.onClick(state.listing.source ?? '', state.listing.path); else if (r?.href) window.open(r.href, r.target ?? '_self'); else handled = false; break; }
       case 'focusFilter': { const f = this.#filterInput(); if (f) { f.focus(); f.select(); } else handled = false; break; }
+      case 'goToFolder': { const f = this.querySelector<HTMLInputElement>('input[name="eureka__goto"]'); if (f) { f.focus(); f.select(); } else handled = false; break; } // 05 KEY-B6a
       case 'sortAscending': this.#setSort(undefined, 'ascending'); break;
       case 'sortDescending': this.#setSort(undefined, 'descending'); break;
       case 'sortBy': if (m.arg) this.#setSort(m.arg as SortBy); else handled = false; break;
@@ -725,11 +737,12 @@ export class EurekaBrowser extends HTMLElement {
     this.#dialogOpener = opener ?? document.activeElement;
     this.#store.dispatch({ type: 'dialog/open', kind, ...(target !== undefined ? { target } : {}) });
   }
-  #notify(message: string, kind: 'info' | 'danger' = 'info', { sticky = false, learnMore, id }: { sticky?: boolean; learnMore?: string; id?: string } = {}): void {
+  #notify(message: string, kind: 'info' | 'danger' = 'info', { sticky = false, learnMore, id }: { sticky?: boolean; learnMore?: string; id?: string } = {}): string | undefined {
     const before = new Set(this.#store.getState().notifications.map((n) => n.id));
     this.#store.dispatch({ type: 'notification/push', message, kind, sticky, ...(learnMore ? { learnMore } : {}), ...(id ? { id } : {}) });
     const added = this.#store.getState().notifications.find((n) => !before.has(n.id));
     if (added && !sticky) { const t = setTimeout(() => { this.#timers.delete(t); this.#store.dispatch({ type: 'notification/dismiss', id: added.id }); }, AUTO_DISMISS_MS); this.#timers.add(t); }
+    return added?.id;
   }
   #dismiss(id: string): void {
     if (id === 'welcome') markWelcomed(this.#storage, this.#config.storagePrefix);
@@ -796,16 +809,59 @@ export class EurekaBrowser extends HTMLElement {
       await this.#ensureTreePath(source, this.#store.getState().listing.path);
     } catch (err) { this.#fail(errorMessage(err), err); }
   }
-  /** Fetch the children of one node that the server cut off (11 MS-43); a no-op when loaded or already in flight. */
-  async #loadBranch(source: SourceId, cd: string): Promise<void> {
+  /** Fetch the children of one node that the server cut off (11 MS-43); a no-op when loaded, and the same fetch when already in flight. */
+  #loadBranch(source: SourceId, cd: string): Promise<void> {
     const key = `${String(source)}:${cd}`;
     const node = findTreeNode(this.#store.getState().tree.bySource[String(source)] ?? [], cd);
-    if (!node || node.children || this.#branchesLoading.has(key)) return;
-    this.#branchesLoading.add(key);
-    try {
-      const { result } = await this.#engine.request({ type: 'listTree', source, cd, depth: this.#config.treeDepth });
-      this.#store.dispatch({ type: 'tree/branchLoaded', source, cd, nodes: result });
-    } catch (err) { this.#fail(errorMessage(err), err); } finally { this.#branchesLoading.delete(key); }
+    if (!node || node.children) return Promise.resolve();
+    const inFlight = this.#branchesLoading.get(key);
+    if (inFlight) return inFlight;
+    const load = (async () => {
+      try {
+        const { result } = await this.#engine.request({ type: 'listTree', source, cd, depth: this.#config.treeDepth });
+        this.#store.dispatch({ type: 'tree/branchLoaded', source, cd, nodes: result });
+      } catch (err) { this.#fail(errorMessage(err), err); } finally { this.#branchesLoading.delete(key); }
+    })();
+    this.#branchesLoading.set(key, load);
+    return load;
+  }
+  /**
+   * Go to folder (02 HTML-11a): walk the typed path through the tree, fetching cut-off branches on the way (11 MS-43), and
+   * navigate there with focus left in the field; a path that names no folder is an info notification, not an error.
+   */
+  async #goTo(text: string): Promise<void> {
+    const source = this.#store.getState().listing.source;
+    if (source === null) return;
+    if (!this.#store.getState().tree.bySource[String(source)]) await this.#loadTree(source);
+    const tree = () => this.#store.getState().tree.bySource[String(source)] ?? [];
+    let res = resolveGotoPath(tree(), text);
+    while (res.status === 'unloaded') {
+      await this.#loadBranch(source, res.at);
+      if (!findTreeNode(tree(), res.at)?.children) { res = { status: 'missing', path: normalizeGotoPath(text) }; break; } // the fetch failed (and said so)
+      res = resolveGotoPath(tree(), text);
+    }
+    if (this.#gotoNotice) { this.#store.dispatch({ type: 'notification/dismiss', id: this.#gotoNotice }); this.#gotoNotice = null; }
+    if (res.status === 'missing') {
+      const name = this.#store.getState().sources.all.find((s) => String(s.id) === String(source))?.name ?? String(source);
+      this.#gotoNotice = this.#notify(this.#t('goto.notFound', { path: res.path, source: name })) ?? null;
+      return;
+    }
+    this.#gotoText = res.path;
+    this.#goingTo = true;
+    try { await this.navigate(source, res.path); } finally { this.#goingTo = false; }
+  }
+  /** Fetch cut-off branches along `parent` so the completion list reaches one level below it; stops at a folder that does not exist. */
+  async #loadGotoBranch(parent: string): Promise<void> {
+    const source = this.#store.getState().listing.source;
+    if (source === null) return;
+    for (let i = 0; i < 32; i++) {
+      const nodes = this.#store.getState().tree.bySource[String(source)] ?? [];
+      const res = resolveGotoPath(nodes, parent);
+      const at = res.status === 'unloaded' ? res.at : res.status === 'found' && res.path !== '/' && !findTreeNode(nodes, res.path)?.children ? res.path : null;
+      if (at === null) return;
+      await this.#loadBranch(source, at);
+      if (!findTreeNode(this.#store.getState().tree.bySource[String(source)] ?? [], at)?.children) return; // the fetch failed (and said so)
+    }
   }
   /** Load every cut-off node along `path` so the tree shows the branch to the current directory. */
   async #ensureTreePath(source: SourceId, path: string): Promise<void> {

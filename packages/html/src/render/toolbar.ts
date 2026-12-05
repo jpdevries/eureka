@@ -1,6 +1,6 @@
 // Stage header (heading, choose mode, filter) and the listing toolbar (02 §5).
-import { combineSourcePath, selectFiles, VIEW_MODES, type ViewMode, selectCan, filterExamples, selectFilterContext } from '@mrktps/eureka-core';
-import { attr, classes, html, type Raw } from '../html.js';
+import { combineSourcePath, selectFiles, VIEW_MODES, type ViewMode, selectCan, filterExamples, selectFilterContext, folderPaths } from '@mrktps/eureka-core';
+import { attr, classes, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
 import { kbdHint, keyshortcuts } from './kbd.js';
@@ -82,6 +82,29 @@ export function directorySelector(ctx: Ctx): Raw {
   return html`<div class="eureka__media-directory-selector">${ctx.level === 0 ? inner : html`<form action="#" data-form="browsing">${inner}</form>`}</div>`;
 }
 
+/**
+ * Go to folder (02 HTML-11a, 03 NOJS-32b): a path field with a native <datalist> of the folders known so far. Level 0: part of
+ * the root form, with its own "Go" submit; after an unknown path the server re-renders with the typed value, `autofocus` and the
+ * notice as description. Level 1+: its own form, handled by the element, whose element-local text comes in as `ctx.goto`.
+ */
+export function gotoField(ctx: Ctx): Raw {
+  const { state, t, ids, level } = ctx;
+  const sourceId = String(state.listing.source ?? '');
+  const source = state.sources.all.find((s) => String(s.id) === sourceId)?.name ?? sourceId;
+  const paths = folderPaths(state.tree.bySource[sourceId] ?? []);
+  const cd = state.listing.path;
+  const example = cd !== '/' ? cd : (paths.find((p) => p.includes('/')) ?? paths[0] ?? '/');
+  const notFound = level === 0 ? ctx.gotoNotFound : undefined;
+  const value = notFound ?? (level > 0 ? ctx.goto ?? '' : '');
+  const describedBy = notFound !== undefined ? `${ids.id('goto-status')} ${ids.id('goto-help')}` : ids.id('goto-help');
+  const inner = html`<label for="${ids.id('goto')}">${t('goto.label')}:${kbdHint(ctx, 'goToFolder')}</label>
+      <input type="text" id="${ids.id('goto')}" name="eureka__goto" list="${ids.id('goto-list')}" value="${value}" autocomplete="off" spellcheck="false" autocapitalize="off" enterkeyhint="go" aria-describedby="${describedBy}"${attr('autofocus', notFound !== undefined)}${keyshortcuts(ctx, 'goToFolder')}>
+      <datalist id="${ids.id('goto-list')}">${paths.map((p) => html`<option value="${p}"></option>`)}</datalist>
+      <button type="submit"${level === 0 ? raw(' name="eureka__action" value="goto"') : ''}>${t('goto.submit')}</button>
+      <span class="visually-hidden" id="${ids.id('goto-help')}">${t('goto.help', { source, example })}</span>`;
+  return html`<div class="eureka__goto">${level === 0 ? inner : html`<form action="#" data-form="goto">${inner}</form>`}</div>`;
+}
+
 export function uploadControl(ctx: Ctx): Raw {
   const { state, t, ids, level } = ctx;
   if (!selectCan(state).upload) return html``;
@@ -95,7 +118,7 @@ export function uploadControl(ctx: Ctx): Raw {
 
 export function toolbar(ctx: Ctx): Raw {
   const { state, t, ids, level } = ctx;
-  if (level === 0) return html`<div class="eureka__tree-toggle eureka__toolbar">${directorySelector(ctx)}${uploadControl(ctx)}</div>`;
+  if (level === 0) return html`<div class="eureka__tree-toggle eureka__toolbar">${directorySelector(ctx)}${gotoField(ctx)}${uploadControl(ctx)}</div>`;
   const open = state.view.panelOpen;
   const toggle = html`<div><button type="button" id="${ids.id('tree-toggle')}" class="eureka__panel-toggle" aria-controls="${ids.id('pathbrowser')}" aria-expanded="${String(open)}" data-action="toggle-panel"${keyshortcuts(ctx, 'toggleSourcePanel')}>${t('panel.toggle')}${kbdHint(ctx, 'toggleSourcePanel')}</button></div>`;
   const sort = html`<form class="eureka__sort-select" data-form="sort">
@@ -112,6 +135,7 @@ export function toolbar(ctx: Ctx): Raw {
   return html`<div class="eureka__tree-toggle eureka__toolbar" role="toolbar" aria-label="${t('toolbar.listingControls')}">
     ${toggle}
     ${open ? '' : directorySelector(ctx)}
+    ${gotoField(ctx)}
     ${sort}
     ${open ? '' : uploadControl(ctx)}
     ${chooser}

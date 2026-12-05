@@ -27,7 +27,7 @@ export function createDefaultRenderer(o: DefaultRendererOptions = {}) {
   return (ctx: PageContext): string => {
     const basePath = ctx.basePath.endsWith('/') ? ctx.basePath : ctx.basePath + '/';
     const catalog = catalogFor(ctx.lang);
-    const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: '/assets/' } });
+    const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(ctx.gotoNotFound !== undefined ? { gotoNotFound: ctx.gotoNotFound } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: '/assets/' } });
     const attrs = Object.entries({ api: basePath, assets: '/assets/', lang: ctx.lang, ...(o.elementAttributes ?? {}) }).map(([k, v]) => ` ${k}="${escapeHtml(v)}"`).join('');
     return renderDocument({
       lang: ctx.lang,

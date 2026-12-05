@@ -43,7 +43,7 @@ DOM order is the reading order and the tab order.
 1. Notifications (live region)
 2. Source panel (`aside`): source selector, directory tree, drop area, tree bar
 3. Stage header: heading, choose-mode radios, filter
-4. Toolbar: source panel toggle, directory selector, sort controls, upload, view chooser
+4. Toolbar: source panel toggle, directory selector, go to folder (HTML-11a), sort controls, upload, view chooser
 5. Listing (the table)
 6. Path bar (status for the focused or selected items)
 7. Choose bar: Cancel, bulk Download, bulk Delete, Choose
@@ -56,6 +56,39 @@ DOM order is the reading order and the tab order.
   the directory selector (the same `<select>` as NOJS-12) so the directory
   can still be changed; when expanded the tree takes that role and the
   selector is omitted.
+- **HTML-11a** Go to folder (issue #105). The toolbar holds, after the
+  directory selector's place and whether or not the source panel is
+  open, a `<div class="eureka__goto">` with a text input labelled "Go to
+  folder" (visible label, `name="eureka__goto"`, `autocomplete="off"`,
+  `spellcheck="false"`, `autocapitalize="off"`, `enterkeyhint="go"`),
+  described (`aria-describedby`) by a visually-hidden sentence naming the
+  current source and an example path, and a submit button "Go". The
+  input takes a path within the current source (`assets/img/hawaii`);
+  leading and trailing slashes, repeated slashes and surrounding space
+  are ignored, an empty value or `/` is the root, and segments match
+  folder names exactly. Completion is a native `<datalist>`
+  (`{p}goto-list`, the input's `list`) of the source's folder paths
+  known so far, sorted, at every level: at Level 0 the server's tree, at
+  Level 1+ the loaded tree, which grows as the user types: when the text
+  up to its last `/` names a folder whose children were cut off (11
+  MS-43), that branch is fetched and its folders join the list. Tab is
+  never taken for completion (it moves focus, 05 KEY-B6a); the
+  datalist's own arrow keys pick a suggestion. At Level 0 the input and
+  button belong to the root form (03 NOJS-32b); at Level 1+ they are a
+  `<form data-form="goto">` and submitting it (Enter, or Go) walks the
+  path through the tree, fetching cut-off branches on the way, and
+  navigates there; focus stays in the input (KEY-B4), which keeps the
+  normalised path so it can be extended. A path that names no folder is
+  not an error: the instance shows an info notification "There is no
+  folder {path} in {source}." (HTML-20 `role="status"`, never
+  `role="alert"` or `aria-invalid`), stays where it was, and keeps focus
+  and the typed text in the input so it can be corrected; a second miss
+  replaces that notification rather than stacking another. Navigating any
+  other way (tree, selector, folder item) empties the input, so it never
+  shows a stale path. When the element enhances a Level 0 page that
+  carries the NOJS-32b notice, it keeps the typed text, turns the notice
+  into that notification and focuses the input. Binding: 05 KEY-07a; the
+  label carries its hint (HTML-96).
 
 ## 3. Notifications
 
@@ -469,7 +502,7 @@ DOM order is the reading order and the tab order.
   plus its object; the binding is exposed through `aria-keyshortcuts` and
   the shortcuts dialog. Hinted controls: the row's Expand, Choose, Rename
   and Delete; the upload control and the panel's upload and new-directory
-  buttons; the filter (hint in its label); the panel toggle. Hints
+  buttons; the filter and Go to folder (hint in their labels); the panel toggle. Hints
   always occupy their space and rest faintly visible at the lowest
   opacity that keeps 4.5:1 (06 A11Y-55), so nothing moves and nothing
   appears on a click (one that appeared under the pointer once widened
@@ -502,7 +535,7 @@ Informative mapping used by the stylesheet. Hosts MAY style these.
 | `.eureka__pathbrowser` `#{p}pathbrowser` | source panel |
 | `.eureka__media-source-selector`, `.eureka__tree`, `.eureka__drop-area`, `.eureka__drop-area-zone`, `.eureka__tree-bar` | source panel parts |
 | `.eureka__stage`, `.eureka__stage__filter-view` | stage, stage header |
-| `.eureka__choose-radio`, `.eureka__search-bar`, `.eureka__tree-toggle`, `.eureka__media-directory-selector`, `.eureka__sort-select`, `.eureka__upload-form`, `.eureka__layout-chooser`, `.eureka__icon-radio-btns` | header and toolbar parts |
+| `.eureka__choose-radio`, `.eureka__search-bar`, `.eureka__tree-toggle`, `.eureka__media-directory-selector`, `.eureka__goto`, `.eureka__sort-select`, `.eureka__upload-form`, `.eureka__layout-chooser`, `.eureka__icon-radio-btns` | header and toolbar parts |
 | `.eureka__table-wrapper`, `.eureka__table` | listing |
 | `.eureka__th-media`, `.eureka__th-filename`, `.eureka__th-actions`, `.eureka__th-dimensions`, `.eureka__th-file-size`, `.eureka__th-edited-on`, `.eureka__choose` (th and td) | header cells |
 | `.eureka__td-media`, `.eureka__td-filename`, `.eureka__context-row`, `.eureka__dimensions`, `.eureka__file-size`, `.eureka__edited-on` | row cells |

@@ -958,9 +958,18 @@ go-ahead before code.
   back. A Refresh control in the toolbar and a shortcut, calling the
   element's existing `refresh()`, announced through the status region.
 - **Go to a folder by path** ([#105](https://github.com/jpdevries/eureka/issues/105)).
-  A "Go to folder" field (Finder's Shift+Command+G), with completion from
-  the loaded tree and a fetch of the branch for deeper paths (11 MS-43).
-  An unknown path is a notification, not an error state.
+  Landed: 02 HTML-11a, 03 NOJS-32b, 05 KEY-07a/KEY-B6a. A "Go to folder"
+  field in the toolbar (after the directory selector, panel open or
+  closed) with a native `<datalist>` of the folders known so far; at
+  Level 1 typing past a cut-off level fetches that branch (11 MS-43) and
+  Enter walks the path, fetching as it goes, with focus left in the
+  field. Level 0 keeps the one POST form: the field is `eureka__goto`
+  and wins over the directory selector whichever button submitted. An
+  unknown path is an info notification (Level 0: a status notice, the
+  text kept, autofocus), never an error. The shortcut is `Alt+Shift+G`:
+  Finder's Shift+Command+G is the browsers' Find Previous. Tab is not
+  taken for completion, so the issue's terminal-style Tab completion is
+  left out on purpose.
 - **Choose bar in reach on phones** ([#110](https://github.com/jpdevries/eureka/issues/110)).
   On a long listing at phone width the choose bar sits after the last row.
   Make it sticky at the bottom of the instance under 04's narrow layout,

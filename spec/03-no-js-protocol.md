@@ -37,6 +37,7 @@ names and MAY accept prefixed ones.
 | `eureka__media-browser_{uid}__browsing` | `<select>` | `{sourceId}||{directory}`; one `<optgroup label="{source name}">` per source, one `<option>` per directory the server knows about, root rendered as `./` with value `{sourceId}||/`; the current directory is `selected` | NOJS-12 MUST |
 | `eureka__uploadFiles` | `<input type="file" multiple>` | files to upload into `eureka__upload-dir` of `eureka__mediaSourceId` | NOJS-13 MUST when uploads are allowed |
 | `eureka__chosen_item` | one `<input type="radio">` per listed file | the item's `filename` | NOJS-14 MUST when choosing is allowed |
+| `eureka__goto` | `<input type="text">` (02 HTML-11a) | a folder path within `eureka__mediaSourceId`, slashes optional | NOJS-32b SHOULD |
 
 - **NOJS-15** The browsing `<select>` MUST have a visible `<label>`
   ("Browse Directory") and a submit button ("Set Directory") so a change of
@@ -87,6 +88,26 @@ fields are present, in this order:
   `eureka__open` with `{sourceId}||{path}`. When it is present the server
   navigates there exactly as for NOJS-32, ignoring the directory
   selector's value, since only a click on the folder adds the field.
+- **NOJS-32b Go to folder.** The toolbar's "Go to folder" input (02
+  HTML-11a) is part of the root form, named `eureka__goto`, followed by
+  a submit button "Go" (`name="eureka__action" value="goto"`), with a
+  `<datalist>` of the folders the server rendered into the directory
+  selector so completion works without script. The form stays the one
+  POST form of NOJS-01 (forms do not nest, so a separate GET form with
+  `?path=` cannot live inside it); `GET {basePath}?path=` remains the
+  linkable way in (07 STATE-40). When `eureka__goto` is present and not
+  blank after trimming, and no upload, choose or `eureka__open` came
+  first, it wins over the directory selector: whichever button submitted
+  the form (Enter in the field submits through the form's default
+  button, normally "Set Directory"), the server normalises the value as
+  HTML-11a does and, when it names a folder of `eureka__mediaSourceId`
+  (the root, or a folder entry in its parent's listing), re-renders that
+  folder. Otherwise it re-renders `eureka__upload-dir` with HTTP 200, a
+  `<p class="eureka__notice" role="status" id="{p}goto-status">` reading
+  "There is no folder {path} in {source}.", and the input keeping the
+  typed value, `autofocus`, and `aria-describedby` naming the notice, so
+  focus lands back in the field with the reason read out. Not finding a
+  folder is never an error page or a 404.
 - **NOJS-33** Rendering after any POST MUST produce the same markup the
   initial GET would produce for that state, so the page can be enhanced
   identically whether reached by GET or POST.

@@ -336,3 +336,38 @@ describe('document shell', () => {
     expect(doc).toContain('<script type="module" src="/e.js"></script>');
   });
 });
+
+describe('Go to folder (02 HTML-11a, 03 NOJS-32b)', () => {
+  it('Level 0: a field in the root form with completion from the server tree and its own Go button', () => {
+    const out = renderLevel0(input);
+    const box = /<div class="eureka__goto">[\s\S]*?<\/div>/.exec(out)![0];
+    expect(box).not.toContain('<form'); // part of the one POST form (NOJS-01)
+    expect(box).toMatch(/<label for="eureka__goto">Go to folder:<\/label>/);
+    expect(box).toMatch(/<input type="text" id="eureka__goto" name="eureka__goto" list="eureka__goto-list" value=""/);
+    expect(box).toContain('enterkeyhint="go"'); expect(box).not.toContain('autofocus'); expect(box).not.toContain('aria-keyshortcuts');
+    expect([...box.matchAll(/<option value="([^"]+)">/g)].map((m) => m[1])).toEqual(['assets', 'assets/img', 'assets/img/redwoods', 'uploads']);
+    expect(box).toContain('<button type="submit" name="eureka__action" value="goto">Go</button>');
+    expect(box).toContain('Type a folder path in filesystem, such as assets/img, then press Enter.');
+    expect(out.indexOf('eureka__media-directory-selector')).toBeLessThan(out.indexOf('eureka__goto')); // after the selector (02 §2)
+    expect(out).not.toContain('eureka__goto-status');
+  });
+  it('Level 0 after an unknown path: the notice, the typed text, autofocus and the notice as description', () => {
+    const out = renderLevel0({ ...input, gotoNotFound: '/assets/nope/' });
+    expect(out).toContain('<p class="alert-info eureka__notice" role="status" id="eureka__goto-status">There is no folder assets/nope in filesystem.</p>');
+    const field = /<input[^>]*name="eureka__goto"[^>]*>/.exec(out)![0];
+    expect(field).toContain('value="/assets/nope/"'); expect(field).toContain(' autofocus'); expect(field).toContain('aria-describedby="eureka__goto-status eureka__goto-help"');
+    expect(field).not.toContain('aria-invalid');
+    expect(out).not.toContain('role="alert"');
+  });
+  it('Level 1: its own form with the shortcut hint, in the toolbar whether or not the panel is open', () => {
+    const ctx = contextFromPage(input, 1);
+    const before = instance({ ...ctx, goto: 'assets/i' }).value;
+    const box = /<div class="eureka__goto">[\s\S]*?<\/form><\/div>/.exec(before)![0];
+    expect(box).toContain('<form action="#" data-form="goto">');
+    expect(box).toContain('value="assets/i"'); expect(box).toContain('aria-keyshortcuts="Alt+Shift+G"'); expect(box).toContain('<kbd class="eureka__kbd" aria-hidden="true">');
+    expect(box).toContain('<button type="submit">Go</button>');
+    ctx.state = reduce(ctx.state, { type: 'view/togglePanel' });
+    const toolbar = /<div class="eureka__tree-toggle eureka__toolbar"[\s\S]*?<\/div>\s*<div class="eureka__table-wrapper">/.exec(instance(ctx).value)![0];
+    expect(toolbar).toContain('class="eureka__goto"');
+  });
+});

@@ -30,7 +30,7 @@ const nav = (active) => {
 function renderPage(ctx) {
   const basePath = ctx.basePath.endsWith('/') ? ctx.basePath : ctx.basePath + '/';
   const catalog = loadCatalog(ctx.lang); // 09 I18N-12: the request locale, embedded for the element
-  const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: '/assets/' } });
+  const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(ctx.gotoNotFound !== undefined ? { gotoNotFound: ctx.gotoNotFound } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: '/assets/' } });
   return `<!doctype html>
 <html lang="${escapeHtml(ctx.lang)}">
 <head>
