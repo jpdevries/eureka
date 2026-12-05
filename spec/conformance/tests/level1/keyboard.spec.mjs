@@ -103,6 +103,11 @@ test('KEY-A5 ? and the help button open the shortcuts reference generated from t
   await page.keyboard.press(chord('showShortcuts'));
   const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
   await expect(dialog).toBeVisible();
+  // HTML-95: it opens on its title, scrolled to the top, not on the Close button after the long tables
+  await expect(dialog.getByRole('heading', { name: 'Keyboard Shortcuts' })).toBeFocused();
+  expect(await dialog.locator('.eureka__modal-panel').evaluate((el) => el.scrollTop)).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
   await expect(page.locator('.eureka')).toHaveAttribute('data-keyboard', 'true');
   await expect(hint).toHaveCSS('opacity', '1');
   expect(await panelKbd.evaluate((el) => el.getBoundingClientRect().width)).toBe(restingWidth); // same box, only the opacity moved
@@ -118,7 +123,7 @@ test('KEY-A5 ? and the help button open the shortcuts reference generated from t
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('row', { name: /Rename the item/ })).toContainText('F2');
   await expect(dialog.getByRole('row', { name: /Filter the listing/ })).toContainText(/(Alt|Option)\+Shift\+S/); // modifier names follow the platform
-  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  await expect(dialog.getByRole('heading', { name: 'Keyboard Shortcuts' })).toBeFocused(); // HTML-95: opens at the top
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   const help = page.getByRole('button', { name: 'Keyboard Shortcuts' });

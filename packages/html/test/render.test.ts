@@ -219,7 +219,8 @@ describe('enhanced render (02)', () => {
     expect(withDialog).toContain('data-action="shortcuts" aria-haspopup="dialog"');
     const ctx = contextFromPage(input, 1);
     const open = instance({ ...ctx, state: { ...ctx.state, dialog: { kind: 'shortcuts' } } }).value;
-    expect(open).toContain('<h2 id="eureka__dialog-title">Keyboard Shortcuts</h2>');
+    expect(open).toContain('<h2 id="eureka__dialog-title" tabindex="-1" autofocus>Keyboard Shortcuts</h2>'); // opens at the top (HTML-95)
+    expect(open).not.toMatch(/data-action="dialog-cancel" autofocus/);
     expect(open).toContain('<caption>Anywhere in the browser</caption>');
     expect(open).toContain('<th scope="row">Rename the item</th><td><span class="eureka__chord"><kbd>F2</kbd></span></td>');
     expect(open).toContain('<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>');

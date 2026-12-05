@@ -449,7 +449,11 @@ DOM order is the reading order and the tab order.
   `<caption>` ("Anywhere in the browser", "With an item focused"), each
   row a `<th scope="row">` description and a cell of `<kbd>` keys joined
   by "+", several chords separated by commas, runs of more than four
-  chords shown as "first to last". A single Close button. Opened by the
+  chords shown as "first to last". A single Close button. The dialog opens
+  with focus on its title (`<h2 tabindex="-1" autofocus>`), so it starts at
+  the top and the arrow and page keys scroll it; Tab reaches Close.
+  (Through 3.0.0-alpha.1 Close had `autofocus`, and because it sits after
+  the long tables the dialog opened scrolled to its end.) Opened by the
   `?` binding or the "Keyboard Shortcuts" button beside the "Media Content"
   heading (`.eureka__heading > button.eureka__help-button[aria-haspopup="dialog"]`:
   the `keyboard` sprite icon, a visually-hidden label and a `title`), Level

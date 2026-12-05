@@ -11,10 +11,11 @@ export function dialogs(ctx: Ctx): Raw {
   if (!d || ctx.level === 0) return html``;
   const cd = state.listing.path;
   const titleId = ids.id('dialog-title');
-  const shell = (cls: string, title: string, body: Raw) => html`<dialog class="eureka__modal ${cls}" id="${ids.id('dialog')}" aria-labelledby="${titleId}" data-dialog="${d.kind}"><div class="eureka__modal-panel"><h2 id="${titleId}">${title}</h2>${body}</div></dialog>`;
+  // focusTitle: a long dialog opens with focus on its title so it starts at the top (HTML-95); the others focus a control.
+  const shell = (cls: string, title: string, body: Raw, focusTitle = false) => html`<dialog class="eureka__modal ${cls}" id="${ids.id('dialog')}" aria-labelledby="${titleId}" data-dialog="${d.kind}"><div class="eureka__modal-panel"><h2 id="${titleId}"${attr('tabindex', focusTitle ? '-1' : null)}${attr('autofocus', focusTitle)}>${title}</h2>${body}</div></dialog>`;
   const buttons = (primary: Raw) => html`<div class="flex-bar eureka__button-bar">${html`<button type="button" class="growable" data-action="dialog-cancel">${t('cancel')}</button>`}${primary}</div>`;
   switch (d.kind) {
-    case 'shortcuts': return shell('eureka__shortcuts-modal', t('shortcuts'), shortcuts(ctx, html`<div class="flex-bar eureka__button-bar"><button type="button" class="growable eureka__primary" data-action="dialog-cancel" autofocus>${t('shortcuts.close')}</button></div>`));
+    case 'shortcuts': return shell('eureka__shortcuts-modal', t('shortcuts'), shortcuts(ctx, html`<div class="flex-bar eureka__button-bar"><button type="button" class="growable eureka__primary" data-action="dialog-cancel">${t('shortcuts.close')}</button></div>`), true);
     case 'createDirectory': {
       const existing = selectFolders(state).map((f) => f.foldername ?? '');
       const value = (d.input ?? '').trim();
