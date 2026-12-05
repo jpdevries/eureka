@@ -952,6 +952,13 @@ go-ahead before code.
   `eureka-action` event with the entries, so integrations add things like
   "Insert as link" or "Optimise" without forking. Each action also gets a
   row-scoped shortcut slot and a menu entry, as 05 KEY-20..23 require.
+  **Landed:** 01 CON-12a (the `actions` option and element property;
+  Level 1+ only), 02 HTML-68a (row toolbar, row menu, path bar) and
+  HTML-90a (choose bar), 05 KEY-A1a (shortcut slots, collisions with
+  built-ins dropped with a warning, listed in the shortcuts dialog), 07
+  STATE-50a (the cancelable `eureka-action` event, then the action's
+  `run`). The React adapter takes `actions` and `onAction`; the element
+  demo registers "Copy URL" (Alt+Shift+C).
 - **Refresh when polling is off** ([#145](https://github.com/jpdevries/eureka/issues/145)).
   Polling (01 `intervals.fetchDirectoryContents`) is off by default, so
   the only way to see a change made elsewhere is to navigate away and

@@ -1,5 +1,5 @@
 // What every render function receives, and how to build it on the server.
-import { buildDisplayRecord, cssSafe, createTranslator, initialState, reduce, resolveConfig, selectCurrentTree, type Config, type Entry, type PartialConfig, type Source, type State, type TreeNode, type Translator, type Keymap, type Catalog } from '@mrktps/eureka-core';
+import { buildDisplayRecord, cssSafe, createTranslator, initialState, reduce, resolveConfig, selectCurrentTree, type Config, type Entry, type PartialConfig, type Source, type State, type TreeNode, type Translator, type Keymap, type Catalog, type HostAction } from '@mrktps/eureka-core';
 
 export type Level = 0 | 1;
 
@@ -32,6 +32,8 @@ export interface Ctx {
   platform?: 'mac' | 'other';
   /** Non-English catalog the page was rendered with, embedded for the element (09 I18N-12). */
   catalog?: Catalog;
+  /** Host-defined actions, validated (01 CON-12a); rendered at Level 1+ only. The element passes them; servers do not. */
+  actions?: readonly HostAction[];
   /** The row whose context menu is open (02 HTML-71); element-local, never in State. */
   contextMenu?: { path: string };
   /** Animated items the user asked to play (02 HTML-66b); element-local. */
