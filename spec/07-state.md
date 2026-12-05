@@ -45,8 +45,9 @@ entry objects and compared them by identity, which broke after a refetch.
 Computed, never stored:
 
 - **STATE-10** `visibleEntries`: files of `listing.entries` (folders
-  excluded), filtered by `view.filter` against the display record
-  (filename, dimensions text, size text, the date strings), then sorted
+  excluded, and caption sidecars when `hideCaptionFiles`, 01 CON-06),
+  filtered by `view.filter` against the display record (filename,
+  dimensions text, size text, the date strings), then sorted
   by `view.sort` (collation rules in 09 I18N-22; `dimensions` sorts by
   area; `editedOn` by time; unknown values sort last).
 - **STATE-10a** The filter text is a query (Level 1+ only; the Level 0
@@ -61,7 +62,12 @@ Computed, never stored:
   one case-insensitive substring of the display record's haystack.
   Qualifiers: `type:image|video|audio|pdf|text|raw|design|document|link|
   other` (media kind; the last four are 11 MS-83, planned),
-  `ext:jpg`; `is:animated|folder|chosen` (states only, never formats);
+  `ext:jpg`; `is:animated|folder|chosen|caption` (states only, never formats);
+  `has:captions` (a video with `tracks`, 11 MS-04c); `is:caption` is a
+  sidecar paired with a video (`captionFor`): a relation the server
+  found, not a format, so it sits under `is:`, while `ext:vtt` finds
+  every WebVTT file paired or not and `type:` stays one media kind per
+  file (a `.vtt` is `text`);
   `size:` with `b kb mb gb tb` in binary multiples, the size column's
   units; `modified:` and `created:` with ISO dates at year, month or day
   precision, where `>` means after the period, `<` before it, a bare date
@@ -166,6 +172,21 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   `eureka-navigate` (`detail.{source, path}`), `eureka-error`
   (`detail.{message, cause}`) and `eureka-statechange` (`detail.state`,
   throttled). Adapters map these to their idioms.
+- **STATE-50a** Activating a host action (01 CON-12a), by click, by
+  Enter or Space on its button or menu item, or by its shortcut (05
+  KEY-A1a), dispatches `eureka-action` on the element: a bubbling,
+  cancelable `CustomEvent` whose `detail` is `{ id, scope, source,
+  entries }`, where `scope` is `'row'` or `'bulk'`, `source` the current
+  source id (paths are source-relative, CON-01), and `entries` the
+  entry objects as the API returned them: the row's entry for a row
+  action, and for a bulk action the chosen items of STATE-11 the action
+  applies to. After dispatch, unless a listener called
+  `preventDefault()`, the action's `run(entries, detail)` is called; an
+  exception it throws is reported like any failure (`eureka-error`, a
+  danger notification). Host actions do not change state: no event of
+  §4 is dispatched, the selection and focus stay where they were, and
+  a row menu that offered the action closes and returns focus to the row
+  (02 HTML-71). Feedback (a toast, a status message) is the host's.
 - **STATE-51** The REST client is an interface with one method per
   operation (`listSources`, `listTree`, `listDirectory`, `upload`,
   `createDirectory`, `rename`, `remove`, `removeMany`, `zip`). A host may

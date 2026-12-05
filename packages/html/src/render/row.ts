@@ -1,5 +1,5 @@
 // One listing row (02 HTML-62..69).
-import { browserDecodes, extname, iconForExtension, isCroppable, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@mrktps/eureka-core';
+import { browserDecodes, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@mrktps/eureka-core';
 import { attr, classes, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
@@ -47,7 +47,10 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
     }
     case 'video': { // a poster from the source's preview route when it has one; the file's header is fetched only then (HTML-66d)
       const poster = item.absolutePreviewURL && item.absolutePreviewURL !== item.absoluteURL ? item.absolutePreviewURL : null;
-      return html`<video${attr('width', width ?? 320)}${attr('height', height ?? 240)}${attr('controls', controls)}${attr('poster', poster)} preload="${poster ? 'none' : 'metadata'}"><source src="${item.absoluteURL}">${t('support.noVideo')}</video>`;
+      const tracks = item.tracks ?? [];
+      // a cross-origin track loads only from a CORS-mode <video> (HTML-66g, 11 MS-24a); decided from the markup alone so server and element agree
+      const cors = tracks.some((tr) => isAbsoluteUrl(tr.src));
+      return html`<video${attr('width', width ?? 320)}${attr('height', height ?? 240)}${attr('controls', controls)}${attr('poster', poster)} preload="${poster ? 'none' : 'metadata'}"${attr('crossorigin', cors ? 'anonymous' : null)}><source src="${item.absoluteURL}">${tracks.map((tr) => html`<track kind="${tr.kind ?? 'subtitles'}" src="${tr.src}"${attr('srclang', tr.srclang)} label="${trackLabel(tr, state.locale.tag, t)}"${attr('default', tr.default === true)}>`)}${t('support.noVideo')}</video>`;
     }
     case 'audio': return html`<audio${attr('controls', controls)} preload="none"><source src="${src}">${t('support.noAudio')}</audio>`;
     case 'pdf': { // never an inline viewer in a row (HTML-66d): the source's first-page preview, lazy like any thumbnail, else the icon
@@ -75,7 +78,13 @@ function skeleton(ctx: Ctx, item: FileEntry): Raw {
 }
 
 /** One action a row offers (HTML-68): the toolbar and the context menu (HTML-71) render the same list. */
-export interface RowAction { kind: string; label: string; action?: string; cls?: string; href?: string; target?: string; download?: boolean }
+export interface RowAction { kind: string; label: string; action?: string; cls?: string; href?: string; target?: string; download?: boolean; host?: { id: string; icon?: string } }
+
+/** Host actions offered for this entry (02 HTML-68a), after the built-ins; Level 1+ only. */
+function hostRowActions(ctx: Ctx, entry: Entry): RowAction[] {
+  if (ctx.level === 0) return [];
+  return rowHostActions(ctx.actions, entry).map((a) => ({ kind: `host-${a.id}`, label: a.label, action: hostKeyAction(a.id), cls: 'eureka__host-action', host: { id: a.id, ...(a.icon ? { icon: a.icon } : {}) } }));
+}
 
 /** The row's named browsing context for Expand (HTML-68): its id, which is a valid name because it never starts with "_". */
 export function rowTargetName(ctx: Ctx, item: FileEntry): string { const id = ctx.ids.item('row', item.filename); return id.startsWith('_') ? `e${id}` : id; }
@@ -91,6 +100,7 @@ export function rowActions(ctx: Ctx, item: FileEntry): RowAction[] {
   if (can.rename) list.push({ kind: 'rename', label: t('rename'), action: 'renameItem' });
   if (can.delete) list.push({ kind: 'delete', label: t('delete'), action: 'deleteItem', cls: 'dangerous' });
   if (config.allowDownload) list.push({ kind: 'download', label: t('download'), action: 'downloadItem', href: item.absoluteURL, download: true });
+  list.push(...hostRowActions(ctx, item));
   return list;
 }
 
@@ -105,6 +115,7 @@ export function folderActions(ctx: Ctx, item: FolderEntry): RowAction[] {
   const list: RowAction[] = [{ kind: 'open', label: t('open'), action: 'chooseItem', cls: 'eureka__open-btn' }];
   if (can.rename) list.push({ kind: 'rename', label: t('rename'), action: 'renameItem' });
   if (can.delete) list.push({ kind: 'delete', label: t('delete'), action: 'deleteItem', cls: 'dangerous' });
+  list.push(...hostRowActions(ctx, item));
   return list;
 }
 
@@ -115,7 +126,8 @@ function renderActions(ctx: Ctx, n: string, path: string, list: RowAction[], idP
   const roving = (i: number) => (level > 0 ? ` tabindex="${i === 0 ? 0 : -1}"` : '');
   const controls = list.map((a, i) => {
     const keys = a.action ? keyshortcuts(ctx, a.action) : '';
-    const body = html`${a.label}${hidden(' ' + n)}${a.action ? kbdHint(ctx, a.action) : ''}`;
+    const body = html`${a.host?.icon ? icon(ctx, a.host.icon) : ''}${a.label}${hidden(' ' + n)}${a.action ? kbdHint(ctx, a.action) : ''}`;
+    if (a.host) return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="host" data-host-action="${a.host.id}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
     if (a.href) return html`<a class="button eureka__action" id="${ids.item(idPrefix + a.kind, item.filename)}" href="${a.href}"${attr('target', a.target ?? null)}${attr('download', a.download ? n : null)} data-action="${a.kind}"${raw(roving(i))}${keys}>${body}</a>`;
     if (a.kind === 'open') return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="navigate" data-cd="${item.path}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
     return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="${a.kind}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;

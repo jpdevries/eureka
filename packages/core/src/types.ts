@@ -1,4 +1,5 @@
 // Core types. Shapes follow spec/schema/*.json; keep them in sync.
+import type { HostAction } from './host-actions.js';
 
 export type SourceId = number | string;
 
@@ -15,6 +16,9 @@ export const sourceAllows = (source: Source | undefined, kind: MutationKind): bo
 export interface TreeNode { name: string; cd: string; children?: TreeNode[]; open?: boolean }
 
 export interface Rendition { url: string; width: number; height?: number; type?: string }
+export type TrackKind = 'subtitles' | 'captions' | 'descriptions' | 'chapters' | 'metadata';
+/** A text track of a video (02 HTML-66g); the reference drivers fill these from WebVTT sidecars (11 MS-04c). */
+export interface Track { src: string; kind?: TrackKind; srclang?: string; label?: string; default?: boolean }
 
 export interface Entry {
   filename?: string;
@@ -36,6 +40,10 @@ export interface Entry {
   createdOn?: number | string;
   /** Where the media was captured, decimal degrees; only when the source opted in (`capabilities.location`, 01 CON-05). */
   location?: { lat: number; lng: number; alt?: number };
+  /** Text tracks of a video, rendered as `<track>` children (02 HTML-66g). */
+  tracks?: Track[];
+  /** On a WebVTT sidecar paired with a video in the same directory: the video's filename (11 MS-04c). */
+  captionFor?: string;
 }
 export type FileEntry = Entry & { filename: string };
 export type FolderEntry = Entry & { foldername: string };
@@ -94,6 +102,8 @@ export interface Config {
   treeHidden: boolean;
   /** Subfolders appear as items at the top of the listing, opening on activation (02 HTML-62). Off: folders live only in the tree. */
   listFolders: boolean;
+  /** Leave caption sidecars paired with a video (`captionFor`) out of the listing; they still play as tracks (01 CON-06). */
+  hideCaptionFiles: boolean;
   /** Levels of the folder tree requested at once; deeper nodes load when opened (11 MS-43). */
   treeDepth: number;
   useLocalStorage: boolean;
@@ -125,6 +135,8 @@ export interface Config {
   callbacks: { choose?: (items: FileEntry | FileEntry[]) => void; close?: () => void };
   handlers: { createFile?: (sourceId: SourceId, cd: string) => CreateFileHandlerResult };
   keymap?: Record<string, string[]>;
+  /** Host-defined actions on rows and the choose bar (01 CON-12a); Level 1+ only. */
+  actions?: HostAction[];
 }
 
 export type PartialConfig = { [K in keyof Config]?: Config[K] extends object ? Partial<Config[K]> : Config[K] } & Record<string, unknown>;
@@ -138,6 +150,7 @@ export const defaultConfig: Config = Object.freeze({
   sort: { by: 'filename', dir: 'ascending' },
   treeHidden: true,
   listFolders: true,
+  hideCaptionFiles: false,
   treeDepth: 3,
   useLocalStorage: true,
   allowChoose: true,

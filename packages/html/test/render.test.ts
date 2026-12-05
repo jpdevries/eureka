@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reduce } from '@mrktps/eureka-core';
+import { createKeymap, defaultKeymap, hostActionBindings, reduce } from '@mrktps/eureka-core';
 import { html, raw, escapeHtml, jsonForScript, renderLevel0, renderEnhanced, renderDocument, contextFromPage, instance, type PageInput } from '../src/index.js';
 
 const t0 = Date.UTC(2017, 3, 2, 14, 25);
@@ -369,5 +369,103 @@ describe('Go to folder (02 HTML-11a, 03 NOJS-32b)', () => {
     ctx.state = reduce(ctx.state, { type: 'view/togglePanel' });
     const toolbar = /<div class="eureka__tree-toggle eureka__toolbar"[\s\S]*?<\/div>\s*<div class="eureka__table-wrapper">/.exec(instance(ctx).value)![0];
     expect(toolbar).toContain('class="eureka__goto"');
+  });
+});
+
+describe('text tracks and caption sidecars (02 HTML-66g)', () => {
+  const v = (filename: string, extra: Record<string, unknown> = {}) => ({ filename, directory: 'video', path: `video/${filename}`, absoluteURL: `/sources/fs/video/${filename}`, editedOn: 0, fileSize: 10, ...extra });
+  const page = (entries: PageInput['entries'], config: PageInput['config'] = {}, lang = 'en'): PageInput => ({ sources: [{ id: 0, name: 'fs' }], source: { id: 0, name: 'fs' }, path: 'video', entries, tree: [], lang, basePath: '/', timeZone: 'UTC', config });
+  const tracks = [{ src: '/sources/fs/video/clip.en.captions.vtt', kind: 'captions' as const, srclang: 'en' }, { src: '/sources/fs/video/clip.vtt' }];
+  const entries = [v('clip.en.captions.vtt', { captionFor: 'clip.mp4' }), v('clip.mp4', { tracks }), v('clip.vtt', { captionFor: 'clip.mp4' }), v('lonely.vtt')];
+  const videoOf = (out: string) => /<video[^>]*>[\s\S]*?<\/video>/.exec(out)![0];
+  it('renders a <track> per track after the <source>, labelled in the instance locale, at Level 0 too', () => {
+    for (const out of [renderLevel0(page(entries)), renderEnhanced(page(entries))]) {
+      const video = videoOf(out);
+      expect(video).toMatch(/<source src="\/sources\/fs\/video\/clip\.mp4"><track /);
+      expect(video).toContain('<track kind="captions" src="/sources/fs/video/clip.en.captions.vtt" srclang="en" label="English (captions)">');
+      expect(video).toContain('<track kind="subtitles" src="/sources/fs/video/clip.vtt" label="Subtitles">');
+      expect(video).not.toContain('crossorigin'); // same-origin proxy route
+      expect(video).not.toContain(' default');
+    }
+    expect(videoOf(renderLevel0(page(entries, {}, 'nl')))).toContain('label="Engels (captions)"'); // language from Intl; the kind from the catalog, English here
+  });
+  it('marks the <video> crossorigin when a track is absolute, and honours default and label from the API', () => {
+    const remote = [v('clip.mp4', { tracks: [{ src: 'https://cdn.example.com/clip.en.vtt', srclang: 'en', default: true, label: 'English (CMS)' }] })];
+    const video = videoOf(renderLevel0(page(remote)));
+    expect(video).toMatch(/<video[^>]* crossorigin="anonymous"/);
+    expect(video).toContain('<track kind="subtitles" src="https://cdn.example.com/clip.en.vtt" srclang="en" label="English (CMS)" default>');
+  });
+  it('lists sidecars as choosable rows that say whose captions they are, unless the host hides them', () => {
+    const shown = renderLevel0(page(entries));
+    const row = /<tr[^>]*data-path="video\/clip\.en\.captions\.vtt"[^>]*>/.exec(shown)![0];
+    expect(row).toMatch(/aria-label="clip\.en\.captions\.vtt weighs [^"]*\. Captions \(English\) for clip\.mp4"/);
+    expect(shown).toContain('name="eureka__chosen_item" value="clip.en.captions.vtt"');
+    expect(/<tr[^>]*data-path="video\/clip\.vtt"[^>]*>/.exec(shown)![0]).toContain('Subtitles for clip.mp4');
+    const hidden = renderLevel0(page(entries, { hideCaptionFiles: true }));
+    expect(hidden).not.toContain('data-path="video/clip.en.captions.vtt"');
+    expect(hidden).not.toContain('data-path="video/clip.vtt"');
+    expect(hidden).toContain('data-path="video/lonely.vtt"'); // unpaired files never hide
+    expect(videoOf(hidden)).toContain('<track kind="captions"'); // the video keeps its tracks
+  });
+});
+
+describe('host actions (01 CON-12a, 02 HTML-68a, HTML-90a, 05 KEY-A1a)', () => {
+  const actionsList = [
+    { id: 'copy-url', label: 'Copy URL', icon: 'link', keys: ['Alt+Shift+C'] },
+    { id: 'open-folder', label: 'Reveal', appliesTo: 'folder' as const },
+    { id: 'optimise', label: 'Optimise', scope: 'bulk' as const, appliesTo: (e: { filename?: string }) => !!e.filename?.endsWith('.jpg') }
+  ];
+  const withActions = (level: 0 | 1 = 1) => {
+    const ctx = contextFromPage({ ...input, config: { callbacks: { choose: () => {} } } }, level);
+    const keymap = createKeymap({ extra: hostActionBindings(actionsList, defaultKeymap).bindings });
+    return { ...ctx, actions: actionsList, keymap, state: reduce(ctx.state, { type: 'selection/focus', path: 'assets/img/schildpad.jpg' }) };
+  };
+  it('appends row-scoped actions to the file toolbar, in the roving tabindex, with hint, icon and "{label} {filename}"', () => {
+    const out = instance(withActions()).value;
+    const toolbar = /<div[^>]*role="toolbar" aria-label="Actions for schildpad\.jpg"[\s\S]*?<\/div>/.exec(out)![0];
+    expect(toolbar).toMatch(/data-action="download"[\s\S]*data-action="host"/); // after the built-ins
+    expect(toolbar).toMatch(/<button type="button" class="eureka__action eureka__host-action" id="eureka__row__schildpad__002ejpg__host-copy-url" data-action="host" data-host-action="copy-url" data-path="assets\/img\/schildpad\.jpg" tabindex="-1" aria-keyshortcuts="Alt\+Shift\+C"><svg aria-hidden="true" focusable="false" class="icon icon-link">[\s\S]*?<\/svg>Copy URL<span class="visually-hidden"> schildpad\.jpg<\/span><kbd class="eureka__kbd" aria-hidden="true">Alt\+Shift\+C<\/kbd><\/button>/);
+    expect(toolbar).not.toContain('optimise'); // bulk only
+    expect(toolbar).not.toContain('open-folder'); // folders only
+  });
+  it('offers folder actions on folder rows only', () => {
+    const out = instance(withActions()).value;
+    const folderRow = /<tr[^>]*data-kind="folder"[\s\S]*?<\/tr>/.exec(out)![0];
+    expect(folderRow).toContain('data-host-action="open-folder"');
+    expect(folderRow).not.toContain('data-host-action="copy-url"');
+  });
+  it('puts the same actions in the row menu as menu items', () => {
+    const out = instance({ ...withActions(), contextMenu: { path: 'assets/img/schildpad.jpg' } }).value;
+    const menu = /<div popover="manual" role="menu"[\s\S]*?<\/div>/.exec(out)![0];
+    expect(menu).toMatch(/<button type="button" role="menuitem" tabindex="-1" class="eureka__menuitem eureka__host-action" data-action="host" data-host-action="copy-url" data-path="assets\/img\/schildpad\.jpg" aria-keyshortcuts="Alt\+Shift\+C">/);
+  });
+  it('shows bulk actions in the choose bar for the chosen items they apply to, before Choose, and none with nothing applicable', () => {
+    const ctx = withActions();
+    let state = reduce(ctx.state, { type: 'view/setChooseMode', mode: 'multiple' });
+    state = reduce(reduce(state, { type: 'selection/toggle', path: 'assets/img/schildpad.jpg', checked: true }), { type: 'selection/toggle', path: 'assets/img/Wide Banner <final>.jpg', checked: true });
+    const bar = /<div class="eureka__button-bar eureka__choose-bar">[\s\S]*?<\/div>/.exec(instance({ ...ctx, state }).value)![0];
+    expect(bar).toMatch(/<button type="button" class="eureka__host-action" data-action="host" data-host-action="optimise">Optimise<span class="visually-hidden"> 2 items<\/span><\/button>[\s\S]*id="eureka__choose-button"/);
+    expect(bar).not.toContain('copy-url'); // row only
+    const zip = reduce(reduce(ctx.state, { type: 'view/setChooseMode', mode: 'multiple' }), { type: 'selection/toggle', path: 'assets/img/archive.zip', checked: true });
+    expect(instance({ ...ctx, state: zip }).value).not.toContain('data-host-action="optimise"');
+  });
+  it('renders the choose bar for bulk actions even without choose or close callbacks', () => {
+    const ctx = contextFromPage(input, 1);
+    const state = reduce(ctx.state, { type: 'selection/focus', path: 'assets/img/schildpad.jpg' });
+    expect(instance({ ...ctx, state }).value).not.toContain('eureka__choose-bar');
+    expect(instance({ ...ctx, state, actions: actionsList }).value).toMatch(/eureka__choose-bar[\s\S]*Optimise<span class="visually-hidden"> schildpad\.jpg<\/span>/);
+  });
+  it('lists host shortcuts in the shortcuts dialog under the row scope, by label', () => {
+    const ctx = withActions();
+    const out = instance({ ...ctx, state: { ...ctx.state, dialog: { kind: 'shortcuts' } } }).value;
+    const rowTable = /<caption>With an item focused<\/caption>[\s\S]*?<\/table>/.exec(out)![0];
+    expect(rowTable).toMatch(/<th scope="row">Copy URL<\/th><td>/);
+    const without = instance({ ...ctx, actions: [], state: { ...ctx.state, dialog: { kind: 'shortcuts' } } }).value;
+    expect(without).not.toContain('Copy URL'); // a binding whose action is gone is not listed
+  });
+  it('renders nothing at Level 0', () => {
+    const out = instance(withActions(0)).value;
+    expect(out).not.toContain('data-host-action');
+    expect(out).not.toContain('Copy URL');
   });
 });

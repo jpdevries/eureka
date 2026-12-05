@@ -339,7 +339,8 @@ DOM order is the reading order and the tab order.
   `.eureka__file-placeholder`; no `<object>`. A video row carries
   `poster` from `absolutePreviewURL` and `preload="none"` when the source
   offers a preview, `preload="metadata"` otherwise, so a folder of videos
-  costs one small image per row until Play. Expand opens the file itself
+  costs one small image per row until Play; its text tracks are
+  HTML-66g. Expand opens the file itself
   in its own browsing context, where the browser's viewer belongs. The
   only `<object>` left in a row is the animated SVG of HTML-66b.
 - **HTML-66e** An image no browser can decode (`tif`, `tiff`, `heic`,
@@ -369,6 +370,30 @@ DOM order is the reading order and the tab order.
   and a page that refuses framing leaves the favicon showing. Table and
   list never embed. The accessible name of the row stays the filename;
   the link's own name is "{host}, opens in a new tab" (hidden text).
+- **HTML-66g** Text tracks (entries with `tracks`, 11 MS-04c). Every
+  `<video>` the renderer emits for the entry, the row's and the path
+  bar's preview alike, holds one `<track>` per item after its `<source>`
+  and before the fallback text, at every level (the no-script page plays
+  captions too): `kind` (default `subtitles`), `src`, `srclang` when
+  known, `default` only when the API says so, and `label`, which is the
+  entry's `label` or else the language named in the instance locale by
+  `Intl.DisplayNames` followed by the kind when it is not subtitles
+  (`track.label`: "English (captions)"), or the kind alone without a
+  language (`track.kind`: "Subtitles"), so English captions and English
+  subtitles read apart in the track menu. When any track's `src` is an
+  absolute URL (a scheme or `//`), it is treated as cross-origin and the
+  `<video>` carries `crossorigin="anonymous"`, without which the browser
+  refuses the track; a relative `src` (the proxy route) leaves the
+  attribute off so a video from a source without CORS keeps playing
+  (11 MS-24a). The decision reads the markup only, never the page's
+  origin, so the server's markup and the element's agree. A caption
+  sidecar (`captionFor`) is an ordinary file row: chosen, downloaded,
+  renamed and deleted like any other, never hidden unless the host set
+  `hideCaptionFiles` (01). Its description (HTML-64) adds what it is:
+  `item.descriptionCaption`, "{description}. {caption}", where
+  `{caption}` is `item.captionFor`, "Captions (English) for clip.mp4"
+  (`item.captionForNoLanguage` without a language), the kind and
+  language read from the sidecar's own name.
 - **HTML-67** Name cell: the filename with a `<wbr>` after every 8
   characters so long names wrap. When renaming inline it becomes
   editable; Enter commits, Escape cancels, empty names are rejected.
@@ -392,6 +417,21 @@ DOM order is the reading order and the tab order.
   focus (`:focus-within`), and in thumb/grid/masonry modes its contents
   are reachable via the path bar instead. v2 marked this group
   `role="listbox"` with `role="option"` children; v3 uses toolbar.
+- **HTML-68a** Host actions (01 CON-12a, Level 1+): each row-scoped
+  action whose `appliesTo` holds for the entry follows the built-in
+  controls of the row's toolbar (file rows and, for `folder` or `both`,
+  folder rows, HTML-62), in registration order, as `<button
+  type="button" class="eureka__action eureka__host-action"
+  data-action="host" data-host-action="{id}" data-path="{path}">`
+  with id `{row id}__host-{id}`: the optional sprite icon, the label as
+  visible text, a visually-hidden " {filename}" so the accessible name
+  is "{label} {filename}", and the shortcut hint and
+  `aria-keyshortcuts` of HTML-96 when the action has keys (05 KEY-A1a).
+  They join the toolbar's roving tabindex (05 KEY-B2) like any other
+  control, and appear wherever the built-in row actions do, in the same
+  order and form: the row menu of HTML-71 (`role="menuitem"` buttons
+  with the same data attributes) and the path bar's copy of the toolbar
+  (HTML-81). Nothing marks them as foreign; the host chose the verb.
 - **HTML-69** Dimensions cell: "{w}x{h}" or empty. File Size cell: a
   human readable size (`filesize` semantics, e.g. "95.7 KB"). Edited On
   cell: a `<time datetime="{ISO}">` with the short locale date and a
@@ -468,6 +508,18 @@ DOM order is the reading order and the tab order.
   bar). Choose is disabled until an item is focused or selected. Its
   text is "Choose" plus a visually-hidden object ("media item" or the
   filename) or, with several selected, "Choose {n} items".
+- **HTML-90a** Bulk host actions (01 CON-12a, Level 1+): each action
+  with scope `bulk` or `both` that applies to at least one of the chosen
+  items (07 STATE-11) is a `<button type="button"
+  class="eureka__host-action" data-action="host"
+  data-host-action="{id}">` in the choose bar after the bulk Delete form
+  and before Choose, in registration order, showing the optional icon
+  and the label, with a visually-hidden object: the filename for one
+  item, "{n} items" for several. With no chosen item it applies to, the
+  button is not rendered (unlike Choose, there is nothing to disable
+  towards). The choose bar renders at Level 1+ when there are bulk host
+  actions to show even if neither `callbacks.choose` nor
+  `callbacks.close` is set (an exception to 01 CON-12).
 - **HTML-91** Modals (create directory, rename, crop, confirm delete,
   shortcuts) are `<dialog>`
   elements opened with `showModal()`, with an `<h2>` title, a form, and

@@ -135,6 +135,49 @@
       },
       "additionalProperties": false,
       "description": "Capture location in decimal degrees; only when the source lists capabilities.location (01 CON-05)."
+    },
+    "tracks": {
+      "type": "array",
+      "description": "Text tracks of a video (02 HTML-66g), filled by the reference drivers from WebVTT sidecars sharing the video's stem (11 MS-04c).",
+      "items": {
+        "type": "object",
+        "required": [
+          "src"
+        ],
+        "properties": {
+          "src": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "subtitles",
+              "captions",
+              "descriptions",
+              "chapters",
+              "metadata"
+            ],
+            "default": "subtitles"
+          },
+          "srclang": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string"
+          },
+          "default": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "captionFor": {
+      "type": "string",
+      "minLength": 1,
+      "description": "On a WebVTT sidecar paired with a video in the same directory: the video's filename (11 MS-04c). Still an ordinary, choosable entry."
     }
   },
   "oneOf": [

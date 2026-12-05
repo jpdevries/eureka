@@ -305,6 +305,35 @@ components:
               width: { type: integer, description: 'Intrinsic width in CSS pixels.' }
               height: { type: integer }
               type: { type: string, description: 'MIME type, e.g. image/avif. Defaults to the type of absoluteURL.' }
+        tracks:
+          type: array
+          description: |
+            Text tracks of a video, rendered as `<track>` children of every `<video>` the client shows for the entry
+            (02 HTML-66g). The reference drivers fill it from WebVTT sidecars that share the video's stem in the same
+            directory (spec 11 MS-04c):
+
+              clip.mp4
+              clip.vtt                  -> { kind: subtitles }
+              clip.en.vtt               -> { kind: subtitles, srclang: en }
+              clip.captions.vtt         -> { kind: captions }
+              clip.en.captions.vtt      -> { kind: captions, srclang: en }   (also .cc. and .sdh.)
+              clip.nl-BE.descriptions.vtt, clip.chapters.vtt, ...
+
+            `{lang}` is a BCP 47 tag with a two- or three-letter language that Intl.DisplayNames can name; anything else
+            leaves the `.vtt` an ordinary file. A cross-origin `src` needs CORS on its origin (11 MS-24a).
+          items:
+            type: object
+            required: [src]
+            properties:
+              src: { type: string, format: uri-reference, description: 'Where the WebVTT file is fetched; the sidecar entry''s absoluteURL.' }
+              kind: { type: string, enum: [subtitles, captions, descriptions, chapters, metadata], default: subtitles }
+              srclang: { type: string, description: 'BCP 47 language tag of the track.' }
+              label: { type: string, description: 'Name in the track menu. When absent the client names the language in its own locale (Intl.DisplayNames) plus the kind.' }
+              default: { type: boolean, description: 'Switch this track on unless the user prefers another. The reference drivers never set it.' }
+        captionFor:
+          type: string
+          description: 'On a WebVTT file paired with a video in the same directory: that video''s filename (11 MS-04c). The file is still an ordinary entry; clients describe it as the video''s captions and MAY hide it when the host asks (01 hideCaptionFiles).'
+          example: clip.mp4
     Error:
       type: object
       required: [error]

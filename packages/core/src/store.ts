@@ -229,10 +229,11 @@ export function selectFilterContext(s: State): FilterContext {
 }
 export const selectVisibleFiles = (s: State): FileEntry[] => {
   const ctx = selectFilterContext(s);
-  const key = `${s.view.sort.by}|${s.view.sort.dir}|${s.view.filter}|${s.locale.tag}|${ctx.location ? 'L' : ''}|${ctx.chosen ? [...ctx.chosen].join(',') : ''}|${filterCompilerVersion()}`;
+  const hide = s.config.hideCaptionFiles; // paired sidecars out of the listing when the host asks (01 CON-06)
+  const key = `${s.view.sort.by}|${s.view.sort.dir}|${s.view.filter}|${s.locale.tag}|${ctx.location ? 'L' : ''}|${hide ? 'H' : ''}|${ctx.chosen ? [...ctx.chosen].join(',') : ''}|${filterCompilerVersion()}`;
   const hit = visibleCache.get(s.listing.entries);
   if (hit && hit.key === key && hit.records === s.listing.records) return hit.result;
-  const result = visibleFiles(s.listing.entries, s.view, s.locale.tag, s.listing.records, ctx);
+  const result = visibleFiles(hide ? s.listing.entries.filter((e) => !e.captionFor) : s.listing.entries, s.view, s.locale.tag, s.listing.records, ctx);
   visibleCache.set(s.listing.entries, { key, records: s.listing.records, result });
   return result;
 };

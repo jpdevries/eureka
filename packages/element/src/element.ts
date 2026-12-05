@@ -4,8 +4,8 @@
 // re-renders the instance markup from state through a keyed morph, so focus,
 // scroll position and media playback survive updates.
 import {
-  ancestors, basename, buildDisplayRecord, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, splitSourcePath, VIEW_MODES,
-  type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
+  ancestors, basename, buildDisplayRecord, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, splitSourcePath, VIEW_MODES,
+  type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@mrktps/eureka-core';
 import { createIds, instance, type Ctx, type Ids } from '@mrktps/eureka-html';
 import { ATTRIBUTES, buildConfig } from './config.js';
@@ -31,6 +31,9 @@ export class EurekaBrowser extends HTMLElement {
   static get observedAttributes(): string[] { return [...ATTRIBUTES]; }
 
   #userConfig: PartialConfig | undefined;
+  #actionsProperty: HostAction[] | undefined; // the `actions` property, which wins over config.actions (01 CON-12a)
+  #hostActions: HostAction[] = []; // validated host actions the instance renders and binds
+  #warned = new Set<string>();
   #config!: Config;
   #store!: Store;
   #engine!: EngineClient;
@@ -59,6 +62,9 @@ export class EurekaBrowser extends HTMLElement {
   #gotoNotice: string | null = null; // the last unknown-path notification, replaced by the next
   #filterChunk: Promise<void> | null = null; // the side-loaded query parser (10 PERF-29)
   #thumbObserver: IntersectionObserver | null = null;
+  #chooseBar: HTMLElement | null = null; // 04 LAY-15a: measured into --eureka-choose-bar-block-size
+  #chooseBarObserver: ResizeObserver | null = null;
+  #revealFocused = false; // a keyboard move to reveal again once the render that follows it has laid out
   #mediaBound = new WeakSet<Element>();
   #contextOrigin: { x: number; y: number } | null = null; // pointer position for engines without anchor positioning
   #contextDismiss: AbortController | null = null;
@@ -74,11 +80,19 @@ export class EurekaBrowser extends HTMLElement {
       delete (this as unknown as { config?: PartialConfig }).config;
       this.#userConfig = v;
     }
+    if (Object.prototype.hasOwnProperty.call(this, 'actions')) {
+      const v = (this as unknown as { actions: HostAction[] }).actions;
+      delete (this as unknown as { actions?: HostAction[] }).actions;
+      this.#actionsProperty = v;
+    }
   }
 
   // ---- host API (07 STATE-52) ------------------------------------------------------
   get config(): PartialConfig | undefined { return this.#userConfig; }
   set config(v: PartialConfig | undefined) { this.#userConfig = v; if (this.#started) this.#queueRestart(); }
+  /** Host-defined actions (01 CON-12a). Setting them re-renders and re-binds their shortcuts without restarting the instance. */
+  get actions(): HostAction[] | undefined { return this.#actionsProperty; }
+  set actions(v: HostAction[] | undefined) { this.#actionsProperty = v; if (this.#started) { this.#applyActions(); this.#render(); } }
   /** Read-only snapshot of the store. */
   get state(): State | undefined { return this.#store?.getState(); }
   get store(): Store | undefined { return this.#store; }
@@ -114,6 +128,7 @@ export class EurekaBrowser extends HTMLElement {
 
   #teardown(): void {
     this.#thumbObserver?.disconnect(); this.#thumbObserver = null;
+    this.#chooseBarObserver?.disconnect(); this.#chooseBarObserver = null; this.#chooseBar = null;
     for (const url of this.#textThumbs.values()) URL.revokeObjectURL(url);
     this.#textThumbs.clear(); this.#thumbPending.clear();
     this.#contextDismiss?.abort(); this.#contextDismiss = null; this.#contextTarget = null;
@@ -136,7 +151,7 @@ export class EurekaBrowser extends HTMLElement {
     const locale = resolveLocale(config.lang, document.documentElement.lang, navigator.languages);
     const embedded = this.#readEmbeddedCatalog(prefix, locale); // the server's catalog for its locale (09 I18N-12)
     this.#t = createTranslator(locale, embedded ?? {});
-    this.#keymap = createKeymap(config.keymap ? { overrides: config.keymap } : {});
+    this.#applyActions();
 
     // A default server location yields to the visitor's persisted one; a requested location (POST navigate, ?path=) wins (07 STATE-40).
     let init: NonNullable<Parameters<typeof initialState>[0]['hydrated']> | undefined;
@@ -181,6 +196,34 @@ export class EurekaBrowser extends HTMLElement {
     if (source === null) return;
     if (!init?.tree) void this.#loadTree(source); else void this.#ensureTreePath(source, this.#store.getState().listing.path);
     if (!init?.listing) await this.#loadDirectory(source, this.#store.getState().listing.path);
+  }
+
+  /** Validate the host actions and bind their shortcut slots after the built-ins (01 CON-12a, 05 KEY-A1a); warn once per problem. */
+  #applyActions(): void {
+    const overrides = this.#config.keymap ? { overrides: this.#config.keymap } : {};
+    const { actions, warnings } = normalizeHostActions(this.#actionsProperty ?? this.#config.actions);
+    const { bindings, warnings: keyWarnings } = hostActionBindings(actions, createKeymap(overrides));
+    for (const w of [...warnings, ...keyWarnings]) if (!this.#warned.has(w)) { this.#warned.add(w); console.warn(w); }
+    this.#hostActions = actions;
+    this.#keymap = createKeymap({ ...overrides, extra: bindings });
+  }
+
+  /**
+   * Activate a host action (07 STATE-50a): a cancelable `eureka-action` with the entries, then the action's own `run`
+   * unless a listener cancelled it. Row actions get the row's entry; bulk actions the chosen items they apply to.
+   */
+  #runHostAction(id: string | undefined, path: string | undefined): boolean {
+    const action = this.#hostActions.find((a) => a.id === id);
+    if (!action) return false;
+    const state = this.#store.getState();
+    let entries: Entry[];
+    if (path !== undefined) { const entry = this.#fileAt(path) ?? this.#folderAt(path); entries = entry && hostActionApplies(action, entry) ? [entry] : []; }
+    else entries = bulkHostActions([action], selectChosen(state))[0]?.entries ?? [];
+    if (!entries.length) return false;
+    const detail: HostActionDetail = { id: action.id, scope: path !== undefined ? 'row' : 'bulk', source: state.listing.source, entries };
+    const proceed = this.dispatchEvent(new CustomEvent('eureka-action', { detail, bubbles: true, cancelable: true }));
+    if (proceed && action.run) { try { action.run(entries, detail); } catch (err) { this.#fail(errorMessage(err), err); } }
+    return true;
   }
 
   #readEmbeddedCatalog(prefix: string, locale: string): Catalog | null {
@@ -233,7 +276,7 @@ export class EurekaBrowser extends HTMLElement {
     if (!this.#started) return;
     const state = this.#store.getState();
     const next = new Map<string, string>();
-    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, keymap: this.#keymap, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
+    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, keymap: this.#keymap, actions: this.#hostActions, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
     this.#rowMarkup = next;
@@ -250,6 +293,7 @@ export class EurekaBrowser extends HTMLElement {
     this.#markLoadedMedia();
     this.#syncAnimations();
     this.#observeTextPlaceholders();
+    this.#observeChooseBar();
     if (this.#contextTarget && !this.#menu()) this.#closeContextMenu(false); // the row left the listing
     const dialog = this.querySelector<HTMLDialogElement>('dialog.eureka__modal');
     if (dialog && !dialog.open) { try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); } }
@@ -262,6 +306,12 @@ export class EurekaBrowser extends HTMLElement {
       if ((!active || active === document.body || !this.contains(active)) && opener.isConnected && opener instanceof HTMLElement) opener.focus();
     }
     if (!dialog) this.#dialogOpener = null;
+    if (this.#revealFocused) {
+      // The render after a keyboard move can grow the row (its actions, 04 LAY-21) or make the choose bar stick (LAY-15a): reveal it again.
+      this.#revealFocused = false;
+      const active = document.activeElement;
+      if (active instanceof HTMLTableRowElement && this.contains(active)) active.scrollIntoView({ block: 'nearest' });
+    }
     const announcer = this.querySelector('[data-announcer]');
     if (announcer && announcer.textContent !== this.#announcement) announcer.textContent = this.#announcement;
     if (this.#dragging) this.#applyDragging(true);
@@ -328,6 +378,7 @@ export class EurekaBrowser extends HTMLElement {
       case 'toggle-panel': this.#store.dispatch({ type: 'view/togglePanel' }); break;
       case 'shortcuts': this.#openDialog('shortcuts', undefined, el); break;
       case 'play': { const p = el.dataset.path; if (p) this.#toggleAnimation(p); break; }
+      case 'host': this.#runHostAction(el.dataset.hostAction, el.dataset.path); break; // 07 STATE-50a; a choose-bar button has no data-path (bulk)
       case 'menu': { const row = el.closest<HTMLTableRowElement>('tr[data-path]'); if (row) { const r = el.getBoundingClientRect(); this.#openContextMenu(row, { x: r.right, y: r.bottom + 4, align: 'end' }); } break; } // the tile menu (02 HTML-71a) drops from its button
       case 'navigate': e.preventDefault(); void this.navigate(el.dataset.source ?? state.listing.source ?? '', el.dataset.cd ?? '/'); break;
       case 'create-directory': this.#openDialog('createDirectory', undefined, el); break;
@@ -497,7 +548,7 @@ export class EurekaBrowser extends HTMLElement {
       case 'itemLeft': handled = tiles && !!row && target === row && this.#focusRow(this.#tileNeighbour(row, rows, 'left')); break;
       case 'firstRow': handled = this.#focusRow(rows[0]); break;
       case 'lastRow': handled = this.#focusRow(rows[rows.length - 1]); break;
-      default: handled = false;
+      default: { const host = hostIdOf(m.binding.action); handled = host !== null && !!row && (target === row || !!toolbar) && this.#runHostAction(host, row.dataset.path); } // 05 KEY-A1a
     }
     if (handled) { e.preventDefault(); e.stopPropagation(); }
   }
@@ -536,7 +587,23 @@ export class EurekaBrowser extends HTMLElement {
     if (!row) return false;
     row.focus();
     row.scrollIntoView({ block: 'nearest' });
+    this.#revealFocused = true;
+    this.#queueRender();
     return true;
+  }
+
+  /** 04 LAY-15a: rows keep clear of the stuck choose bar by its measured block size (WCAG 2.4.11). */
+  #observeChooseBar(): void {
+    const bar = this.querySelector<HTMLElement>(':scope > .eureka > .eureka__choose-bar');
+    if (bar === this.#chooseBar) return;
+    this.#chooseBar = bar;
+    this.#chooseBarObserver ??= new ResizeObserver(() => {
+      const b = this.#chooseBar;
+      if (b) this.style.setProperty('--eureka-choose-bar-block-size', `${Math.ceil(b.getBoundingClientRect().height)}px`);
+    });
+    this.#chooseBarObserver.disconnect();
+    if (bar) this.#chooseBarObserver.observe(bar);
+    else this.style.setProperty('--eureka-choose-bar-block-size', '0px'); // no bar (no choose or close callback): rows need no room below them
   }
 
   // ---- drag and drop, paste (HTML-34, Level 2) -----------------------------------------

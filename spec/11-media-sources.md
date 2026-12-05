@@ -60,6 +60,41 @@ Everything below holds for every driver.
   the filesystem, S3 and WebDAV parse the EXIF GPS block of JPEG and TIFF
   heads inside the 64 KB probe with a dependency-free reader; the source
   then lists `capabilities.location`.
+- **MS-04c Caption sidecars.** A WebVTT file that shares a video's stem
+  in the same directory is that video's text track, and every driver
+  pairs them in the same place: the shared `pairCaptionTracks(entries)`
+  of `@mrktps/eureka-core`, run over each listing a driver returns
+  (`listDirectory` and the listings mutations return), so the
+  filesystem, S3-compatible, WebDAV and Drive sources agree without
+  reading a byte. Naming (case-insensitive extension, the rest as
+  written): `{stem}.vtt`, `{stem}.{lang}.vtt`, `{stem}.{kind}.vtt` or
+  `{stem}.{lang}.{kind}.vtt` beside `{stem}.{ext}` for any video
+  extension (`mp4`, `webm`, `mov`, `m4v`, `ogv`). `{lang}` is a BCP 47
+  tag whose language subtag has two or three letters and that
+  `Intl.DisplayNames` can name (`en`, `nl-BE`, `pt-BR`), so `clip.old.vtt`
+  or `clip.final.vtt` stays an ordinary file; `{kind}` is `captions`
+  (aliases `cc`, `sdh`), `subtitles`, `descriptions` or `chapters`.
+  `clip.en.captions.vtt` for `clip.mp4` therefore yields
+  `{ src, kind: "captions", srclang: "en" }`, and `clip.vtt` yields
+  `{ src, kind: "subtitles" }`. With dotted stems the longest stem wins
+  (`talk.en.vtt` pairs with `talk.en.mp4` when both `talk.mp4` and
+  `talk.en.mp4` exist). The video entry gains `tracks` (API schema), in
+  code-point order of the sidecar names, after any tracks the backend
+  already supplied (deduplicated by `src`); `src` is the sidecar's own
+  `absoluteURL`, so a track is fetched like any file. The pairing never
+  sets `label` (the client names the language in the viewer's locale,
+  02 HTML-66g) or `default` (no track is switched on for the user; a
+  backend that knows better MAY set it). The sidecar itself stays in the
+  listing as an ordinary file that can be chosen, downloaded, renamed and
+  deleted, and gains `captionFor`, the filename of the video it belongs
+  to (the first in code-point order when `clip.mp4` and `clip.webm`
+  share a stem; both get the track). A `.vtt` that matches no video, or
+  whose qualifiers do not parse, is listed unchanged. Hiding paired
+  sidecars is a host choice on the client (01 `hideCaptionFiles`), not a
+  driver's. Not yet done, and deliberate for now: renaming or deleting a
+  video does not carry its sidecars, which then list unpaired (or pair
+  with whatever takes the stem next); moving them together belongs with
+  move and copy (#137). Remote tracks need CORS: see MS-24a.
 - **MS-05** `listTree(cd, depth)` returns the subfolders of `cd` (default
   the root) `depth` levels deep (`tree-node.json`); the handler's
   `treeDepth` (default 3) applies when the request names none. A node at
@@ -142,6 +177,17 @@ AWS console and every S3 file manager use.
   file. Presigned URLs are deliberately not used for `absoluteURL`: they
   expire inside a persisted listing and leak the signing identity's
   scope.
+- **MS-24a CORS for text tracks.** A `<track>` is fetched in CORS mode,
+  so a caption sidecar (MS-04c) served from another origin, which is
+  what `publicBaseUrl` makes of every file, loads only when the client
+  marks the `<video>` `crossorigin` (02 HTML-66g) and the bucket or CDN
+  answers with `Access-Control-Allow-Origin` for the page's origin. The
+  video itself is then fetched in CORS mode too, so the rule has to
+  cover both: `GET` and `HEAD` from the page origin, with `Range`
+  allowed as a request header and `Content-Range`, `Content-Length` and
+  `Accept-Ranges` exposed. On R2 and AWS that is one CORS rule on the
+  bucket; without it the video still plays and the browser drops the
+  track. The proxy route needs nothing: it is same-origin.
 - **MS-25 Mutations.** Upload is `PutObject` with the multipart part's
   content type (or one from the extension). Rename is `CopyObject` then
   `DeleteObject`; renaming a folder copies every key under the old

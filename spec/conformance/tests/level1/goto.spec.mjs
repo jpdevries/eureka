@@ -39,7 +39,8 @@ test('HTML-11a MS-43 completion grows past the loaded depth as the user types', 
   await page.goto('/index.html');
   await page.locator('eureka-browser').evaluate((el) => { el.setAttribute('no-storage', ''); el.setAttribute('tree-depth', '1'); });
   await dismissNotification(page);
-  await expect.poll(() => listed(page)).toEqual(['assets', 'large', 'uploads']); // only the first level is loaded
+  await expect.poll(() => listed(page)).toEqual(expect.arrayContaining(['assets', 'uploads']));
+  expect((await listed(page)).every((p) => !p.includes('/'))).toBe(true); // only the first level is loaded
   await field(page).fill('assets/');
   await expect.poll(() => listed(page)).toEqual(expect.arrayContaining(['assets/docs', 'assets/img']));
   expect(treeRequests.some((q) => q.includes('tree=assets'))).toBe(true);

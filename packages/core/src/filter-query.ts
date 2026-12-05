@@ -115,8 +115,11 @@ export function qualifierPredicate(t: Extract<QueryToken, { kind: 'qualifier' }>
       if (v === 'animated') return (e) => !!e.animated;
       if (v === 'folder') return (e) => isFolder(e);
       if (v === 'chosen') return (e) => !!ctx.chosen?.has(e.path);
+      if (v === 'caption') return (e) => isFile(e) && !!e.captionFor; // a sidecar paired with a video (11 MS-04c): a relation, not a format
       return null;
-    case 'has': return v === 'location' && ctx.location ? (e) => !!e.location : null;
+    case 'has':
+      if (v === 'captions') return (e) => isFile(e) && !!e.tracks?.length;
+      return v === 'location' && ctx.location ? (e) => !!e.location : null;
     case 'size': { const a = parseSize(t.value); if (a === null) return null; const b = t.to ? parseSize(t.to) : null; if (t.op === 'range' && b === null) return null; return (e) => isFile(e) && compareNumber(e.fileSize, t.op, a, b ?? undefined); }
     case 'modified': case 'created': {
       const a = parseDatePeriod(t.value); if (!a) return null; const b = t.to ? parseDatePeriod(t.to) : null; if (t.op === 'range' && !b) return null;

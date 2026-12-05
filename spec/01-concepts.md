@@ -73,6 +73,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `sort` | `{by:"filename",dir:"ascending"}` | Initial sort |
 | `treeHidden` | `true` | Source panel initially collapsed |
 | `listFolders` | `true` | Subfolders as items at the top of the listing (02 HTML-62); off, folders live only in the tree |
+| `hideCaptionFiles` | `false` | Leave caption sidecars paired with a video (11 MS-04c) out of the listing; they still play as the video's tracks (CON-06) |
 | `treeDepth` | `3` | Levels of the folder tree fetched at once; deeper folders load when opened (11 MS-43) |
 | `useLocalStorage` | `true` | Persist view preferences and remember location |
 | `allowChoose` | `true` | Offer Choose |
@@ -101,6 +102,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `callbacks.choose(items)` | required for Choose | Receives one entry (single) or an array (multiple) |
 | `callbacks.close()` | optional | Cancel button |
 | `handlers.createFile(sourceId, cd)` | optional | Returns `{href, target, onClick?}` for a "Create File" affordance |
+| `actions` | `[]` | Host-defined actions on rows and the choose bar (CON-12a); Level 1+ only |
 | `api` | REST client | Optional adapter replacing the REST calls (07 §7); supersedes v2 "decorated actions" |
 
 - **CON-04** A source MAY declare `capabilities` (`upload`,
@@ -122,6 +124,14 @@ defaults live in `schema/config.json`; the table is the human index.
   client uses it for the `near:`, `within:` and `has:location` filter
   qualifiers (07 STATE-10a). `createdOn` is an optional creation time of
   the same shape as `editedOn`, present where the backend has one.
+- **CON-06** A WebVTT file paired with a video (11 MS-04c) is a file
+  like any other: it lists, can be chosen, downloaded, renamed and
+  deleted, and its row says what it is (02 HTML-66g), because someone
+  may want the `.vtt` itself. A host that wants a tidy view sets
+  `hideCaptionFiles: true` (element attribute `hide-caption-files`):
+  entries with `captionFor` then drop out of the visible items (07
+  STATE-10), the count and the chosen set, at every level, while the
+  video keeps its `tracks`. A `.vtt` paired with nothing is never hidden.
 - **CON-10** Unknown options MUST be ignored, not rejected, so hosts can
   share one configuration object across spec versions.
 - **CON-11** When `useLocalStorage` is on, persisted view state wins over
@@ -131,3 +141,25 @@ defaults live in `schema/config.json`; the table is the human index.
 - **CON-12** `callbacks.choose` absent means the choose bar is not
   rendered at Level 1+ (v2 behaviour). At Level 0 the server always
   renders Choose because the POST is the callback.
+- **CON-12a** Host-defined actions (Level 1+ only). The host extends the
+  row actions and the choose bar without forking by registering
+  `actions`, an array of `{ id, label, icon?, appliesTo?, scope?, keys?,
+  run? }`, through the configuration (any source, CON-10 merge rules;
+  a JSON configuration can carry every field but `run` and a predicate
+  `appliesTo`) or the element's `actions` property, which wins over the
+  configuration and takes effect on the next render without restarting
+  the instance. `id` matches `^[a-z][a-z0-9-]*$` and is unique; `label`
+  is the visible verb, which the host translates (Eureka never looks it
+  up in a catalogue); `icon` names a sprite symbol (`#icon-{icon}`,
+  decorative); `appliesTo` is `'file'` (default), `'folder'`, `'both'`,
+  or a predicate over the entry; `scope` is `'row'` (default, the row
+  toolbar and menu, 02 HTML-68a), `'bulk'` (the choose bar, 02
+  HTML-90a) or `'both'`; `keys` are chords for a row-scoped shortcut
+  (05 KEY-A1a); `run(entries, detail)` is the action's default handler,
+  called after the `eureka-action` event unless a listener cancels it
+  (07 STATE-50a). An action with an invalid or duplicate `id` or an
+  empty `label` is dropped with a console warning, as is an unknown
+  `appliesTo` or `scope` value, never thrown. Level 0 renders no host
+  action: activating one needs script on the host page anyway, and a
+  form post would need a server-side registry this spec does not
+  define (03).

@@ -15,6 +15,13 @@ describe('element configuration', () => {
     const c = configFromAttributes(el);
     expect(c).toMatchObject({ endpoints: { api: '/components/eureka/' }, mediaSource: 1, currentDirectory: 'assets/img', mode: 'grid', treeHidden: false, allowUploads: false, allowChooseMultiple: false });
   });
+  it('hide-caption-files hides paired caption sidecars; they show by default (01 CON-06)', () => {
+    const el = document.createElement('eureka-browser');
+    expect(buildConfig(el, undefined).hideCaptionFiles).toBe(false);
+    el.setAttribute('hide-caption-files', '');
+    expect(configFromAttributes(el).hideCaptionFiles).toBe(true);
+    expect(ATTRIBUTES).toContain('hide-caption-files');
+  });
   it('merges json child, attributes and property in that order with nested groups', () => {
     const el = document.createElement('eureka-browser');
     el.innerHTML = '<script type="application/json" data-eureka-config>{"mode":"list","headers":{"X-A":"1"},"callbacks":{}}</script>';

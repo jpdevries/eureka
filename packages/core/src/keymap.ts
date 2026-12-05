@@ -53,14 +53,17 @@ export interface KeymapOptions {
   overrides?: Record<string, string[]>;
   /** Use the v2 bindings instead (informative data, for the baseline or macOS-only hosts). */
   legacy?: boolean;
+  /** Bindings appended after the built-ins: the host actions' shortcut slots (05 KEY-A1a), already checked for collisions. */
+  extra?: readonly Binding[];
 }
 
-export function createKeymap({ overrides = {}, legacy = false }: KeymapOptions = {}, data: { bindings: readonly { id: string; action: string; scope: string; keys: readonly string[]; v2: readonly string[]; args?: unknown; when?: string }[] } = keymapData): Keymap {
+export function createKeymap({ overrides = {}, legacy = false, extra = [] }: KeymapOptions = {}, data: { bindings: readonly { id: string; action: string; scope: string; keys: readonly string[]; v2: readonly string[]; args?: unknown; when?: string }[] } = keymapData): Keymap {
   const bindings: Binding[] = data.bindings.map((b) => ({
     id: b.id, action: b.action, scope: b.scope as KeyScope,
     keys: overrides[b.action] ?? (legacy ? b.v2.map(fromMousetrap).filter(Boolean) : b.keys),
     ...(b.args !== undefined ? { args: b.args as readonly string[] | string } : {}), ...(b.when ? { when: b.when } : {})
   }));
+  bindings.push(...extra.map((b) => ({ ...b, keys: [...b.keys] })));
   return {
     bindings,
     match(ev, ctx) {

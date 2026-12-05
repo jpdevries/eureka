@@ -41,6 +41,10 @@ component in an element with `class="eureka-root"` that gives it a height.
   `onError({ message, cause }, event)`, `onStateChange(state, event)`. The
   latest handler is always the one called; re-rendering with a new arrow
   function does not re-bind.
+- **`actions`** and **`onAction(detail, event)`**: host-defined actions on
+  the rows and the choose bar (spec 01 CON-12a, 07 STATE-50a). `actions` is
+  set as the element's property, so a new array re-renders without a
+  restart; `event.preventDefault()` in `onAction` skips the action's `run`.
 - **`markup`**: a server-rendered Level 0 form (the string
   `renderLevel0()` of `@mrktps/eureka-html` returns) to enhance, rendered through
   `dangerouslySetInnerHTML` so it hydrates. Keep it referentially stable:

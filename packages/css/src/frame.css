@@ -31,6 +31,8 @@
 
   /* Narrow frame (LAY-14/15) */
   @container eureka (max-width: 39.99em) {
+    /* A bounded root (--fill, a host's modal) scrolls the stacked instance whole: it must not shrink to the root and overflow it (LAY-15a) */
+    .eureka-root > :is(eureka-browser, .eureka) { flex-shrink: 0; }
     .eureka__pathbrowser { margin-block-end: 0.5rem; }
     .eureka__notification-wrapper.eureka__sticky-bar { position: sticky; inset-block-start: 0; z-index: 10; }
     .eureka__toolbar { flex-direction: column; align-items: stretch; }
@@ -42,5 +44,13 @@
     .eureka__goto input { flex: 1 1 0; inline-size: auto; min-inline-size: 0; }
     .eureka__toolbar > .eureka__layout-chooser { margin-inline-start: 0; }
     .eureka__stage__filter-view > .eureka__heading { flex-basis: 100%; }
+    /* LAY-15a: the choose bar is styled to stick at all times below 40em (so sticking shifts nothing) and sticks only while it can act */
+    .eureka > .eureka__choose-bar { padding-block: 0.5rem; background: var(--bg-color); border-block-start: var(--border-width) var(--border-style) var(--border-color); }
+    .eureka:not([data-level="0"]) > .eureka__choose-bar:has([data-action="choose"]:enabled),
+    .eureka[data-level="0"]:has(.eureka__table input:checked) > .eureka__choose-bar { position: sticky; inset-block-end: 0; z-index: 10; }
+    /* Focus Not Obscured (WCAG 2.4.11): rows (and the controls in them, which Level 0 focuses) stop above where the bar sticks.
+       Unconditional on purpose: a :has() on .eureka gating every row would restyle all rows on each insertion (a 5,000-row load went
+       from 15 s to over 90 s). The element measures the bar (0 when there is none); the fallback fits two wrapped lines of buttons. */
+    .eureka :is(.eureka__row, .eureka__row :is(input, a, button)) { scroll-margin-block-end: calc(var(--eureka-choose-bar-block-size, 7.5rem) + 1rem); }
   }
 }

@@ -242,3 +242,29 @@ describe('request language (09 I18N-10)', () => {
     expect(requestLanguage(null, undefined)).toBe('en');
   });
 });
+
+describe('caption sidecars over the filesystem (11 MS-04c)', () => {
+  const fixtures = path.resolve(__dirname, 'fixtures/video');
+  it('pairs WebVTT files with the video sharing their stem and keeps them as ordinary, choosable entries', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'eureka-captions-'));
+    try {
+      for (const f of await fs.readdir(fixtures)) await fs.copyFile(path.join(fixtures, f), path.join(dir, f));
+      const source = createFilesystemSource({ id: 0, name: 'fs', root: dir });
+      const entries = await source.listDirectory('/');
+      expect(validEntries(entries), JSON.stringify(validEntries.errors)).toBe(true);
+      expect(entries.map((e) => e.filename)).toEqual(['clip.en.captions.vtt', 'clip.mp4', 'clip.nl.vtt', 'transcript.vtt']);
+      expect(entries.find((e) => e.filename === 'clip.mp4')!.tracks).toEqual([
+        { src: '/sources/fs/clip.en.captions.vtt', kind: 'captions', srclang: 'en' },
+        { src: '/sources/fs/clip.nl.vtt', kind: 'subtitles', srclang: 'nl' }
+      ]);
+      expect(entries.find((e) => e.filename === 'clip.en.captions.vtt')).toMatchObject({ captionFor: 'clip.mp4', absolutePreviewURL: '/sources/fs/__thumb/clip.en.captions.vtt' }); // WebVTT is text (HTML-66c)
+      expect(entries.find((e) => e.filename === 'transcript.vtt')!.captionFor).toBeUndefined();
+      // the listings mutations return are paired too, and a rename that breaks the stem unpairs (renames do not carry sidecars yet)
+      const renamed = await source.rename('clip.nl.vtt', 'other.nl.vtt');
+      expect(renamed.find((e) => e.filename === 'other.nl.vtt')!.captionFor).toBeUndefined();
+      expect(renamed.find((e) => e.filename === 'clip.mp4')!.tracks).toHaveLength(1);
+      const served = await source.open('clip.en.captions.vtt');
+      expect(served).not.toBeNull(); served!.stream.destroy();
+    } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  });
+});

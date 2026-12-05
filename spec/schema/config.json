@@ -21,6 +21,7 @@
       "additionalProperties": false
     },
     "treeHidden": { "type": "boolean", "default": true },
+    "hideCaptionFiles": { "type": "boolean", "default": false, "description": "Leave caption sidecars paired with a video (entries with captionFor, 11 MS-04c) out of the listing; the video keeps its tracks (01 CON-06)." },
     "useLocalStorage": { "type": "boolean", "default": true },
     "allowChoose": { "type": "boolean", "default": true },
     "allowChooseMultiple": { "type": "boolean", "default": true },
@@ -57,6 +58,24 @@
     "callbacks": { "type": "object", "description": "Functions: choose(items), close(). Not JSON; validated by presence only." },
     "handlers": { "type": "object", "description": "Functions: createFile(sourceId, cd) -> {href, target, onClick?}." },
     "api": { "description": "Optional REST client replacement (07 STATE-51)." },
+    "actions": {
+      "type": "array",
+      "default": [],
+      "description": "Host-defined actions (01 CON-12a). `run` and a predicate `appliesTo` are functions and cannot appear in JSON.",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "label": { "type": "string", "minLength": 1 },
+          "icon": { "type": "string" },
+          "appliesTo": { "enum": ["file", "folder", "both"], "default": "file" },
+          "scope": { "enum": ["row", "bulk", "both"], "default": "row" },
+          "keys": { "type": "array", "items": { "type": "string" } }
+        },
+        "additionalProperties": true
+      }
+    },
     "keymap": { "type": "object", "description": "Overrides keyed by action id; each value replaces that action's `keys` (05 KEY-A1).", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
   },
   "additionalProperties": true
