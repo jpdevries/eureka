@@ -69,3 +69,49 @@ test('LAY-12 the listing body scrolls independently when wide', async ({ page },
   expect(scrollable).toBeTruthy();
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBeTruthy();
 });
+
+// 04 LAY-15a: below 40em the choose bar sticks to the bottom while it can act, and arrowing never hides the focused row under it (WCAG 2.4.11).
+// The listing is the 24 redwoods, several screens long at phone width; the 5,000-item folder makes every traced action snapshot a huge DOM.
+const chooseButton = page => page.getByRole('button', { name: /^Choose(?! Items)/ }).last();
+const barInView = page => chooseButton(page).evaluate((button) => { const b = button.parentElement.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight + 0.5; });
+/** The focused row is in the viewport and clear of the choose bar. */
+const focusedRowClearsBar = page => chooseButton(page).evaluate((button) => {
+  const row = document.activeElement?.closest('tr');
+  if (!row) return false;
+  const r = row.getBoundingClientRect(), b = button.parentElement.getBoundingClientRect();
+  return r.top >= -0.5 && r.bottom <= Math.min(b.top, window.innerHeight) + 0.5;
+});
+
+test('LAY-15a on a phone the choose bar stays in reach of a long listing without covering the focused row', async ({ page }, testInfo) => {
+  v3only('sticky choose bar below 40em (04 LAY-15a)');
+  test.skip(!testInfo.project.name.includes('narrow'), 'the phone layout');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openDirectory(page, 'assets/img/redwoods');
+  await expect(rows(page)).toHaveCount(24);
+  const choose = chooseButton(page);
+  // nothing chosen: the bar cannot act, so it stays in flow after the last row instead of covering rows
+  await expect(choose).toBeDisabled();
+  expect(await barInView(page)).toBe(false);
+  await rows(page).first().focus();
+  await page.keyboard.press('Space');
+  await expect(choose).toBeEnabled();
+  await expect.poll(() => barInView(page)).toBe(true);
+  for (let i = 1; i <= 12; i++) {
+    await page.keyboard.press('ArrowDown');
+    await expect(rows(page).nth(i)).toBeFocused();
+    await expect.poll(() => focusedRowClearsBar(page)).toBe(true);
+    expect(await barInView(page)).toBe(true);
+  }
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0); // the page scrolled under a bar that stayed put
+});
+
+test('LAY-15a wide layout: the choose bar stays in the frame and never sticks', async ({ page }, testInfo) => {
+  v3only('sticky choose bar below 40em only (04 LAY-15a)');
+  test.skip(testInfo.project.name.includes('narrow'), 'the wide layout');
+  await rows(page).first().focus();
+  await page.keyboard.press('Space');
+  const choose = chooseButton(page);
+  await expect(choose).toBeEnabled();
+  expect(await choose.evaluate((button) => getComputedStyle(button.parentElement).position)).toBe('static');
+  await expect(choose).toBeInViewport();
+});

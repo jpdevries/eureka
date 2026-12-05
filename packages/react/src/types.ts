@@ -1,4 +1,4 @@
-import type { FileEntry, PartialConfig, SourceId, State, ViewMode } from '@mrktps/eureka-core';
+import type { FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@mrktps/eureka-core';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import type { EurekaBrowserElement } from './define.js';
 
@@ -52,10 +52,18 @@ export interface EurekaBrowserAttributes {
 
 export interface EurekaNavigateDetail { source: SourceId; path: string }
 export interface EurekaErrorDetail { message: string; cause?: unknown }
+export type { HostAction, HostActionDetail };
 
 export interface EurekaBrowserProps extends EurekaBrowserAttributes {
   /** Anything attributes cannot express (headers, intervals, handlers, keymap...). Memoize it: a new object restarts the instance. */
   config?: PartialConfig;
+  /**
+   * Host-defined actions on rows and the choose bar (01 CON-12a), set as the element's `actions` property, so changing
+   * them re-renders without restarting the instance. Memoize the array all the same.
+   */
+  actions?: HostAction[];
+  /** A host action was activated (07 STATE-50a `eureka-action`). Call `event.preventDefault()` to skip the action's own `run`. */
+  onAction?: (detail: HostActionDetail, event: CustomEvent<HostActionDetail>) => void;
   /** The chosen items (07 STATE-50 `eureka-choose`). One item in single-choose mode. */
   onChoose?: (items: FileEntry[], event: CustomEvent<{ items: FileEntry[] }>) => void;
   onClose?: (event: CustomEvent) => void;

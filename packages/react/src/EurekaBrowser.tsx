@@ -1,5 +1,5 @@
 import { createElement, useEffect, useImperativeHandle, useRef } from 'react';
-import type { PartialConfig } from '@mrktps/eureka-core';
+import type { HostAction, PartialConfig } from '@mrktps/eureka-core';
 import { defineEurekaBrowser, type EurekaBrowserElement } from './define.js';
 import type { EurekaBrowserAttributes, EurekaBrowserProps } from './types.js';
 
@@ -30,13 +30,13 @@ type Listener = (e: Event) => void;
  * handling never has to guess between a property and an attribute.
  */
 export function EurekaBrowser(props: EurekaBrowserProps) {
-  const { config, onChoose, onClose, onNavigate, onError, onStateChange, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
+  const { config, actions, onAction, onChoose, onClose, onNavigate, onError, onStateChange, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
   const elementRef = useRef<EurekaBrowserElement | null>(null);
   useImperativeHandle(ref, () => elementRef.current as EurekaBrowserElement, []);
 
   // Handlers are read through a ref so that a new arrow function per render does not re-bind listeners.
-  const handlers = useRef({ onChoose, onClose, onNavigate, onError, onStateChange });
-  handlers.current = { onChoose, onClose, onNavigate, onError, onStateChange };
+  const handlers = useRef({ onAction, onChoose, onClose, onNavigate, onError, onStateChange });
+  handlers.current = { onAction, onChoose, onClose, onNavigate, onError, onStateChange };
 
   useEffect(() => { if (define) void defineEurekaBrowser(tag); }, [define, tag]);
 
@@ -45,6 +45,7 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
     if (!el) return;
     const on = (name: string, call: (e: CustomEvent) => void): [string, Listener] => [name, (e) => call(e as CustomEvent)];
     const bindings: Array<[string, Listener]> = [
+      on('eureka-action', (e) => handlers.current.onAction?.(e.detail, e)),
       on('eureka-choose', (e) => handlers.current.onChoose?.(e.detail.items, e)),
       on('eureka-close', (e) => handlers.current.onClose?.(e)),
       on('eureka-navigate', (e) => handlers.current.onNavigate?.(e.detail, e)),
@@ -61,6 +62,13 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
     if (!el) return;
     if (el.config !== config) el.config = config;
   }, [config]);
+
+  // `actions` is a property too (01 CON-12a): it may hold functions, and setting it re-renders without a restart.
+  useEffect(() => {
+    const el = elementRef.current as (EurekaBrowserElement & { actions?: HostAction[] }) | null;
+    if (!el) return;
+    if (el.actions !== actions) el.actions = actions;
+  }, [actions]);
 
   const attrs = attributesFromProps(attributeProps);
   const domProps: Record<string, unknown> = { ...attrs, ref: elementRef };

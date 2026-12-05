@@ -4,7 +4,7 @@
 import { selectVisibleFiles } from '@mrktps/eureka-core';
 import { attr, classes, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
-import { hidden } from './icon.js';
+import { hidden, icon } from './icon.js';
 import { kbdHint, keyshortcuts } from './kbd.js';
 import { rowActions } from './row.js';
 
@@ -16,8 +16,8 @@ export function contextMenu(ctx: Ctx): Raw {
   if (!item) return html``;
   const n = item.filename;
   const items = rowActions(ctx, item).map((a) => {
-    const common = html`role="menuitem" tabindex="-1" class="${classes('eureka__menuitem', a.cls)}" data-action="${a.kind}" data-path="${item.path}"${a.action ? keyshortcuts(ctx, a.action) : ''}`;
-    const body = html`<span class="eureka__menuitem-label">${a.label}${hidden(' ' + n)}</span>${a.action ? kbdHint(ctx, a.action) : ''}`;
+    const common = html`role="menuitem" tabindex="-1" class="${classes('eureka__menuitem', a.cls)}" data-action="${a.host ? 'host' : a.kind}"${attr('data-host-action', a.host?.id ?? null)} data-path="${item.path}"${a.action ? keyshortcuts(ctx, a.action) : ''}`;
+    const body = html`<span class="eureka__menuitem-label">${a.host?.icon ? icon(ctx, a.host.icon) : ''}${a.label}${hidden(' ' + n)}</span>${a.action ? kbdHint(ctx, a.action) : ''}`;
     return a.href
       ? html`<a ${common} href="${a.href}"${attr('target', a.target ?? null)}${attr('download', a.download ? n : null)}>${body}</a>`
       : html`<button type="button" ${common}>${body}</button>`;

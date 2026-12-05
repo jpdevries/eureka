@@ -1,5 +1,5 @@
 // Dialogs (02 HTML-91/92, 06 A11Y-70): native <dialog>, rendered only when open.
-import { basename, defaultKeymap, parseChord, selectFolders, selectFiles, type FileEntry, type Translator, selectCan } from '@mrktps/eureka-core';
+import { basename, defaultKeymap, hostIdOf, parseChord, selectFolders, selectFiles, type FileEntry, type Translator, selectCan } from '@mrktps/eureka-core';
 import { attr, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden } from './icon.js';
@@ -95,7 +95,9 @@ function shortcuts(ctx: Ctx, footer: Raw): Raw {
   const chords = (keys: string[]) => keys.length > 4
     ? html`${chordLabel(keys[0]!, t, mac)} ${t('key.to')} ${chordLabel(keys[keys.length - 1]!, t, mac)}`
     : html`${keys.map((k, i) => html`${i ? html`<span class="eureka__chord-or">, </span>` : ''}${chordLabel(k, t, mac)}`)}`;
-  const rowsFor = (scope: 'instance' | 'row') => keymap.describe().filter((b) => b.scope === scope && !hide.has(b.action)).map((b) => html`<tr><th scope="row">${t('shortcut.' + b.action)}</th><td>${chords(b.chords)}</td></tr>`);
+  // host shortcut slots (05 KEY-A1a) are described by the action's own label, and only while the action is registered
+  const hostLabel = (action: string) => { const id = hostIdOf(action); return id === null ? null : ctx.level > 0 ? ctx.actions?.find((a) => a.id === id)?.label ?? '' : ''; };
+  const rowsFor = (scope: 'instance' | 'row') => keymap.describe().filter((b) => b.scope === scope && !hide.has(b.action) && hostLabel(b.action) !== '').map((b) => html`<tr><th scope="row">${hostLabel(b.action) ?? t('shortcut.' + b.action)}</th><td>${chords(b.chords)}</td></tr>`);
   const extra = html`<tr><th scope="row">${t('shortcut.rowActions')}</th><td>${chordLabel('ArrowRight', t, mac)}<span class="eureka__chord-or">, </span>${chordLabel('ArrowLeft', t, mac)}</td></tr>`; // KEY-B2 focus movement, not a keymap binding
   return html`<p>${t('shortcuts.intro')}</p>
     <table class="eureka__shortcuts"><caption>${t('shortcuts.scope.instance')}</caption><tbody>${rowsFor('instance')}</tbody></table>

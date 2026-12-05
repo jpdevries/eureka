@@ -1,5 +1,5 @@
 // Notifications, the path bar and the choose bar (02 §3, §7, §8).
-import { selectChosen, selectFocused, type FileEntry, selectCan, selectSelected } from '@mrktps/eureka-core';
+import { bulkHostActions, selectChosen, selectFocused, type FileEntry, selectCan, selectSelected } from '@mrktps/eureka-core';
 import { attr, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
@@ -40,8 +40,9 @@ export function pathBar(ctx: Ctx): Raw {
 export function chooseBar(ctx: Ctx): Raw {
   const { state, t, ids, level } = ctx;
   const config = state.config;
-  if (level > 0 && !config.callbacks.choose && !config.callbacks.close) return html``;
   const chosen = level > 0 ? selectChosen(state) : [];
+  const bulk = level > 0 ? bulkHostActions(ctx.actions, chosen) : []; // 02 HTML-90a
+  if (level > 0 && !config.callbacks.choose && !config.callbacks.close && !bulk.length) return html``;
   const focused = selectSelected(state) ?? selectFocused(state);
   const n = chosen.length;
   const many = state.view.chooseMode === 'multiple' && n > 1;
@@ -54,6 +55,7 @@ export function chooseBar(ctx: Ctx): Raw {
     ${level === 0 || config.callbacks.close ? html`<button type="${level === 0 ? 'reset' : 'button'}" class="dangerous" data-action="close">${t('cancel')}${hidden(': ' + t('close.mediaBrowser'))}</button>` : ''}
     ${many && config.allowDownloadMultiple ? bulkForm('download', 'zip_file[]', t('download.nItems', { n }), 'eureka__gratious') : ''}
     ${many && selectCan(state).delete ? bulkForm('delete', 'delete_file[]', t('delete.nItems', { n }), 'dangerous') : ''}
+    ${bulk.map(({ action: a, entries }) => html`<button type="button" class="eureka__host-action" data-action="host" data-host-action="${a.id}">${a.icon ? icon(ctx, a.icon) : ''}${a.label}${hidden(' ' + (entries.length === 1 ? String(entries[0]!.filename ?? entries[0]!.foldername ?? '') : t('listing.count', { n: entries.length })))}</button>`)}
     ${config.allowChoose ? html`<button type="${level === 0 ? 'submit' : 'button'}" class="eureka__primary" id="${ids.id('choose-button')}" aria-describedby="${ids.id('selected_file_names')}"${attr('disabled', level > 0 && n === 0)} data-action="choose"${level === 0 ? raw(' name="eureka__action" value="choose"') : ''}>${chooseLabel}</button>` : ''}
   </div>`;
 }

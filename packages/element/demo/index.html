@@ -13,6 +13,9 @@
     html, body, main { block-size: 100%; }
     .eureka-root { flex: 1 1 auto; min-block-size: 0; display: flex; flex-direction: column; overflow: hidden; }
   }
+  /* The host's own feedback for its "Copy URL" action (07 STATE-50a: feedback is the host's). */
+  .demo-status { position: fixed; inset-block-end: 1rem; inset-inline-start: 50%; translate: -50% 0; margin: 0; padding: .5em 1em; border-radius: .25em; background: #222; color: #fff; font: 14px/1.4 system-ui, sans-serif; }
+  .demo-status:empty { display: none; }
 </style>
 </head>
 <body class="modal-section">
@@ -23,6 +26,7 @@
   <eureka-browser api="/assets/components/eureka/" assets="/assets/"></eureka-browser>
 </div>
 </main>
+<p class="demo-status" id="demo-status" role="status"></p>
 <script type="module">
   // Host integration (07 STATE-50): events, or callbacks through the config property.
   const el = document.querySelector('eureka-browser');
@@ -32,6 +36,20 @@
       close: () => alert('close')
     }
   };
+  // A host-defined action (01 CON-12a): "Copy URL" on every file row, in the row menu, and in the choose bar for several
+  // chosen files, with Alt+Shift+C as its row shortcut. The label is the host's to translate.
+  const status = document.getElementById('demo-status');
+  let statusTimer;
+  const say = (text) => { status.textContent = text; clearTimeout(statusTimer); statusTimer = setTimeout(() => { status.textContent = ''; }, 4000); };
+  el.actions = [{
+    id: 'copy-url', label: 'Copy URL', scope: 'both', keys: ['Alt+Shift+C'],
+    run: async (entries) => {
+      const urls = entries.map((e) => new URL(e.absoluteURL, location.href).href);
+      try { await navigator.clipboard.writeText(urls.join('\n')); say(urls.length === 1 ? `Copied ${urls[0]}` : `Copied ${urls.length} URLs`); }
+      catch { say(`Could not copy: ${urls.join(', ')}`); }
+    }
+  }];
+  el.addEventListener('eureka-action', (e) => console.debug('action', e.detail));
   el.addEventListener('eureka-navigate', (e) => console.debug('navigate', e.detail));
   el.addEventListener('eureka-error', (e) => console.error('eureka-error', e.detail));
 </script>

@@ -959,6 +959,13 @@ go-ahead before code.
   `eureka-action` event with the entries, so integrations add things like
   "Insert as link" or "Optimise" without forking. Each action also gets a
   row-scoped shortcut slot and a menu entry, as 05 KEY-20..23 require.
+  **Landed:** 01 CON-12a (the `actions` option and element property;
+  Level 1+ only), 02 HTML-68a (row toolbar, row menu, path bar) and
+  HTML-90a (choose bar), 05 KEY-A1a (shortcut slots, collisions with
+  built-ins dropped with a warning, listed in the shortcuts dialog), 07
+  STATE-50a (the cancelable `eureka-action` event, then the action's
+  `run`). The React adapter takes `actions` and `onAction`; the element
+  demo registers "Copy URL" (Alt+Shift+C).
 - **Refresh when polling is off** ([#145](https://github.com/jpdevries/eureka/issues/145)).
   Polling (01 `intervals.fetchDirectoryContents`) is off by default, so
   the only way to see a change made elsewhere is to navigate away and
@@ -969,9 +976,15 @@ go-ahead before code.
   the loaded tree and a fetch of the branch for deeper paths (11 MS-43).
   An unknown path is a notification, not an error state.
 - **Choose bar in reach on phones** ([#110](https://github.com/jpdevries/eureka/issues/110)).
-  On a long listing at phone width the choose bar sits after the last row.
-  Make it sticky at the bottom of the instance under 04's narrow layout,
-  without covering the focused row (WCAG 2.4.11).
+  On a long listing at phone width the choose bar sat after the last row.
+  **Landed** as 04 LAY-15a: below 40em the bar sticks to the bottom of the
+  instance's scroll container while it can act (Choose enabled at Level
+  1+, a radio checked at Level 0), and rows and their controls carry a
+  `scroll-margin-block-end` of the bar's measured height, so arrowing
+  never hides the focused row under it (WCAG 2.4.11). On the way it fixed two
+  narrow-width faults in bounded roots: the instance no longer shrinks to a
+  modal or `--fill` root and overflows it, and the demo's modal root
+  scrolls (`overflow: auto`) instead of clipping the listing out of reach.
 - **Prefetch the next listing** ([#71](https://github.com/jpdevries/eureka/issues/71)).
   Optional and off by default: fetch a folder's listing into the cache
   when its row or tree node has had focus or hover for a moment, within

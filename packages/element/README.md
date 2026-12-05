@@ -65,6 +65,22 @@ Events (07 STATE-50): `eureka-choose` (`detail.items`), `eureka-close`,
 per render). Methods (STATE-52): `navigate(source, path)`,
 `setView(mode)`, `refresh()`, `choose()`; `state` and `store` getters.
 
+Host actions (01 CON-12a): register your own verbs on the rows and the
+choose bar. Each is a real button in the row toolbar and the row menu,
+optionally with a row shortcut that is listed in the shortcuts reference;
+activating one dispatches a cancelable `eureka-action`
+(`detail.{id, scope, source, entries}`), then calls `run` unless a
+listener called `preventDefault()`. Level 1+ only; translate the label
+yourself.
+
+```js
+el.actions = [{
+  id: 'copy-url', label: 'Copy URL', scope: 'both', keys: ['Alt+Shift+C'],
+  appliesTo: 'file', // or 'folder', 'both', or (entry) => boolean
+  run: (entries) => navigator.clipboard.writeText(entries.map((e) => e.absoluteURL).join('\n'))
+}];
+```
+
 ## Files
 
 - `src/element.ts` the element: lifecycle, hydration, rendering, DOM

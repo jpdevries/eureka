@@ -172,6 +172,21 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   `eureka-navigate` (`detail.{source, path}`), `eureka-error`
   (`detail.{message, cause}`) and `eureka-statechange` (`detail.state`,
   throttled). Adapters map these to their idioms.
+- **STATE-50a** Activating a host action (01 CON-12a), by click, by
+  Enter or Space on its button or menu item, or by its shortcut (05
+  KEY-A1a), dispatches `eureka-action` on the element: a bubbling,
+  cancelable `CustomEvent` whose `detail` is `{ id, scope, source,
+  entries }`, where `scope` is `'row'` or `'bulk'`, `source` the current
+  source id (paths are source-relative, CON-01), and `entries` the
+  entry objects as the API returned them: the row's entry for a row
+  action, and for a bulk action the chosen items of STATE-11 the action
+  applies to. After dispatch, unless a listener called
+  `preventDefault()`, the action's `run(entries, detail)` is called; an
+  exception it throws is reported like any failure (`eureka-error`, a
+  danger notification). Host actions do not change state: no event of
+  §4 is dispatched, the selection and focus stay where they were, and
+  a row menu that offered the action closes and returns focus to the row
+  (02 HTML-71). Feedback (a toast, a status message) is the host's.
 - **STATE-51** The REST client is an interface with one method per
   operation (`listSources`, `listTree`, `listDirectory`, `upload`,
   `createDirectory`, `rename`, `remove`, `removeMany`, `zip`). A host may

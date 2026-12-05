@@ -10,6 +10,20 @@ around it.
   every binding whose `when` condition holds. Hosts MAY override
   individual bindings through configuration; an override replaces the
   `keys` array for that action.
+- **KEY-A1a** A row-scoped host action (01 CON-12a) MAY carry `keys`,
+  its shortcut slot: chords in the keymap's notation that fire while the
+  row (or a control in its toolbar) has focus and the action applies to
+  that row's entry, like KEY-20..23, and activate the action for that one
+  entry. A chord equal to any built-in binding's chord (in either scope,
+  after host overrides; `Mod` counts as both Control and Meta), to `Tab`,
+  or to a chord an earlier host action took is dropped with a console
+  warning naming the action and the binding it collides with; the
+  action's other chords and its button stay. Bulk-only actions take no
+  keys (a warning if given). Host shortcuts are part of the keymap the
+  instance runs on, so they carry hints and `aria-keyshortcuts` (02
+  HTML-96) and appear in the shortcuts reference (KEY-A5) under "With an
+  item focused", after the built-in row bindings, described by the
+  action's label.
 - **KEY-A2** Instance-scoped bindings fire only when focus is inside the
   instance root. Row-scoped bindings fire only when a listing row, or a
   control inside its actions toolbar, has focus. Nothing is bound on

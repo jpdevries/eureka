@@ -1,4 +1,5 @@
 // Core types. Shapes follow spec/schema/*.json; keep them in sync.
+import type { HostAction } from './host-actions.js';
 
 export type SourceId = number | string;
 
@@ -134,6 +135,8 @@ export interface Config {
   callbacks: { choose?: (items: FileEntry | FileEntry[]) => void; close?: () => void };
   handlers: { createFile?: (sourceId: SourceId, cd: string) => CreateFileHandlerResult };
   keymap?: Record<string, string[]>;
+  /** Host-defined actions on rows and the choose bar (01 CON-12a); Level 1+ only. */
+  actions?: HostAction[];
 }
 
 export type PartialConfig = { [K in keyof Config]?: Config[K] extends object ? Partial<Config[K]> : Config[K] } & Record<string, unknown>;
