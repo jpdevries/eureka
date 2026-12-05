@@ -919,3 +919,53 @@ name to 2:1 in the dark scheme; they keep the panel surface, turn the
 border active and lift the icon to full opacity instead, and A11Y-57 now
 states the principle (hover and focus never lower contrast) with a
 conformance check that measures it.
+
+### 3.0 queue: ideas carried over from the v2 issues
+
+Triaged on 2026-12-05 from the issues opened in 2015–2017. Most were met by
+the v3 spec and are closed with a pointer to the rule that covers them. These
+are still worth doing; each issue stays open as its public tracker. None is
+specified yet, and each needs a spec rule, a conformance test and an explicit
+go-ahead before code.
+
+- **Captions for video** ([#123](https://github.com/jpdevries/eureka/issues/123)).
+  An optional `tracks` field on an entry (`src`, `kind`, `srclang`,
+  `label`), filled by drivers from WebVTT sidecars that share the video's
+  stem (`clip.mp4` → `clip.en.vtt`), rendered as `<track>` children of
+  the row's `<video>` (02 HTML-66, 66d). The sidecars are hidden from
+  the listing.
+- **Move and copy** ([#137](https://github.com/jpdevries/eureka/issues/137)).
+  An API operation (copy, and move as copy plus delete where the store has
+  no rename), a `move` capability (01 CON-04), and a "Move to…" dialog
+  that picks a folder from the tree, so the feature never depends on a
+  pointer. Dragging a row onto a tree folder is the Level 2 shortcut
+  (Option to copy, as in Finder).
+- **Location in the URL** ([#101](https://github.com/jpdevries/eureka/issues/101)).
+  Opt-in for hosts that run the browser as a page rather than in a modal:
+  the current source and path, and the focused item, in the query string
+  through `history.replaceState`/`pushState`, read back at init with the
+  precedence of 07 STATE-40, and Back moving between folders. Level 0
+  already has linkable `?path=` URLs (03).
+- **Host-defined actions** ([#29](https://github.com/jpdevries/eureka/issues/29)).
+  An extension point for the row toolbar and the choose bar: the host
+  registers `{id, label, icon, appliesTo}` and receives an
+  `eureka-action` event with the entries, so integrations add things like
+  "Insert as link" or "Optimise" without forking. Each action also gets a
+  row-scoped shortcut slot and a menu entry, as 05 KEY-20..23 require.
+- **Refresh when polling is off** ([#145](https://github.com/jpdevries/eureka/issues/145)).
+  Polling (01 `intervals.fetchDirectoryContents`) is off by default, so
+  the only way to see a change made elsewhere is to navigate away and
+  back. A Refresh control in the toolbar and a shortcut, calling the
+  element's existing `refresh()`, announced through the status region.
+- **Go to a folder by path** ([#105](https://github.com/jpdevries/eureka/issues/105)).
+  A "Go to folder" field (Finder's Shift+Command+G), with completion from
+  the loaded tree and a fetch of the branch for deeper paths (11 MS-43).
+  An unknown path is a notification, not an error state.
+- **Choose bar in reach on phones** ([#110](https://github.com/jpdevries/eureka/issues/110)).
+  On a long listing at phone width the choose bar sits after the last row.
+  Make it sticky at the bottom of the instance under 04's narrow layout,
+  without covering the focused row (WCAG 2.4.11).
+- **Prefetch the next listing** ([#71](https://github.com/jpdevries/eureka/issues/71)).
+  Optional and off by default: fetch a folder's listing into the cache
+  when its row or tree node has had focus or hover for a moment, within
+  10's request budget. Lowest priority of the list.
