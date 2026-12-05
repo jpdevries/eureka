@@ -210,3 +210,31 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
   `refresh()` (in place, STATE-22), `choose()`, and a read-only `state`
   getter.
+- **STATE-53** Location in the URL (issue #101). With `history` on (01;
+  the `history` attribute or option, off by default, Level 1+), the
+  element keeps its place in the page's own URL, for hosts that run the
+  browser as a page rather than in a modal:
+  - **Format.** The query parameters of the Level 0 GET (03 NOJS-32b):
+    `source={id}` and `path={path}` (left out at the root), so a link
+    copied from the enhanced page opens the same folder without script.
+    The focused item is the fragment `#{rowId}` (02 HTML-64), which a
+    Level 0 page scrolls to natively. Other parameters and any other
+    fragment the host uses are left alone; a fragment of the instance's
+    row-id form is replaced or removed.
+  - **Writing.** Moving to another folder or source pushes a history
+    entry once its listing has arrived (status `ready` or `error`, so a
+    folder that failed still has its entry); the first location and
+    every focus change replace the current entry, the latter debounced
+    (250 ms) so holding an arrow key does not hit the browser's limit on
+    history calls. A refresh (STATE-22) writes nothing new.
+  - **Reading.** At init a `source` or `path` in the URL wins over the
+    persisted location and the configured default, like a requested
+    location in STATE-40, and a row-id fragment makes that item the
+    focused row once the listing arrives (scrolled into view, and focused
+    when focus is not elsewhere on the page). Back and Forward
+    (`popstate`) navigate to the entry's folder without pushing and
+    restore its focused item. An unknown source falls back as
+    `sources/loaded` does; an unknown path is the usual listing error.
+  - **One per page.** The URL holds one location, so only the first
+    connected instance with `history` on keeps it; another logs a
+    console warning and behaves as with `history` off.

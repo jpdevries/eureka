@@ -28,6 +28,8 @@ export interface EurekaBrowserAttributes {
   treeOpen?: boolean;
   /** Levels of the folder tree fetched at once; deeper folders load when opened (default 3). */
   treeDepth?: number;
+  /** Keep the location in the page URL (`?source=&path=`, the focused row as the fragment) and walk folders with Back (07 STATE-53). */
+  history?: boolean;
   noStorage?: boolean;
   noUploads?: boolean;
   noDnd?: boolean;

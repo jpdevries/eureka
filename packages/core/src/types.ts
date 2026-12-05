@@ -107,6 +107,8 @@ export interface Config {
   /** Levels of the folder tree requested at once; deeper nodes load when opened (11 MS-43). */
   treeDepth: number;
   useLocalStorage: boolean;
+  /** Keep the location in the page URL: `?source=&path=` and the focused row as the fragment (07 STATE-53). One instance per page. */
+  history: boolean;
   allowChoose: boolean;
   allowChooseMultiple: boolean;
   allowInvertSelection: boolean;
@@ -153,6 +155,7 @@ export const defaultConfig: Config = Object.freeze({
   hideCaptionFiles: false,
   treeDepth: 3,
   useLocalStorage: true,
+  history: false,
   allowChoose: true,
   allowChooseMultiple: true,
   allowInvertSelection: true,

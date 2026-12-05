@@ -21,7 +21,7 @@ export function mergeConfig(...parts: Array<PartialConfig | null | undefined>): 
 const sourceId = (v: string) => (/^\d+$/.test(v) ? Number(v) : v);
 
 /** Attributes understood by the element (kebab-case). Boolean `no-*` attributes switch features off. */
-export const ATTRIBUTES = ['api', 'lang', 'source', 'path', 'mode', 'storage-prefix', 'uid', 'assets', 'base-path', 'worker', 'i18n', 'tree-open', 'no-storage', 'no-uploads', 'no-dnd', 'no-rename', 'no-delete', 'no-download', 'no-crop', 'no-masonry', 'no-fullscreen', 'no-welcome', 'no-choose', 'no-choose-multiple', 'confirm-delete', 'always-welcome', 'learn-more', 'thumbnails', 'tree-depth', 'no-list-folders', 'hide-caption-files'] as const;
+export const ATTRIBUTES = ['api', 'lang', 'source', 'path', 'mode', 'storage-prefix', 'uid', 'assets', 'base-path', 'worker', 'i18n', 'tree-open', 'history', 'no-storage', 'no-uploads', 'no-dnd', 'no-rename', 'no-delete', 'no-download', 'no-crop', 'no-masonry', 'no-fullscreen', 'no-welcome', 'no-choose', 'no-choose-multiple', 'confirm-delete', 'always-welcome', 'learn-more', 'thumbnails', 'tree-depth', 'no-list-folders', 'hide-caption-files'] as const;
 
 export function configFromAttributes(el: Element): PartialConfig {
   const c: PartialConfig = {};
@@ -43,6 +43,7 @@ export function configFromAttributes(el: Element): PartialConfig {
   const learnMore = get('learn-more'); if (learnMore) c.learnMore = learnMore;
   if (has('tree-open')) c.treeHidden = false;
   if (has('no-storage')) c.useLocalStorage = false;
+  if (has('history')) c.history = true; // 07 STATE-53
   if (has('no-uploads')) c.allowUploads = false;
   if (has('no-dnd')) c.doDragNDrop = false;
   if (has('no-rename')) c.allowRename = false;
