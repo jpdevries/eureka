@@ -182,7 +182,7 @@ describe('S3 media source over a fake bucket (spec 11 MS-20..MS-27)', () => {
     const started = await startServer({ sources: [ro], port: 0, basePath: '/' });
     try {
       const list = await j(await fetch(`http://127.0.0.1:${started.port}/media/sources/`));
-      expect(list.body).toEqual([{ id: 'ro', name: 'ro', capabilities: { upload: false, createDirectory: false, rename: false, delete: false } }]);
+      expect(list.body).toEqual([{ id: 'ro', name: 'ro', capabilities: { upload: false, createDirectory: false, rename: false, delete: false, move: false } }]);
       s3.requests.length = 0;
       const r = await j(await fetch(`http://127.0.0.1:${started.port}/media/sources/ro?path=uploads%2Fx`, { method: 'PUT' }));
       expect(r.status).toBe(403); expect(r.body.error).toMatch(/does not allow createDirectory/);
@@ -196,12 +196,12 @@ describe('S3 media source over a fake bucket (spec 11 MS-20..MS-27)', () => {
     s3.readOnly = true;
     try {
       await expect(src.createDirectory('uploads/nope')).rejects.toMatchObject({ status: 403 });
-      expect(src.capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false });
+      expect(src.capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false, move: false });
       expect(s3.objects.has('lib/uploads/nope/')).toBe(false);
     } finally { s3.readOnly = false; }
     const started = await startServer({ sources: [src], port: 0, basePath: '/' });
     try {
-      expect((await j(await fetch(`http://127.0.0.1:${started.port}/media/sources/`))).body[0].capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false });
+      expect((await j(await fetch(`http://127.0.0.1:${started.port}/media/sources/`))).body[0].capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false, move: false });
       expect((await j(await fetch(`http://127.0.0.1:${started.port}/media/sources/flip?path=uploads`, { method: 'DELETE' }))).status).toBe(403); // now refused up front
     } finally { await started.close(); }
   });
@@ -243,5 +243,42 @@ describe('caption sidecars over S3 (11 MS-04c, MS-24a)', async () => {
   it('points tracks at the public base URL when the bucket is served directly, which makes them cross-origin', async () => {
     const entries = await list('cdn');
     expect((entries.find((e) => e.filename === 'clip.mp4')!.tracks as Array<{ src: string }>).map((t) => t.src)).toEqual(['https://cdn.example.com/media/video/clip.en.captions.vtt', 'https://cdn.example.com/media/video/clip.nl.vtt']);
+  });
+});
+
+describe('S3 move and copy (11 MS-06a, MS-25)', () => {
+  let s3: FakeS3;
+  const keys = () => [...s3.objects.keys()].sort();
+  const names = (es: Array<{ filename?: string; foldername?: string }>) => es.map((e) => e.filename ?? e.foldername);
+  beforeAll(async () => {
+    s3 = await startFakeS3('media', { 'lib/a/one.txt': 'one', 'lib/a/b/': '', 'lib/a/b/two.txt': 'two', 'lib/a/b/c/three.txt': 'three', 'lib/dest/': '', 'lib/dest/one.txt': 'taken', 'lib/v/clip.mp4': 'v', 'lib/v/clip.en.vtt': 'e' });
+  });
+  afterAll(async () => { await s3.close(); });
+  const source = () => createS3Source({ id: 0, name: 's3', bucket: 'media', endpoint: s3.origin, prefix: 'lib', credentials: FAKE_CREDENTIALS, treeTtl: 0, probe: false });
+  it('moves a folder as CopyObject per key and one DeleteObjects, and copies without deleting', async () => {
+    s3.requests.length = 0;
+    const left = await source().move('a/b', '/');
+    expect(names(left)).toEqual(['one.txt']);
+    expect(keys().filter((k) => k.startsWith('lib/b/'))).toEqual(['lib/b/', 'lib/b/c/three.txt', 'lib/b/two.txt']);
+    expect(keys().some((k) => k.startsWith('lib/a/b'))).toBe(false);
+    expect(s3.requests.filter((r) => r.startsWith('POST') && r.includes('delete')).length).toBe(1);
+    await source().copy('b', 'a');
+    expect(keys().filter((k) => k.startsWith('lib/a/b/'))).toEqual(['lib/a/b/', 'lib/a/b/c/three.txt', 'lib/a/b/two.txt']);
+    expect(s3.objects.has('lib/b/two.txt')).toBe(true);
+  });
+  it('refuses a taken name (409), a folder into itself (400), a missing destination (404), and touches nothing', async () => {
+    const before = keys();
+    await expect(source().move('a/one.txt', 'dest')).rejects.toMatchObject({ status: 409 });
+    await expect(source().copy('a', 'a/b')).rejects.toMatchObject({ status: 400 });
+    await expect(source().move('a/one.txt', 'nowhere')).rejects.toMatchObject({ status: 404 });
+    await expect(source().move('a/ghost.txt', 'dest')).rejects.toMatchObject({ status: 404 });
+    expect(keys()).toEqual(before);
+  });
+  it('carries a video sidecar through the handler (MS-06b) and refuses a read-only bucket with 403 (MS-09)', async () => {
+    const { transferItem } = await import('../src/index.js');
+    await transferItem(source(), 'v/clip.mp4', 'dest');
+    expect(s3.objects.has('lib/dest/clip.mp4') && s3.objects.has('lib/dest/clip.en.vtt')).toBe(true);
+    s3.readOnly = true;
+    try { const src = source(); await expect(src.copy('dest/clip.mp4', 'a')).rejects.toMatchObject({ status: 403 }); expect(src.capabilities?.move).toBe(false); } finally { s3.readOnly = false; }
   });
 });

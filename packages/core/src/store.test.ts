@@ -103,12 +103,12 @@ describe('store', () => {
   });
   it('selectCan is the instance config AND the current source capabilities (01 CON-04)', () => {
     let s = loaded();
-    s = reduce(s, { type: 'sources/loaded', sources: [{ id: 0, name: 'rw' }, { id: 1, name: 'ro', capabilities: { upload: false, createDirectory: false, rename: false, delete: false } }, { id: 2, name: 'no-delete', capabilities: { delete: false } }] });
-    expect(selectCan(s)).toEqual({ upload: true, createDirectory: true, rename: true, delete: true });
+    s = reduce(s, { type: 'sources/loaded', sources: [{ id: 0, name: 'rw' }, { id: 1, name: 'ro', capabilities: { upload: false, createDirectory: false, rename: false, delete: false, move: false } }, { id: 2, name: 'no-delete', capabilities: { delete: false } }] });
+    expect(selectCan(s)).toEqual({ upload: true, createDirectory: true, rename: true, delete: true, move: true });
     s = reduce(s, { type: 'source/select', id: 1 });
-    expect(selectCan(s)).toEqual({ upload: false, createDirectory: false, rename: false, delete: false });
+    expect(selectCan(s)).toEqual({ upload: false, createDirectory: false, rename: false, delete: false, move: false });
     s = reduce(s, { type: 'source/select', id: 2 });
-    expect(selectCan(s)).toEqual({ upload: true, createDirectory: true, rename: true, delete: false });
+    expect(selectCan(s)).toEqual({ upload: true, createDirectory: true, rename: true, delete: false, move: true });
     const noUploads = reduce(initialState({ config: resolveConfig({ allowUploads: false }) }), { type: 'sources/loaded', sources: [{ id: 0, name: 'rw' }] });
     expect(selectCan(noUploads).upload).toBe(false);
   });

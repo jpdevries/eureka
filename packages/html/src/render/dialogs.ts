@@ -1,5 +1,5 @@
 // Dialogs (02 HTML-91/92, 06 A11Y-70): native <dialog>, rendered only when open.
-import { basename, defaultKeymap, hostIdOf, parseChord, selectFolders, selectFiles, type FileEntry, type Translator, selectCan } from '@mrktps/eureka-core';
+import { basename, cssSafe, defaultKeymap, folderPaths, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@mrktps/eureka-core';
 import { attr, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden } from './icon.js';
@@ -45,6 +45,7 @@ export function dialogs(ctx: Ctx): Raw {
         <p>${t('deleteAreYouSureMessage', { filename: names.join(', ') || t('listing.count', { n: state.selection.checked.length }) })}</p>
         ${buttons(html`<button type="submit" class="growable dangerous">${t('delete')}${hidden(' ' + names.join(', '))}</button>`)}</form>`);
     }
+    case 'move': case 'copy': return moveDialog(ctx, shell, buttons);
     case 'crop': {
       const target = d.target ?? '';
       const item = selectFiles(state).find((f) => f.path === target) as FileEntry | undefined;
@@ -59,6 +60,54 @@ export function dialogs(ctx: Ctx): Raw {
         ${buttons(html`<button type="submit" class="growable eureka__primary"${attr('disabled', state.pending.cropping)}>${t('crop')}</button>`)}</form>`);
     }
   }
+}
+
+/**
+ * Move to… and Copy to… (02 HTML-91a): one field for the destination, with the Go to folder completion list, and the
+ * loaded tree as a native radio group that writes into it. The field is the value; the radio matching it is checked.
+ */
+function moveDialog(ctx: Ctx, shell: (cls: string, title: string, body: Raw) => Raw, buttons: (primary: Raw) => Raw): Raw {
+  const { state, t, ids } = ctx;
+  const d = state.dialog!;
+  const copy = d.kind === 'copy';
+  const paths = d.targets ?? (d.target ? [d.target] : []);
+  const item = paths.length === 1 ? basename(paths[0]!) : t('listing.count', { n: paths.length });
+  const value = d.input ?? '';
+  const dest = value.trim() === '' ? '' : normalizeGotoPath(value);
+  const problem = transferProblem(paths, value);
+  const missing = ctx.moveMissing !== undefined && normalizeGotoPath(ctx.moveMissing) === dest ? ctx.moveMissing : undefined;
+  const source = state.sources.all.find((s) => String(s.id) === String(state.listing.source))?.name ?? String(state.listing.source ?? '');
+  const reason = missing !== undefined ? t('goto.notFound', { path: dest, source })
+    : problem?.reason === 'alreadyThere' ? t('move.alreadyThere', { item, folder: problem.folder })
+    : problem?.reason === 'intoItself' ? t('move.intoItself', { folder: problem.folder })
+    : '';
+  const tree = selectCurrentTree(state);
+  const radios: Raw[] = [];
+  const walk = (nodes: readonly TreeNode[], depth: number) => {
+    for (const n of nodes) {
+      const cd = normalizeGotoPath(n.cd);
+      radios.push(folderRadio(ctx, cd, n.name, depth, paths, dest));
+      if (n.children) walk(n.children, depth + 1);
+    }
+  };
+  radios.push(folderRadio(ctx, '/', './', 0, paths, dest));
+  walk(tree, 1);
+  const busy = state.pending.moving.length > 0;
+  const enabled = problem === null && missing === undefined && !busy;
+  const verb = t(copy ? 'copy.submit' : 'move.submit');
+  return shell('eureka__move-modal', t(copy ? 'copy.title' : 'move.title', { item }), html`<form method="dialog" data-form="move"${attr('data-copy', copy)}>
+    <label for="${ids.id('dialog-input')}" aria-live="polite">${t('move.destination')}${reason ? html`. ${reason}` : ''}</label>
+    <input type="text" id="${ids.id('dialog-input')}" name="eureka__move-to" list="${ids.id('move-list')}" value="${value}" autocomplete="off" spellcheck="false" autocapitalize="off" enterkeyhint="go" autofocus${attr('aria-invalid', reason ? 'true' : null)}>
+    <datalist id="${ids.id('move-list')}">${['/', ...folderPaths(tree)].map((p) => html`<option value="${p}"></option>`)}</datalist>
+    <fieldset class="eureka__folder-picker"><legend>${t('move.folders')}</legend><div class="eureka__folder-picker__list">${radios}</div></fieldset>
+    ${buttons(html`<button type="submit" class="growable eureka__primary"${attr('disabled', !enabled)}>${verb}${hidden(' ' + (enabled ? t('move.submitTo', { item, folder: dest }) : item))}</button>`)}</form>`);
+}
+
+/** One destination in the folder picker (02 HTML-91a): named by its path, indented by depth, disabled where the items cannot go. */
+function folderRadio(ctx: Ctx, cd: string, name: string, depth: number, paths: readonly string[], dest: string): Raw {
+  const id = ctx.ids.id('move-folder__' + (cd === '/' ? 'root' : cssSafe(cd)));
+  // named by its whole path, which ends with the visible name (WCAG 2.5.3), so two folders called "img" read apart
+  return html`<div class="eureka__folder-picker__item" style="--depth: ${depth}"><input type="radio" id="${id}" name="eureka__move-folder" value="${cd}" aria-label="${cd === '/' ? name : cd}"${attr('checked', dest !== '' && dest === cd)}${attr('disabled', transferProblem(paths, cd) !== null)}><label for="${id}">${name}</label></div>`;
 }
 
 const KEY_NAMES: Record<string, string> = { ' ': 'key.space', Enter: 'key.enter', Escape: 'key.escape', Backspace: 'key.backspace', Delete: 'key.delete', Home: 'key.home', End: 'key.end', ArrowUp: 'key.arrowUp', ArrowDown: 'key.arrowDown', ArrowLeft: 'key.arrowLeft', ArrowRight: 'key.arrowRight' };
@@ -87,6 +136,7 @@ function shortcuts(ctx: Ctx, footer: Raw): Raw {
   if (!can.rename) hide.add('renameItem');
   if (!can.delete) hide.add('deleteItem');
   if (!can.createDirectory) hide.add('createDirectory');
+  if (!can.move) { hide.add('moveItem'); hide.add('copyItem'); }
   if (!config.allowDownload) hide.add('downloadItem');
   if (!config.allowChoose) { hide.add('chooseItem'); hide.add('chooseSingle'); }
   if (!config.allowChooseMultiple) { hide.add('chooseMultiple'); hide.add('invertSelection'); hide.add('toggleItemChecked'); }

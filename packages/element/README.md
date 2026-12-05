@@ -42,7 +42,7 @@ appended), `assets` (base of the stylesheet's icon sprite), `lang`,
 `worker` (`inline` to force the main-thread engine, or a worker URL),
 `i18n` (base URL for message catalogs, default `{assets}i18n/`; a
 server-rendered page may embed its catalog instead, see spec 09), `tree-open`, and the switches
-`no-storage`, `no-uploads`, `no-dnd`, `no-rename`, `no-delete`,
+`no-storage`, `no-uploads`, `no-dnd`, `no-rename`, `no-delete`, `no-move`,
 `no-download`, `no-crop`, `no-masonry`, `no-fullscreen`, `no-welcome`,
 `no-choose`, `no-choose-multiple`, `confirm-delete`, `always-welcome`.
 

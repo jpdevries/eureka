@@ -150,7 +150,7 @@ test('KEY-29 Shift+F10 opens the row menu as a popover; arrows, typeahead, Enter
   const menu = page.getByRole('menu', { name: 'Actions for schildpad.jpg' });
   await expect(menu).toBeVisible();
   await expect(menu).toHaveAttribute('popover', 'manual');
-  await expect(menu.getByRole('menuitem')).toHaveText([/^Expand/, /^Choose/, /^Crop/, /^Rename/, /^Delete/, /^Download/]);
+  await expect(menu.getByRole('menuitem')).toHaveText([/^Expand/, /^Choose/, /^Crop/, /^Rename/, /^Move to…/, /^Copy to…/, /^Delete/, /^Download/]);
   await expect(menu.getByRole('menuitem', { name: 'Expand schildpad.jpg' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitem', { name: 'Choose schildpad.jpg' })).toBeFocused();

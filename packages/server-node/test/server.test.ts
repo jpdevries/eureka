@@ -205,7 +205,7 @@ describe('source capabilities (01 CON-04, 11 MS-09)', () => {
     const started = await startServer({ sources: [ro], port: 0, basePath: '/', renderPage: async (ctx) => `<p>${ctx.sources.map((s) => JSON.stringify(s.capabilities ?? null)).join('|')}</p>` });
     const o = `http://127.0.0.1:${started.port}`;
     try {
-      expect((await j(await fetch(`${o}/media/sources/`))).body[0].capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false });
+      expect((await j(await fetch(`${o}/media/sources/`))).body[0].capabilities).toEqual({ upload: false, createDirectory: false, rename: false, delete: false, move: false });
       expect((await j(await fetch(`${o}/media/sources/ro?path=uploads%2Fx`, { method: 'PUT' }))).status).toBe(403);
       expect((await j(await fetch(`${o}/media/sources/ro?path=readme.txt&name=x.txt`, { method: 'PUT' }))).status).toBe(403);
       expect((await j(await fetch(`${o}/media/sources/ro?path=readme.txt`, { method: 'DELETE' }))).status).toBe(403);

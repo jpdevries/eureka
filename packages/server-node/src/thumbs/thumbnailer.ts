@@ -160,6 +160,8 @@ export function withThumbnails(source: MediaSource, opts: ThumbnailOptions): Med
     listDirectory: async (dir: string) => advertiseAll(await source.listDirectory(dir)),
     upload: async (dir: string, files: Parameters<MediaSource['upload']>[1]) => advertiseAll(await source.upload(dir, files)),
     rename: async (p: string, name: string) => advertiseAll(await source.rename(p, name)),
+    move: async (p: string, to: string) => advertiseAll(await source.move(p, to)),
+    copy: async (p: string, to: string) => advertiseAll(await source.copy(p, to)),
     removeMany: async (dir: string, names: string[]) => advertiseAll(await source.removeMany(dir, names)),
     preview
   });

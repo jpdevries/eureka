@@ -20,6 +20,10 @@ export interface MediaSource extends Source {
   upload(dir: string, files: Array<{ filename: string; data: Buffer; contentType?: string }>): Promise<Entry[]>;
   createDirectory(dir: string): Promise<void>;
   rename(p: string, name: string): Promise<Entry[]>;
+  /** Move the file or folder at `p` into the existing folder `to` of this source, keeping its name; the listing of the directory `p` was in (11 MS-06a). */
+  move(p: string, to: string): Promise<Entry[]>;
+  /** Copy the file or folder at `p` (recursively) into the existing folder `to`; the listing of the directory `p` is in (11 MS-06a). */
+  copy(p: string, to: string): Promise<Entry[]>;
   remove(p: string): Promise<void>;
   removeMany(dir: string, filenames: string[]): Promise<Entry[]>;
   zip(dir: string, filenames: string[]): Promise<Readable>;
@@ -95,6 +99,19 @@ export function capabilitiesFor(opts: { readOnly?: boolean; capabilities?: Sourc
 }
 
 export class PathError extends Error { constructor(message: string, public readonly status: number) { super(message); this.name = 'PathError'; } }
+
+/**
+ * The refusals every driver makes before a move or copy touches anything (11 MS-06a), over normalised, confined paths:
+ * the root (400), a folder into itself or below itself (400), a move into the directory the item is already in (400).
+ * Returns the item's path at the destination; whether `to` exists and whether that name is free is the driver's to check.
+ */
+export function transferTarget(rel: string, toRel: string, copy: boolean): string {
+  const verb = copy ? 'copy' : 'move';
+  if (rel === '/') throw new PathError(`refusing to ${verb} the source root`, 400);
+  if (toRel === rel || toRel.startsWith(rel + '/')) throw new PathError(`cannot ${verb} ${basename(rel)} into itself`, 400);
+  if (!copy && parentPath(rel) === toRel) throw new PathError(`${basename(rel)} is already in ${toRel}`, 400);
+  return joinPath(toRel, basename(rel));
+}
 
 /** EXIF GPS from the first 64 KB of a file, only for sources that opted in. */
 async function gpsOf(abs: string): Promise<GpsLocation | null> {
@@ -173,6 +190,25 @@ export function createFilesystemSource(opts: FilesystemSourceOptions): MediaSour
     return nodes;
   }
 
+  /** 11 MS-06a: rename where the disk allows it (copy then remove across devices), a recursive copy otherwise; never overwrites. */
+  async function transfer(p: string, to: string, copy: boolean): Promise<Entry[]> {
+    const { rel, abs } = resolve(p);
+    const dest = resolve(to);
+    const targetRel = transferTarget(rel, dest.rel, copy);
+    try { await fs.lstat(abs); } catch { throw new PathError(`no such file or directory: ${rel}`, 404); }
+    let dst; try { dst = await fs.stat(dest.abs); } catch { dst = null; }
+    if (!dst?.isDirectory()) throw new PathError(`no such directory: ${dest.rel}`, 404);
+    const target = resolve(targetRel).abs;
+    let taken = true; try { await fs.lstat(target); } catch { taken = false; }
+    if (taken) throw new PathError(`${basename(targetRel)} already exists in ${dest.rel}`, 409);
+    if (copy) await fs.cp(abs, target, { recursive: true, errorOnExist: true, force: false });
+    else {
+      try { await fs.rename(abs, target); }
+      catch (err) { if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err; await fs.cp(abs, target, { recursive: true, errorOnExist: true, force: false }); await fs.rm(abs, { recursive: true }); }
+    }
+    return listDirectory(parentPath(rel));
+  }
+
   return {
     id: opts.id, name: opts.name,
     ...capabilitiesFor(opts),
@@ -198,6 +234,8 @@ export function createFilesystemSource(opts: FilesystemSourceOptions): MediaSour
       await fs.rename(abs, target);
       return listDirectory(parentPath(rel));
     },
+    move: (p, to) => transfer(p, to, false),
+    copy: (p, to) => transfer(p, to, true),
     async remove(p) { const { rel, abs } = resolve(p); if (rel === '/') throw new PathError('refusing to delete the source root', 400); await fs.rm(abs, { recursive: true, force: false }); },
     async removeMany(dir, filenames) {
       const { rel } = resolve(dir);

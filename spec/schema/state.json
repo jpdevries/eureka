@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eureka.markup.tips/spec/3/schema/state.json",
   "title": "State",
-  "description": "Instance store shape (07 \u00a72) and event payloads (07 \u00a74). Also the shape of the embedded hydration script (03 NOJS-41), which may omit any branch.",
+  "description": "Instance store shape (07 §2) and event payloads (07 §4). Also the shape of the embedded hydration script (03 NOJS-41), which may omit any branch.",
   "type": "object",
   "properties": {
     "config": {
@@ -196,6 +196,13 @@
         },
         "cropping": {
           "type": "boolean"
+        },
+        "moving": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths being moved or copied until the server answers (STATE-21, 02 HTML-91a)"
         }
       }
     },
@@ -215,10 +222,23 @@
                 "createDirectory",
                 "rename",
                 "crop",
-                "confirmDelete"
+                "confirmDelete",
+                "move",
+                "copy",
+                "shortcuts"
               ]
             },
             "target": {
+              "type": "string"
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The items of a bulk move or copy (02 HTML-90b)"
+            },
+            "input": {
               "type": "string"
             }
           }
@@ -286,7 +306,7 @@
       }
     },
     "events": {
-      "description": "Discriminated by `type` (07 \u00a74).",
+      "description": "Discriminated by `type` (07 §4).",
       "oneOf": [
         {
           "type": "object",
@@ -739,6 +759,90 @@
           "type": "object",
           "required": [
             "type",
+            "paths",
+            "to"
+          ],
+          "properties": {
+            "type": {
+              "const": "items/moving"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "to": {
+              "type": "string"
+            },
+            "copy": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "paths",
+            "to"
+          ],
+          "properties": {
+            "type": {
+              "const": "items/moved"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "to": {
+              "type": "string"
+            },
+            "copy": {
+              "type": "boolean"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "entry.json"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "paths",
+            "error"
+          ],
+          "properties": {
+            "type": {
+              "const": "items/moveFailed"
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "error": {
+              "type": "string"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "entry.json"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
             "path"
           ],
           "properties": {
@@ -765,11 +869,20 @@
                 "createDirectory",
                 "rename",
                 "crop",
-                "confirmDelete"
+                "confirmDelete",
+                "move",
+                "copy",
+                "shortcuts"
               ]
             },
             "target": {
               "type": "string"
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         },

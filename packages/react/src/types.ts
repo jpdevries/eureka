@@ -33,6 +33,8 @@ export interface EurekaBrowserAttributes {
   noDnd?: boolean;
   noRename?: boolean;
   noDelete?: boolean;
+  /** No Move to… / Copy to…, bulk move or dragging rows onto folders (02 HTML-91a). */
+  noMove?: boolean;
   noDownload?: boolean;
   noCrop?: boolean;
   noMasonry?: boolean;

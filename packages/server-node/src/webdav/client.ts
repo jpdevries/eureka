@@ -125,6 +125,13 @@ export class DavClient {
     return res.status === 412 ? 'exists' : 'ok';
   }
 
+  /** COPY without overwrite, a collection whole (`Depth: infinity`): a 412 means the destination exists. */
+  async copy(from: string, to: string, collection: boolean): Promise<'ok' | 'exists'> {
+    const res = await this.request('COPY', from, { headers: { destination: this.url(to, collection), overwrite: 'F', depth: 'infinity' }, collection, ok: [412] });
+    await res.body?.cancel();
+    return res.status === 412 ? 'exists' : 'ok';
+  }
+
   async delete(rel: string, collection: boolean): Promise<void> { const res = await this.request('DELETE', rel, { collection }); await res.body?.cancel(); }
 }
 

@@ -4,7 +4,7 @@
 // re-renders the instance markup from state through a keyed morph, so focus,
 // scroll position and media playback survive updates.
 import {
-  ancestors, basename, buildDisplayRecord, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, splitSourcePath, VIEW_MODES,
+  ancestors, basename, buildDisplayRecord, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, splitSourcePath, VIEW_MODES,
   type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@mrktps/eureka-core';
 import { createIds, instance, type Ctx, type Ids } from '@mrktps/eureka-html';
@@ -21,6 +21,8 @@ interface Hydrated {
 const AUTO_DISMISS_MS = 8000;
 /** View modes without the inline row toolbar (HTML-68): the popover menu stands in for it there (HTML-71). */
 const MENU_MODES = new Set<ViewMode>(['thumb', 'grid', 'masonry']);
+/** The one data type a row drag carries (02 HTML-91b): never `Files`, so the upload drop area ignores it. */
+const MOVE_TYPE = 'application/x-eureka-paths';
 const NAVIGATION_KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ', 'Escape', '?']);
 const TEXT_FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]):not([type=reset]), textarea, select, [contenteditable=""], [contenteditable="true"]';
 
@@ -60,6 +62,9 @@ export class EurekaBrowser extends HTMLElement {
   #gotoText = ''; // the Go to folder field's text (02 HTML-11a)
   #goingTo = false; // a navigation the Go to folder field started keeps its text
   #gotoNotice: string | null = null; // the last unknown-path notification, replaced by the next
+  #moveMissing: string | undefined; // a Move to… destination that named no folder (02 HTML-91a)
+  #dragPaths: string[] | null = null; // rows being dragged onto a folder (02 HTML-91b)
+  #dropTarget: HTMLElement | null = null;
   #filterChunk: Promise<void> | null = null; // the side-loaded query parser (10 PERF-29)
   #thumbObserver: IntersectionObserver | null = null;
   #chooseBar: HTMLElement | null = null; // 04 LAY-15a: measured into --eureka-choose-bar-block-size
@@ -276,7 +281,7 @@ export class EurekaBrowser extends HTMLElement {
     if (!this.#started) return;
     const state = this.#store.getState();
     const next = new Map<string, string>();
-    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, keymap: this.#keymap, actions: this.#hostActions, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
+    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, keymap: this.#keymap, actions: this.#hostActions, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
     this.#rowMarkup = next;
@@ -315,6 +320,7 @@ export class EurekaBrowser extends HTMLElement {
     const announcer = this.querySelector('[data-announcer]');
     if (announcer && announcer.textContent !== this.#announcement) announcer.textContent = this.#announcement;
     if (this.#dragging) this.#applyDragging(true);
+    if (this.#dropTarget) { if (this.#dropTarget.isConnected) this.#dropTarget.classList.add('eureka__drop-target'); else this.#dropTarget = null; }
     this.dispatchEvent(new CustomEvent('eureka-statechange', { detail: { state }, bubbles: true }));
   }
 
@@ -341,6 +347,8 @@ export class EurekaBrowser extends HTMLElement {
     on('dragover', (e) => this.#onDrag(e));
     on('dragleave', (e) => { if (!(e.relatedTarget instanceof Node) || !this.contains(e.relatedTarget)) this.#setDragging(false); });
     on('drop', (e) => this.#onDrop(e));
+    on('dragstart', (e) => this.#onRowDragStart(e));
+    on('dragend', () => this.#endRowDrag());
     on('paste', (e) => this.#onPaste(e));
     on('load', (e) => { const t = e.target; if (t instanceof HTMLImageElement && t.closest('.eureka__td-media')) t.classList.add('eureka__loaded'); }, { capture: true }); // the skeleton tone goes once the picture paints (04 LAY-51)
     document.addEventListener('fullscreenchange', () => this.#onFullscreenChange(), { signal });
@@ -388,6 +396,8 @@ export class EurekaBrowser extends HTMLElement {
       case 'crop': this.#openDialog('crop', el.dataset.path, el); break;
       case 'rename': this.#openDialog('rename', el.dataset.path, el); break;
       case 'delete': if (el.dataset.path) this.#requestDelete([el.dataset.path], el); break;
+      case 'move': case 'copy': if (el.dataset.path) this.#openDialog(el.dataset.action as 'move' | 'copy', undefined, el, [el.dataset.path]); break; // 02 HTML-91a
+      case 'move-many': case 'copy-many': this.#openDialog(el.dataset.action === 'copy-many' ? 'copy' : 'move', undefined, el, selectChosen(state).map((f) => f.path)); break; // 02 HTML-90b
       case 'close': this.#close(); break;
       case 'focus-filter': e.preventDefault(); this.#filterInput()?.focus(); break;
       case 'clear-filter': e.preventDefault(); this.#store.dispatch({ type: 'view/setFilter', text: '' }); this.#filterInput()?.focus(); break;
@@ -420,12 +430,16 @@ export class EurekaBrowser extends HTMLElement {
     if (t.name === 'eureka__chosen_items') { if (t.dataset.path) this.#store.dispatch({ type: 'selection/toggle', path: t.dataset.path, checked: t.checked }); return; }
     if (t.name === 'eureka__selected_item') { if (t.dataset.path && t.checked) this.#store.dispatch({ type: 'selection/select', path: t.dataset.path }); return; } // the single-mode radio (STATE-11)
     if (t.name === 'eureka__uploadFiles') { const files = Array.from(t.files ?? []); t.value = ''; void this.#upload(files); return; }
+    if (t.name === 'eureka__move-folder') { if (t.checked) { this.#moveMissing = undefined; this.#store.dispatch({ type: 'dialog/input', value: t.value }); } return; } // the picked folder writes into the field (02 HTML-91a)
   }
 
   #onInput(e: Event): void {
     const t = e.target as HTMLInputElement;
     if (t.name === 'eureka__filter') { if (looksStructured(t.value)) void this.#loadFilterParser(); this.#store.dispatch({ type: 'view/setFilter', text: t.value }); this.#announceCount(); return; } // a qualifier typed or pasted loads the parser even if focus never fired (10 PERF-29)
-    if (t.id === this.#ids.id('dialog-input')) { this.#store.dispatch({ type: 'dialog/input', value: t.value }); return; }
+    if (t.id === this.#ids.id('dialog-input')) {
+      if (t.name === 'eureka__move-to') { this.#moveMissing = undefined; const parent = gotoParent(t.value); if (parent !== null) void this.#loadGotoBranch(parent); } // completion past the loaded depth, as Go to folder (02 HTML-91a)
+      this.#store.dispatch({ type: 'dialog/input', value: t.value }); return;
+    }
     if (t.name === 'eureka__goto') { this.#gotoText = t.value; const parent = gotoParent(t.value); if (parent !== null) void this.#loadGotoBranch(parent); return; } // completion one level past what is loaded (02 HTML-11a)
   }
 
@@ -446,6 +460,7 @@ export class EurekaBrowser extends HTMLElement {
       case 'rename': { e.preventDefault(); const name = (new FormData(form).get('name') as string | null)?.trim(); if (name && form.dataset.path) void this.#rename(form.dataset.path, name); return; }
       case 'confirm-delete': { e.preventDefault(); const paths = form.dataset.path ? [form.dataset.path] : selectChosen(state).map((f) => f.path); void this.#delete(paths); return; }
       case 'crop': e.preventDefault(); void this.#crop(form); return;
+      case 'move': e.preventDefault(); void this.#submitMove(form); return;
       case 'goto': { e.preventDefault(); const input = form.querySelector<HTMLInputElement>('input[name="eureka__goto"]'); void this.#goTo(input?.value ?? ''); return; }
       default: e.preventDefault(); // filter, browsing, sort, view, upload: handled on input/change
     }
@@ -538,6 +553,7 @@ export class EurekaBrowser extends HTMLElement {
       case 'downloadItem': { const link = item && this.#config.allowDownload ? row?.querySelector<HTMLAnchorElement>('a[data-action="download"]') : null; if (link) link.click(); else handled = false; break; }
       case 'deleteItem': if ((item ?? folder) && (target === row || !!toolbar)) this.#requestDelete([(item ?? folder)!.path], row); else handled = false; break;
       case 'renameItem': if (item ?? folder) this.#openDialog('rename', (item ?? folder)!.path, row ?? target); else handled = false; break;
+      case 'moveItem': case 'copyItem': if ((item ?? folder) && this.#can('move')) this.#openDialog(m.binding.action === 'copyItem' ? 'copy' : 'move', undefined, row ?? target, [(item ?? folder)!.path]); else handled = false; break; // 05 KEY-23a/b
       case 'toggleItemChecked':
         if (item && target === row && state.view.chooseMode === 'single') this.#store.dispatch({ type: 'selection/select', path: state.selection.selected === item.path ? null : item.path }); // Space selects in single mode (STATE-11)
         else if (item && target === row && state.view.chooseMode === 'multiple') this.#store.dispatch({ type: 'selection/toggle', path: item.path, checked: !(state.selection.inverted !== state.selection.checked.includes(item.path)) });
@@ -610,17 +626,67 @@ export class EurekaBrowser extends HTMLElement {
   #canDrop(): boolean { return this.#can('upload') && this.#config.doDragNDrop && !this.#store.getState().pending.uploading; }
   #hasFiles(dt: DataTransfer | null): boolean { return !!dt && Array.from(dt.types ?? []).includes('Files'); }
   #onDrag(e: DragEvent): void {
+    if (this.#onRowDrag(e)) return;
     if (!this.#canDrop() || !this.#hasFiles(e.dataTransfer)) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     this.#setDragging(true);
   }
   #onDrop(e: DragEvent): void {
+    if (this.#onRowDrop(e)) return;
     if (!this.#canDrop() || !this.#hasFiles(e.dataTransfer)) return;
     e.preventDefault();
     this.#setDragging(false);
     void this.#upload(Array.from(e.dataTransfer?.files ?? []));
   }
+  // ---- dragging rows onto folders (02 HTML-91b, Level 2): a pointer shortcut for Move to… / Copy to… ------------------------
+  #onRowDragStart(e: DragEvent): void {
+    const row = (e.target as Element).closest?.<HTMLTableRowElement>('tr[data-path][draggable="true"]');
+    if (!row?.dataset.path || !e.dataTransfer || !this.#can('move')) return;
+    const state = this.#store.getState();
+    const path = row.dataset.path;
+    // a checked row carries every chosen item (multiple mode); any other row itself
+    const paths = state.view.chooseMode === 'multiple' && selectIsChecked(state, path) ? selectChosen(state).map((f) => f.path) : [path];
+    e.dataTransfer.clearData(); // an image inside the row would otherwise offer itself (and Files) to the drop
+    e.dataTransfer.setData(MOVE_TYPE, JSON.stringify({ source: state.listing.source, paths }));
+    e.dataTransfer.effectAllowed = 'copyMove';
+    this.#dragPaths = paths;
+  }
+  /** The folder a dragged row is over, when it can receive the rows: a tree folder or a folder row. */
+  #dropFolder(e: DragEvent): { el: HTMLElement; cd: string } | null {
+    if (!this.#dragPaths || !Array.from(e.dataTransfer?.types ?? []).includes(MOVE_TYPE)) return null;
+    const t = e.target as Element;
+    const link = t.closest?.<HTMLElement>('.eureka__tree-link[data-cd]');
+    const folderRow = link ? null : t.closest?.<HTMLElement>('tr[data-kind="folder"][data-path]');
+    const el = link ?? folderRow;
+    const cd = link?.dataset.cd ?? folderRow?.dataset.path;
+    if (!el || cd === undefined || transferProblem(this.#dragPaths, cd) !== null) return null;
+    return { el, cd };
+  }
+  #setDropTarget(el: HTMLElement | null): void {
+    if (this.#dropTarget === el) return;
+    this.#dropTarget?.classList.remove('eureka__drop-target');
+    this.#dropTarget = el;
+    el?.classList.add('eureka__drop-target');
+  }
+  #endRowDrag(): void { this.#dragPaths = null; this.#setDropTarget(null); }
+  /** dragenter/dragover of a row drag: accept only over a folder that can receive it; Option (Alt) copies, as in Finder. */
+  #onRowDrag(e: DragEvent): boolean {
+    if (!this.#dragPaths) return false;
+    const target = this.#dropFolder(e);
+    this.#setDropTarget(target?.el ?? null);
+    if (target) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = e.altKey ? 'copy' : 'move'; }
+    return true;
+  }
+  #onRowDrop(e: DragEvent): boolean {
+    if (!this.#dragPaths) return false;
+    const target = this.#dropFolder(e);
+    const paths = this.#dragPaths;
+    this.#endRowDrag();
+    if (target) { e.preventDefault(); void this.#transfer(paths, target.cd, e.altKey); }
+    return true;
+  }
+
   #onPaste(e: ClipboardEvent): void {
     if (!this.#config.allowUploads) return;
     const files = Array.from(e.clipboardData?.files ?? []);
@@ -796,13 +862,14 @@ export class EurekaBrowser extends HTMLElement {
     this.#announce(`${this.#t({ filename: 'name', dimensions: 'dimensions', fileSize: 'fileSize', editedOn: 'editedOn' }[sort.by])}, ${this.#t(sort.dir === 'ascending' ? 'sort.ascending' : 'sort.descending')}`);
   }
   #announceCount(): void { this.#announce(this.#t('listing.count', { n: selectVisibleFiles(this.#store.getState()).length })); }
-  #openDialog(kind: DialogKind, target: string | undefined, opener: Element | null | undefined): void {
+  #openDialog(kind: DialogKind, target: string | undefined, opener: Element | null | undefined, targets?: string[]): void {
     if (kind === 'rename' && !this.#can('rename')) return;
+    if (kind === 'move' || kind === 'copy') { if (!this.#can('move') || !targets?.length) return; this.#moveMissing = undefined; }
     if (kind === 'createDirectory' && !this.#can('createDirectory')) return;
     if (kind === 'crop' && !this.#config.allowCrop) return;
     if (opener?.closest('.eureka__context-menu')) opener = this.#rowFor(this.#contextTarget) ?? opener; // the menu closes; focus returns to its row
     this.#dialogOpener = opener ?? document.activeElement;
-    this.#store.dispatch({ type: 'dialog/open', kind, ...(target !== undefined ? { target } : {}) });
+    this.#store.dispatch({ type: 'dialog/open', kind, ...(target !== undefined ? { target } : {}), ...(targets ? { targets } : {}) });
   }
   #notify(message: string, kind: 'info' | 'danger' = 'info', { sticky = false, learnMore, id }: { sticky?: boolean; learnMore?: string; id?: string } = {}): string | undefined {
     const before = new Set(this.#store.getState().notifications.map((n) => n.id));
@@ -1027,6 +1094,87 @@ export class EurekaBrowser extends HTMLElement {
       this.#fail(this.#t('rename.failed', { filename: basename(path), error: errorMessage(err) }), err);
       this.#refusedMutation(err);
     }
+  }
+
+  /**
+   * Move to… / Copy to… submitted (02 HTML-91a): resolve the typed folder as Go to folder does, fetching cut-off branches;
+   * an unknown folder keeps the dialog open with the reason in the field's label.
+   */
+  async #submitMove(form: HTMLFormElement): Promise<void> {
+    const d = this.#store.getState().dialog;
+    const at = this.#current();
+    if (!d || (d.kind !== 'move' && d.kind !== 'copy') || !at) return;
+    const paths = d.targets ?? (d.target ? [d.target] : []);
+    const text = (new FormData(form).get('eureka__move-to') as string | null) ?? d.input ?? '';
+    if (transferProblem(paths, text) !== null) return;
+    const tree = () => this.#store.getState().tree.bySource[String(at.source)] ?? [];
+    if (!this.#store.getState().tree.bySource[String(at.source)]) await this.#loadTree(at.source);
+    let res = resolveGotoPath(tree(), text);
+    while (res.status === 'unloaded') {
+      await this.#loadBranch(at.source, res.at);
+      if (!findTreeNode(tree(), res.at)?.children) { res = { status: 'missing', path: normalizeGotoPath(text) }; break; }
+      res = resolveGotoPath(tree(), text);
+    }
+    if (res.status === 'missing') { this.#moveMissing = text; this.#render(); this.querySelector<HTMLInputElement>('input[name="eureka__move-to"]')?.focus(); return; }
+    if (transferProblem(paths, res.path) !== null) return;
+    await this.#transfer(paths, res.path, d.kind === 'copy');
+  }
+
+  /**
+   * Move or copy items of the current listing into the folder `to` (11 MS-06a), one request each in listing order, stopping
+   * at the first failure. A sidecar whose video goes too is left to the server (MS-06b). Focus follows 05 KEY-B3a; the
+   * outcome is a notification, a failure an alert, after which the listing is fetched again to show what happened.
+   */
+  async #transfer(paths: string[], to: string, copy: boolean): Promise<void> {
+    const at = this.#current();
+    if (!at || !paths.length || !this.#can('move')) return;
+    const state = this.#store.getState();
+    const entries = state.listing.entries;
+    const order = new Map(this.#rows().map((r, i) => [r.dataset.path ?? '', i]));
+    const sorted = [...paths].sort((a, b) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity));
+    const videos = new Set(sorted.map((p) => basename(p)));
+    const going = sorted.filter((p) => { const e = entries.find((x) => x.path === p); return !(e?.captionFor && videos.has(e.captionFor)); }); // travels with its video
+    const withCaptions = going.some((p) => sidecarsOf(entries, basename(p), { exclusive: !copy }).length > 0);
+    const rows = this.#rows();
+    const firstIndex = rows.findIndex((r) => r.dataset.path !== undefined && paths.includes(r.dataset.path));
+    const focusInListing = (!!document.activeElement?.closest?.('tbody') && this.contains(document.activeElement)) || !!state.dialog; // a drag from elsewhere leaves focus alone
+    const folder = normalizeGotoPath(to);
+    this.#store.dispatch({ type: 'items/moving', paths: going, to: folder, copy });
+    const done: string[] = [];
+    let last: { entries: Entry[]; records: Record<string, DisplayRecord> } | null = null;
+    for (const path of going) {
+      try {
+        const { result } = await this.#engine.request({ type: 'move', source: at.source, path, to: folder, copy });
+        done.push(path); last = result;
+      } catch (err) {
+        const rest = going.filter((p) => !done.includes(p));
+        if (done.length) this.#store.dispatch({ type: 'items/moved', paths: done, to: folder, copy, ...(last && this.#stillHere(at) ? { entries: last.entries } : {}) });
+        this.#store.dispatch({ type: 'items/moveFailed', paths: rest, error: errorMessage(err) });
+        this.#store.dispatch({ type: 'dialog/close' });
+        const name = basename(path);
+        const reason = (err as { status?: number })?.status === 409 ? this.#t('move.exists', { name, folder }) : errorMessage(err);
+        this.#fail(this.#t(copy ? 'copy.failed' : 'move.failed', { filename: name, error: reason }), err);
+        this.#refusedMutation(err);
+        void this.#reloadListing(at);
+        return;
+      }
+    }
+    const here = this.#stillHere(at);
+    this.#store.dispatch({ type: 'items/moved', paths: done, to: folder, copy, ...(last && here ? { entries: last.entries } : {}) });
+    if (last && here) this.#store.dispatch({ type: 'listing/records', records: last.records });
+    const item = paths.length === 1 ? basename(paths[0]!) : this.#t('listing.count', { n: paths.length });
+    const message = this.#t(copy ? 'copied.item' : 'moved.item', { item, folder });
+    this.#notify(withCaptions ? this.#t('moved.withCaptions', { message }) : message);
+    if (!copy && focusInListing && firstIndex >= 0) this.#focusNext = () => { const r = this.#rows(); return r[Math.min(firstIndex, r.length - 1)] ?? this.querySelector<HTMLElement>('.eureka__empty-row [role="status"]'); }; // KEY-B3a
+    this.#queueRender();
+  }
+
+  /** Fetch the current listing again without leaving it (selection and dialog kept), after a partial failure. */
+  async #reloadListing(at: { source: SourceId; path: string }): Promise<void> {
+    try {
+      const { result } = await this.#engine.request({ type: 'listDirectory', source: at.source, path: at.path });
+      if (this.#stillHere(at)) this.#store.dispatch({ type: 'listing/loaded', source: at.source, path: at.path, entries: result.entries, records: result.records });
+    } catch { /* the failure was already reported */ }
   }
 
   async #createDirectory(name: string): Promise<void> {

@@ -29,8 +29,8 @@ interface State {
   view:    { mode: 'table'|'thumb'|'grid'|'list'|'masonry'; sort: { by: 'filename'|'dimensions'|'fileSize'|'editedOn'; dir: 'ascending'|'descending' };
              filter: string; panelOpen: boolean; chooseMode: 'single'|'multiple'; fullscreen: boolean;
              hints: boolean };
-  pending: { uploading: boolean; deleting: string[]; renaming: string | null; creating: boolean; cropping: boolean };
-  dialog:  null | { kind: 'createDirectory'|'rename'|'crop'|'confirmDelete'; target?: string };
+  pending: { uploading: boolean; deleting: string[]; renaming: string | null; moving: string[]; creating: boolean; cropping: boolean };
+  dialog:  null | { kind: 'createDirectory'|'rename'|'crop'|'confirmDelete'|'move'|'copy'|'shortcuts'; target?: string; targets?: string[]; input?: string };
   notifications: Notification[];                    // { id, message, kind: 'info'|'danger', sticky, learnMore?, createdAt }
   locale:  { tag: string; catalogStatus: Status };
 }
@@ -118,8 +118,9 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 | `items/uploading {files}` · `items/uploaded {entries}` · `items/uploadFailed {error}` | pending flag; replace entries; notify |
 | `items/deleting {paths}` · `items/deleted {paths, entries?}` | optimistic removal from entries and selection; refreshed entries when the server returns them |
 | `items/renaming {path}` · `items/renamed {from, to, entries}` | replace entries; move `focused`/`checked` from `from` to `to` |
+| `items/moving {paths, to, copy}` · `items/moved {paths, to, copy, entries?}` · `items/moveFailed {paths, error, entries?}` | pessimistic (STATE-21): `moving` lists the paths until the server answers. `moved` replaces the entries with the server's listing when given, else drops moved paths; a move clears them from `focused`, `selected` and `checked`, and in the tree (when loaded) a moved folder's node, its loaded branch and its `open` state go under `to` with rewritten paths; a copied folder appears under `to` as an unloaded node (11 MS-43); the dialog closes. `moveFailed` clears `moving` for those paths and replaces the entries when the failure came with a fresh listing (02 HTML-91a) |
 | `directory/created {path}` | insert folder into tree and listing |
-| `dialog/open {kind, target?}` · `dialog/close` | set `dialog` |
+| `dialog/open {kind, target?, targets?}` · `dialog/close` · `dialog/input {value}` | set `dialog`; `targets` names the items of a bulk move or copy (02 HTML-90b), `target` the one item of a row action; `input` is the text of the dialog's field |
 | `notification/push {message, kind, sticky, learnMore?}` · `notification/dismiss {id}` | append / remove |
 | `locale/changed {tag}` · `locale/catalogLoaded` | set locale; display records are recomputed |
 
@@ -189,7 +190,8 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   (02 HTML-71). Feedback (a toast, a status message) is the host's.
 - **STATE-51** The REST client is an interface with one method per
   operation (`listSources`, `listTree`, `listDirectory`, `upload`,
-  `createDirectory`, `rename`, `remove`, `removeMany`, `zip`). A host may
+  `createDirectory`, `rename`, `move`, `copy`, `remove`, `removeMany`,
+  `zip`). A host may
   pass its own implementation as `config.api` to talk to a non-REST
   backend. This replaces v2's "decorated actions".
 - **STATE-52** The element exposes imperative methods mirroring the

@@ -8,7 +8,7 @@ import { encodePathForURL, normalizePath, joinPath, parentPath, basename, isText
 import { readImageDimensions, readPageCount, isTiff } from './image-dimensions.js';
 import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
 import { READ_ONLY } from '@mrktps/eureka-core';
-import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, type MediaSource, type PreviewResult } from './fs-source.js';
+import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, type MediaSource, type PreviewResult, transferTarget } from './fs-source.js';
 import { sanitizeFilename } from './multipart.js';
 import { DriveClient, DriveError, FOLDER, NATIVE, SHORTCUT, sizedThumbnailLink, type DriveClientOptions, type DriveFile } from './google/drive-client.js';
 import type { TokenProvider } from './google/auth.js';
@@ -223,6 +223,28 @@ export function createGoogleDriveSource(opts: GoogleDriveSourceOptions): MediaSo
   }
 
   const contentTypeFor = (name: string) => MIME[path.extname(name).toLowerCase()] ?? 'application/octet-stream';
+  /**
+   * 11 MS-06a: a move is one parents patch (ids, and shared links, survive; a shortcut moves as itself); a copy is
+   * `files.copy` for a file or shortcut, and a folder rebuilt level by level, since Drive copies no folders.
+   */
+  async function transfer(p: string, to: string, copy: boolean): Promise<Entry[]> {
+    const rel = cleanPath(p), toRel = cleanPath(to);
+    transferTarget(rel, toRel, copy);
+    const node = await resolve(rel);
+    const dest = await resolve(toRel);
+    if (!dest.isFolder) throw new PathError(`no such directory: ${toRel}`, 404);
+    if ((await childrenOf(toRel)).some((n) => n.displayName === node.displayName)) throw new PathError(`${node.displayName} already exists in ${toRel}`, 409);
+    if (copy) await copyNode(rel, node, dest.content.id);
+    else await client.move(node.file.id, (await resolve(parentPath(rel))).content.id, dest.content.id);
+    invalidate();
+    return listDirectory(parentPath(rel));
+  }
+  async function copyNode(rel: string, node: Node, parentId: string): Promise<void> {
+    if (!node.isFolder || node.file.mimeType === SHORTCUT) { await client.copy(node.file.id, parentId, node.file.name); return; }
+    const folder = await client.createFolder(parentId, node.file.name);
+    for (const child of await childrenOf(rel)) await copyNode(joinPath(rel, child.displayName), child, folder.id);
+  }
+
   const refused = (err: unknown): never => { if (err instanceof DriveError && err.status === 403) source.capabilities = { ...READ_ONLY, ...(source.capabilities?.location ? { location: true } : {}) }; throw err; };
   const guarded = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { try { return await fn(...a); } catch (err) { return refused(err); } };
 
@@ -265,6 +287,8 @@ export function createGoogleDriveSource(opts: GoogleDriveSourceOptions): MediaSo
       }
       return listDirectory(parentPath(rel));
     }),
+    move: guarded((p: string, to: string) => transfer(p, to, false)),
+    copy: guarded((p: string, to: string) => transfer(p, to, true)),
     remove: guarded(async (p) => {
       const rel = cleanPath(p);
       if (rel === '/') throw new PathError('refusing to delete the source root', 400);

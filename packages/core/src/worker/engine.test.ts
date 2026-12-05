@@ -20,6 +20,8 @@ const fakeApi = (): EurekaApi & { calls: string[] } => {
     upload: async () => [...entries, { filename: 'up.png', directory: 'd', path: 'd/up.png', absoluteURL: '/d/up.png', editedOn: t0, fileSize: 5 }],
     createDirectory: async () => true,
     rename: async (_s, p, n) => entries.map((e) => (e.path === p ? { ...e, filename: n, path: `d/${n}` } : e)),
+    move: async (_s, p, to) => { calls.push(`move ${p} ${to}`); return entries.filter((e) => e.path !== p); },
+    copy: async (_s, p, to) => { calls.push(`copy ${p} ${to}`); return entries; },
     remove: async (_s, p) => entries.filter((e) => e.path !== p),
     removeMany: async (_s, _cd, names) => entries.filter((e) => !names.includes(e.filename ?? '')),
     zipRequest: () => ({ url: '/zip', fields: [] })
@@ -64,6 +66,14 @@ describe('engine', () => {
     const deleted = await engine2.handle({ ...base, id: '3', type: 'delete', source: 0, paths: ['d/b.jpg'] });
     expect((deleted as { result: { order: string[] } }).result.order).toEqual(['d/a.png']);
   });
+  it('move and copy return the listing of the directory the item was in (11 MS-06a)', async () => {
+    const api = fakeApi();
+    const engine = createEngine({ apiFor: () => api });
+    const moved = await engine.handle({ ...base, id: '1', type: 'move', source: 0, path: 'd/a.png', to: 'e' });
+    expect((moved as { result: { path: string; order: string[] } }).result).toMatchObject({ path: 'd', order: ['d/b.jpg'] });
+    await engine.handle({ ...base, id: '2', type: 'move', source: 0, path: 'd/b.jpg', to: 'e', copy: true });
+    expect(api.calls.filter((c) => /^(move|copy)/.test(c))).toEqual(['move d/a.png e', 'copy d/b.jpg e']);
+  });
   it('inline client has the same surface as the worker client', async () => {
     const client = createEngineClient({ locale: 'en-US', apiFor: () => fakeApi(), workerUrl: null });
     expect(client.mode).toBe('inline');
@@ -83,13 +93,18 @@ describe('rest client', () => {
     await api.rename(0, 'assets/img/a b.jpg', 'c.jpg');
     await api.remove('cloud', 'x');
     await api.removeMany(0, 'assets/img', ['a.jpg', 'b.jpg']);
+    await api.move(0, 'assets/img/a b.jpg', '/uploads/');
+    await api.copy(0, 'assets/img', '/');
     expect(seen.map((s) => s.url)).toEqual([
       '/assets/components/eureka/media/sources/',
       '/assets/components/eureka/media/sources/0?path=assets%2Fimg',
       '/assets/components/eureka/media/sources/0?path=assets%2Fimg%2Fa+b.jpg&name=c.jpg',
       '/assets/components/eureka/media/sources/cloud?path=x',
-      '/assets/components/eureka/media/sources/0'
+      '/assets/components/eureka/media/sources/0',
+      '/assets/components/eureka/media/sources/0?path=assets%2Fimg%2Fa+b.jpg&to=uploads', // 11 MS-06a
+      '/assets/components/eureka/media/sources/0?path=assets%2Fimg&to=%2F&copy=true'
     ]);
+    expect(seen[5]!.init.method).toBe('PUT');
     expect(seen[0]!.init.headers).toMatchObject({ 'X-Test': '1' });
     expect(seen[4]!.init.method).toBe('DELETE');
     expect((seen[4]!.init.body as FormData).getAll('delete_file[]')).toEqual(['a.jpg', 'b.jpg']);

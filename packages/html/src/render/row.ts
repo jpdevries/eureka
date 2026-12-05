@@ -78,7 +78,7 @@ function skeleton(ctx: Ctx, item: FileEntry): Raw {
 }
 
 /** One action a row offers (HTML-68): the toolbar and the context menu (HTML-71) render the same list. */
-export interface RowAction { kind: string; label: string; action?: string; cls?: string; href?: string; target?: string; download?: boolean; host?: { id: string; icon?: string } }
+export interface RowAction { kind: string; label: string; action?: string; cls?: string; href?: string; target?: string; download?: boolean; host?: { id: string; icon?: string }; /** Opens a dialog (aria-haspopup): Move to…, Copy to… (02 HTML-91a). */ dialog?: boolean }
 
 /** Host actions offered for this entry (02 HTML-68a), after the built-ins; Level 1+ only. */
 function hostRowActions(ctx: Ctx, entry: Entry): RowAction[] {
@@ -98,6 +98,7 @@ export function rowActions(ctx: Ctx, item: FileEntry): RowAction[] {
   if (config.allowChoose) list.push({ kind: 'choose', label: t('choose'), action: 'chooseItem' });
   if (config.allowCrop && isCroppable(n)) list.push({ kind: 'crop', label: t('crop'), cls: 'eureka__crop-btn' });
   if (can.rename) list.push({ kind: 'rename', label: t('rename'), action: 'renameItem' });
+  list.push(...moveActions(ctx));
   if (can.delete) list.push({ kind: 'delete', label: t('delete'), action: 'deleteItem', cls: 'dangerous' });
   if (config.allowDownload) list.push({ kind: 'download', label: t('download'), action: 'downloadItem', href: item.absoluteURL, download: true });
   list.push(...hostRowActions(ctx, item));
@@ -114,9 +115,16 @@ export function folderActions(ctx: Ctx, item: FolderEntry): RowAction[] {
   const can = selectCan(ctx.state);
   const list: RowAction[] = [{ kind: 'open', label: t('open'), action: 'chooseItem', cls: 'eureka__open-btn' }];
   if (can.rename) list.push({ kind: 'rename', label: t('rename'), action: 'renameItem' });
+  list.push(...moveActions(ctx));
   if (can.delete) list.push({ kind: 'delete', label: t('delete'), action: 'deleteItem', cls: 'dangerous' });
   list.push(...hostRowActions(ctx, item));
   return list;
+}
+
+/** Move to… and Copy to… (02 HTML-68, HTML-91a): Level 1+, when the instance and the source allow moving (01 CON-04). */
+function moveActions(ctx: Ctx): RowAction[] {
+  if (ctx.level === 0 || !selectCan(ctx.state).move) return [];
+  return [{ kind: 'move', label: ctx.t('move.to'), action: 'moveItem', dialog: true }, { kind: 'copy', label: ctx.t('copy.to'), action: 'copyItem', dialog: true }];
 }
 
 function renderActions(ctx: Ctx, n: string, path: string, list: RowAction[], idPrefix = ''): Raw {
@@ -130,12 +138,15 @@ function renderActions(ctx: Ctx, n: string, path: string, list: RowAction[], idP
     if (a.host) return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="host" data-host-action="${a.host.id}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
     if (a.href) return html`<a class="button eureka__action" id="${ids.item(idPrefix + a.kind, item.filename)}" href="${a.href}"${attr('target', a.target ?? null)}${attr('download', a.download ? n : null)} data-action="${a.kind}"${raw(roving(i))}${keys}>${body}</a>`;
     if (a.kind === 'open') return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="navigate" data-cd="${item.path}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
-    return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="${a.kind}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
+    return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="${a.kind}" data-path="${item.path}"${attr('aria-haspopup', a.dialog ? 'dialog' : null)}${raw(roving(i))}${keys}>${body}</button>`;
   });
   return html`<div class="eureka__button-bar eureka__context-buttons" role="toolbar" aria-label="${t('actions.for', { filename: n })}" data-row-actions>
     ${controls}
   </div>`;
 }
+
+/** Rows drag onto folders to move (02 HTML-91b): Level 2, with drag and drop on and moving allowed. */
+const draggable = (ctx: Ctx): boolean => ctx.level > 0 && ctx.state.config.doDragNDrop && selectCan(ctx.state).move;
 
 export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
   const { state, t, ids, level } = ctx;
@@ -156,7 +167,7 @@ export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
     : media(ctx, item);
   const dateTitle = rec?.dateLong ?? '';
   const datetime = new Date(item.editedOn).toISOString();
-  return html`<tr id="${rowId}" class="${classes('eureka__row', { 'eureka__focused-media-item': focused, 'eureka__context-anchor': ctx.contextMenu?.path === item.path })}" aria-label="${description}" data-path="${item.path}" data-kind="${mediaKind(item.filename)}"${raw(tabindex)}${attr('aria-selected', multiple ? String(checked) : level > 0 ? String(selected) : null)}>
+  return html`<tr id="${rowId}" class="${classes('eureka__row', { 'eureka__focused-media-item': focused, 'eureka__context-anchor': ctx.contextMenu?.path === item.path })}" aria-label="${description}" data-path="${item.path}" data-kind="${mediaKind(item.filename)}"${raw(tabindex)}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? String(checked) : level > 0 ? String(selected) : null)}>
     ${multiple ? html`<td class="eureka__choose"><input type="checkbox" id="${checkboxId}" name="eureka__chosen_items" value="${item.filename}" aria-label="${t('choose.item', { filename: item.filename })}"${attr('checked', checked)} data-path="${item.path}" tabindex="-1"></td>` : ''}
     ${level === 0 ? html`<td class="eureka__select"><input type="radio" id="${radioId}" name="eureka__chosen_item" value="${item.filename}" aria-describedby="${mediaId}"></td>`
       : !multiple ? html`<td class="eureka__select"><input type="radio" id="${radioId}" name="eureka__selected_item" value="${item.filename}" aria-label="${t('choose.item', { filename: item.filename })}"${attr('checked', selected)} data-path="${item.path}" tabindex="-1"></td>` : ''}
@@ -187,7 +198,7 @@ export function folderRow(ctx: Ctx, item: FolderEntry, index: number): Raw {
     ? html`<button type="submit" class="eureka__folder-tile" name="eureka__open" value="${String(state.listing.source ?? '')}||${item.path}" aria-label="${label}">${tileBody}</button>`
     : html`<button type="button" class="eureka__folder-tile" data-action="navigate" data-cd="${item.path}" aria-label="${label}" tabindex="-1">${tileBody}</button>`;
   const datetime = Number.isFinite(new Date(item.editedOn).getTime()) && item.editedOn ? new Date(item.editedOn).toISOString() : '';
-  return html`<tr id="${rowId}" class="${classes('eureka__row eureka__row--folder', { 'eureka__focused-media-item': focused })}" aria-label="${name}, ${t('folder')}" data-path="${item.path}" data-kind="folder"${raw(tabindex)}${attr('aria-selected', multiple ? 'false' : null)}>
+  return html`<tr id="${rowId}" class="${classes('eureka__row eureka__row--folder', { 'eureka__focused-media-item': focused })}" aria-label="${name}, ${t('folder')}" data-path="${item.path}" data-kind="folder"${raw(tabindex)}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? 'false' : null)}>
     ${multiple ? html`<td class="eureka__choose"></td>` : html`<td class="eureka__select"></td>`}
     <td class="eureka__td-media" id="${mediaId}">${tile}</td>
     <td class="eureka__td-filename" id="${nameId}">${breakableName(name)}</td>

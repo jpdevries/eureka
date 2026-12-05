@@ -119,12 +119,22 @@ paths:
           $ref: '#/components/responses/Error'
     put:
       tags: [items]
-      operationId: createOrRename
-      summary: Create a directory, or rename a file or directory
+      operationId: createRenameMoveOrCopy
+      summary: Create a directory, or rename, move or copy a file or directory
       description: |
         `path` alone creates that directory (every missing segment).
         `path` plus `name` renames the file or directory at `path` to
         `name` within the same parent.
+        `path` plus `to` moves the file or directory at `path` into the
+        existing folder `to` of the same source, keeping its name; with
+        `copy=true` it copies it instead (a folder with everything in it,
+        spec 11 MS-06a). Moving between sources is not part of 3.0.
+        Nothing is overwritten: a name `to` already holds is 409. A video
+        takes its caption sidecars along when moved, copied or renamed
+        (spec 11 MS-06b). `name` and `to` together are a 400.
+        Rename, move and copy need the source capabilities `rename` and
+        `move` respectively; a source that declares one `false` answers
+        403 (spec 11 MS-09).
       parameters:
         - name: path
           in: query
@@ -134,12 +144,24 @@ paths:
           in: query
           required: false
           schema: { type: string }
+        - name: to
+          in: query
+          required: false
+          description: Destination folder of a move or copy, a source-relative path (`/` is the root).
+          schema: { type: string }
+          example: assets/img/redwoods
+        - name: copy
+          in: query
+          required: false
+          description: With `to`, copy instead of move.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: |
-            Create: `true`. Rename: the refreshed listing of the parent
-            directory. (v2 returned `true` for create; v3 servers SHOULD
-            return the parent listing for both.)
+            Create: `true`. Rename, move and copy: the refreshed listing of
+            the directory the item was in (for a copy, unchanged).
+            (v2 returned `true` for create; v3 servers SHOULD return the
+            parent listing for both.)
           content:
             application/json:
               schema:
@@ -148,7 +170,25 @@ paths:
                   - type: array
                     items: { $ref: '#/components/schemas/Entry' }
         '400':
-          $ref: '#/components/responses/Error'
+          description: 'A bad request: `name` and `to` together, the root as `path`, a folder moved or copied into itself or below itself, or a move into the folder the item is already in.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: The source does not allow this mutation (capabilities).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`path` does not exist, or `to` is not a folder.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: The destination already holds an item with that name (rename, move or copy); nothing was changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
     delete:
       tags: [items]
       operationId: deleteItems
@@ -250,6 +290,7 @@ components:
             createDirectory: { type: boolean }
             rename: { type: boolean }
             delete: { type: boolean }
+            move: { type: boolean, description: 'Move and copy items within the source (spec 11 MS-06a).' }
             location: { type: boolean, description: 'Entries may carry location and the location filter qualifiers are live.' }
     TreeNode:
       type: object

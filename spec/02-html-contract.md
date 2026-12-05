@@ -46,7 +46,7 @@ DOM order is the reading order and the tab order.
 4. Toolbar: source panel toggle, directory selector, go to folder (HTML-11a), sort controls, upload, view chooser
 5. Listing (the table)
 6. Path bar (status for the focused or selected items)
-7. Choose bar: Cancel, bulk Download, bulk Delete, Choose
+7. Choose bar: Cancel, bulk Download, bulk Delete, bulk Move to… and Copy to… (HTML-90b), host actions, Choose
 8. Modals (dialogs), rendered last in the root
 
 - **HTML-10** The source panel MUST be collapsible. When collapsed it is
@@ -139,8 +139,9 @@ DOM order is the reading order and the tab order.
   `tabindex="0"` and an `aria-label`, which is not a permitted
   combination.
 - **HTML-34a** Every mutation control (upload control and link, drop
-  area, create directory, Rename, Delete, bulk delete, their menu entries
-  and shortcut hints) is absent, not disabled, when the instance option or
+  area, create directory, Rename, Move to…, Copy to…, Delete, bulk
+  delete, bulk move and copy, dragging rows onto folders, their menu
+  entries and shortcut hints) is absent, not disabled, when the instance option or
   the current source's capability says no (01 CON-04). Choose, Download,
   Expand and navigation remain.
 - **HTML-35** The tree bar contains icon buttons, each with visually-hidden
@@ -234,7 +235,8 @@ DOM order is the reading order and the tab order.
   1+: a button with `data-action="navigate"`), the name in the name cell,
   the modified date, and empty dimension and size cells. It takes part in
   the roving tabindex (HTML-63) and Enter opens it (05 KEY-20); its row
-  toolbar offers Open, Rename and Delete (subject to 01 CON-04), never
+  toolbar offers Open, Rename, Move to…, Copy to… and Delete (subject to
+  01 CON-04), never
   Choose, Download, Crop or Play; it has no checkbox or radio and is never
   in the chosen set. The listing's count and caption count files only.
   With `listFolders` off, folders appear only in the tree and the
@@ -406,7 +408,9 @@ DOM order is the reading order and the tab order.
   `rel="noopener"`, because a context opened with noopener is not
   familiar to the page and could not be found again by name), Play or
   Pause (button, animated items only, label by state; HTML-66b), Choose (button), Crop (button,
-  raster images only), Rename (button), Delete (button, class
+  raster images only), Rename (button), Move to… and Copy to… (buttons
+  with `aria-haspopup="dialog"` opening HTML-91a, `data-action="move"`
+  and `"copy"`), Delete (button, class
   `dangerous`), Download (link with `download` attribute). Each control's
   visible text is the verb and its accessible name is "{verb} {filename}".
   The toolbar is one tab stop (05 KEY-B2): at Level 1+ its first control
@@ -455,7 +459,7 @@ DOM order is the reading order and the tab order.
   carrying `data-context-for="{path}"`. Its children are the row's
   actions (HTML-68, same order, same `allow*` gating) as
   `role="menuitem"` controls with `tabindex="-1"`: `<button>` for Choose,
-  Crop, Rename and Delete, `<a>` for Expand and Download, each with the
+  Crop, Rename, Move to…, Copy to… and Delete, `<a>` for Expand and Download, each with the
   same `data-action`, `data-path`, `aria-keyshortcuts` and `<kbd>` hint
   as the toolbar (shown at full opacity in the menu). It opens on
   `contextmenu` over a row, placed at the pointer like a native menu and
@@ -520,14 +524,84 @@ DOM order is the reading order and the tab order.
   towards). The choose bar renders at Level 1+ when there are bulk host
   actions to show even if neither `callbacks.choose` nor
   `callbacks.close` is set (an exception to 01 CON-12).
+- **HTML-90b** Bulk move and copy (issue #137, Level 1+): when two or
+  more items are chosen and move is offered (01 CON-04 `move`,
+  `allowMove`), the choose bar holds, after the bulk Delete form and
+  before the host actions, a button "Move {n} items to…" and a button
+  "Copy {n} items to…" (`data-action="move-many"` and `"copy-many"`,
+  `aria-haspopup="dialog"`), each opening HTML-91a for the chosen items
+  (07 STATE-11).
 - **HTML-91** Modals (create directory, rename, crop, confirm delete,
-  shortcuts) are `<dialog>`
+  move and copy, shortcuts) are `<dialog>`
   elements opened with `showModal()`, with an `<h2>` title, a form, and
   Cancel plus a primary action button whose names include their object
   ("Create directory {name}", "Rename {old} to {new}"). While a dialog is
   open the rest of the instance is `inert`. v2 used a `div role="dialog"`
   plus `aria-hidden` on siblings and a scrim `div role="button"`; v3 uses
   the native dialog and Escape closes it.
+- **HTML-91a** Move and copy (issue #137). Level 1+ only: Level 0 has no
+  rename or delete either, and the form protocol (03) has no mutation of
+  existing items. "Move to…" and "Copy to…" (row toolbar HTML-68, row
+  menu HTML-71, KEY-23a/KEY-23b, bulk HTML-90b) open one dialog,
+  `<dialog class="eureka__modal eureka__move-modal"
+  data-dialog="move|copy">`, titled "Move {item} to…" or "Copy {item}
+  to…", where `{item}` is the name, or "{n} items" for several. Its
+  `<form data-form="move">` (with `data-copy` for copy) holds, in order:
+  a text input labelled "Destination folder" (`name="eureka__move-to"`,
+  `autocomplete="off"`, `spellcheck="false"`, `autocapitalize="off"`,
+  `autofocus`) whose `<datalist>` (`{p}move-list`) is the Go to folder
+  list of HTML-11a and grows the same way, fetching a cut-off branch as
+  the typed path reaches it; it takes the same path forms, except that
+  an empty field names no folder yet (`/` is the root). Then a
+  `<fieldset class="eureka__folder-picker">` with the legend "Folders"
+  and one radio (`name="eureka__move-folder"`, value the folder's path)
+  per folder of the loaded tree, in tree order, the root first as `./`,
+  each indented by its depth: picking from the tree is a native radio
+  group, so arrow keys move through it and a screen reader hears "radio,
+  3 of 12" without any custom widget. A radio's accessible name is the
+  folder's path (`aria-label`, which ends with the visible name, WCAG
+  2.5.3), so two folders with one name read apart. The two controls
+  hold one value: checking a radio writes its path into the input, and
+  the radio whose path is the input's normalised value is checked.
+  Radios for folders that cannot receive the items are `disabled`: the
+  current folder, and when a folder is among the items, that folder and
+  every folder below it. Last, Cancel and the primary button, visible
+  "Move" or "Copy", named "Move {item} to {folder}" (HTML-91), disabled
+  while the field is empty or names the current folder or a folder
+  inside a moved one; the input's label then says why in its live text,
+  "{item} is already in {folder}" or "Cannot move {folder} into itself",
+  with `aria-invalid`, as the rename dialog does. Submitting resolves
+  the path as Go to folder does, walking the tree and fetching branches;
+  a path that names no folder keeps the dialog open with "There is no
+  folder {path} in {source}." in the label and focus in the input.
+  Otherwise each item is one API call (11 MS-06a), in listing order; a
+  sidecar whose video is among the items is left out of the calls, since
+  it travels with the video (MS-04c). The dialog closes, the moved rows
+  leave the listing (pessimistic, 07 STATE-21) and focus follows 05
+  KEY-B3a. The outcome is an info notification: "Moved {item} to
+  {folder}." or "Copied {item} to {folder}.", the count for several
+  ("Moved 3 items to {folder}."), and ", with its captions" when a
+  video's sidecars went too. A failure is a danger notification naming
+  the item and the reason, "There is already an item named {name} in
+  {folder}" for a 409; items done before it stay done, and the listing
+  is reloaded so it shows what happened.
+- **HTML-91b** Drag to move (Level 2, issue #137). With move offered,
+  file and folder rows carry `draggable="true"`; dragging a row onto a
+  folder of the tree (its HTML-32 button) or onto a folder row (HTML-62)
+  moves it there, and holding Option (Alt) when dropping copies it, as
+  in Finder; the drop effect (`move` or `copy`) follows the key while
+  dragging. In multiple mode a checked row carries every chosen item
+  with it; any other row carries itself. A folder that cannot receive
+  the items (the current folder, a dragged folder or one below it)
+  refuses the drop. The folder under the pointer carries the class
+  `eureka__drop-target`. The drag holds one data type,
+  `application/x-eureka-paths` (JSON `{ source, paths }`), never
+  `Files`, so the upload drop area (HTML-34) ignores it and a drop
+  anywhere else does nothing. The request, focus and announcement are
+  those of HTML-91a. Dragging is a pointer shortcut only: Move to…, Copy
+  to…, their shortcuts and the bulk buttons reach every result it does
+  (WCAG 2.5.7), so the drop targets carry no ARIA of their own;
+  `aria-grabbed` and `aria-dropeffect` are deprecated and are not used.
 - **HTML-95** Shortcuts dialog (05 KEY-A5): `<dialog class="eureka__modal
   eureka__shortcuts-modal">` titled "Keyboard Shortcuts", an introductory
   sentence, then one `<table class="eureka__shortcuts">` per scope with a
@@ -552,8 +626,8 @@ DOM order is the reading order and the tab order.
   "Alt+Shift+U" elsewhere; "Del", "Esc", arrows as glyphs). The hint is
   hidden from assistive technology so the accessible name stays the verb
   plus its object; the binding is exposed through `aria-keyshortcuts` and
-  the shortcuts dialog. Hinted controls: the row's Expand, Choose, Rename
-  and Delete; the upload control and the panel's upload and new-directory
+  the shortcuts dialog. Hinted controls: the row's Expand, Choose, Rename,
+  Move to…, Copy to… and Delete; the upload control and the panel's upload and new-directory
   buttons; the filter and Go to folder (hint in their labels); the panel toggle. Hints
   always occupy their space and rest faintly visible at the lowest
   opacity that keeps 4.5:1 (06 A11Y-55), so nothing moves and nothing
@@ -599,7 +673,8 @@ Informative mapping used by the stylesheet. Hosts MAY style these.
 | `.eureka__context-buttons`, `.eureka__button-bar` | action toolbars |
 | `.eureka__pathbar`, `#{p}selected_file_names` | path bar |
 | `.eureka__choose-bar`, `#{p}choose-button`, `.eureka__primary`, `.dangerous` | choose bar |
-| `.eureka__modal`, `.eureka__modal-panel`, `.eureka__crop-modal` | dialogs |
+| `.eureka__modal`, `.eureka__modal-panel`, `.eureka__crop-modal`, `.eureka__move-modal`, `.eureka__folder-picker` | dialogs |
+| `.eureka__drop-target` | the folder a dragged row would land in (HTML-91b) |
 | `.eureka__notification-wrapper`, `.eureka__sticky-bar`, `.eureka__dangerous` | notifications |
 | `.eureka__hints-toggle` | the welcome banner's "Show keyboard hints" checkbox label (HTML-96) |
 | `.visually-hidden` | screen-reader-only text |

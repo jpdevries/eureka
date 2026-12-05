@@ -12,6 +12,7 @@ export type EngineRequest =
   | (Base & { type: 'upload'; source: SourceId; path: string; files: File[] })
   | (Base & { type: 'delete'; source: SourceId; paths: string[]; cd?: string })
   | (Base & { type: 'rename'; source: SourceId; path: string; name: string })
+  | (Base & { type: 'move'; source: SourceId; path: string; to: string; copy?: boolean })
   | (Base & { type: 'createDirectory'; source: SourceId; path: string })
   | (Base & { type: 'decodeThumbnail'; url: string; width: number })
   | (Base & { type: 'textThumbnail'; url: string; filename: string; maxBytes?: number })
@@ -24,7 +25,7 @@ export type EngineResultFor<T extends EngineRequest['type']> =
   T extends 'listTree' ? TreeNode[] :
   T extends 'listDirectory' ? ListingResult :
   T extends 'sort' | 'filter' ? { order: string[] } :
-  T extends 'upload' | 'rename' | 'delete' ? ListingResult :
+  T extends 'upload' | 'rename' | 'delete' | 'move' ? ListingResult :
   T extends 'createDirectory' ? { path: string } :
   T extends 'decodeThumbnail' ? ImageBitmap :
   T extends 'textThumbnail' ? { svg: string } :

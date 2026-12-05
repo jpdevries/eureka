@@ -91,10 +91,11 @@ Everything below holds for every driver.
   share a stem; both get the track). A `.vtt` that matches no video, or
   whose qualifiers do not parse, is listed unchanged. Hiding paired
   sidecars is a host choice on the client (01 `hideCaptionFiles`), not a
-  driver's. Not yet done, and deliberate for now: renaming or deleting a
-  video does not carry its sidecars, which then list unpaired (or pair
-  with whatever takes the stem next); moving them together belongs with
-  move and copy (#137). Remote tracks need CORS: see MS-24a.
+  driver's. Moving, copying and renaming a video carry its sidecars
+  (MS-06b). Deleting a video does not, on purpose: deleting a file
+  someone may want is not done on their behalf, so its sidecars stay
+  and list unpaired (or pair with whatever takes the stem next). Remote
+  tracks need CORS: see MS-24a.
 - **MS-05** `listTree(cd, depth)` returns the subfolders of `cd` (default
   the root) `depth` levels deep (`tree-node.json`); the handler's
   `treeDepth` (default 3) applies when the request names none. A node at
@@ -109,10 +110,49 @@ Everything below holds for every driver.
   the parent's listing; `remove(path)` deletes a file or a folder with
   everything in it and refuses the root with 400; `removeMany(dir, names)`
   deletes what exists, ignores what does not, and returns the listing.
+- **MS-06a Move and copy** (issue #137). `move(path, to)` and
+  `copy(path, to)` put the file or folder at `path` into the existing
+  folder `to` of the same source under its own name, a folder with
+  everything in it, and return the listing of the directory `path` was
+  in (the API's response, so the client refreshes what it shows; after
+  a copy it is unchanged). One source only in 3.0: moving between
+  sources is a streamed copy across two backends and is left for later.
+  Refused before anything is touched: the root as `path` (400); `to`
+  equal to `path` or below it, a folder into itself (400); for a move,
+  `to` equal to the item's own directory, where it already is (400); a
+  `path` that does not exist or a `to` that is not a folder (404); and a
+  name `to` already holds (409), for a copy into the item's own directory
+  too: nothing is ever overwritten or renamed to make room. Each driver
+  uses its backend's own operation: the filesystem renames (copy then
+  remove across devices) and copies recursively; S3 copies every key
+  under the prefix (`CopyObject`) and, for a move, deletes the old keys
+  in one `DeleteObjects`, as its rename does (MS-25: n + 1 requests, not
+  atomic), first writing the marker of the folder the item leaves when
+  that folder existed only through its keys, so moving its last item
+  does not make it vanish; WebDAV sends `MOVE` or `COPY` with `Overwrite: F` and
+  `Depth: infinity` (MS-62); Drive moves with one metadata patch
+  (`addParents`/`removeParents`: the ids, and so shared links, survive)
+  and copies files with `files.copy`, a folder by creating it anew and
+  copying what is inside, since Drive copies no folders (MS-54). A
+  driver that can do neither declares `move: false` (MS-09), as does a
+  read-only one. The API is `PUT ?path=…&to=…`, plus `copy=true` for a
+  copy (`api/openapi.yaml`).
+- **MS-06b Sidecars travel** (MS-04c). The handler, not each driver,
+  keeps a video and its caption sidecars together, from the paired
+  listing of the video's directory: moving or copying a video also moves
+  or copies every sidecar whose `src` is among its `tracks`, except,
+  when moving, a sidecar that also pairs with another video staying
+  behind (`clip.mp4` and `clip.webm` sharing `clip.en.vtt`), which stays
+  with it; renaming a video renames the sidecars paired with it alone to
+  the new stem (`clip.en.vtt` becomes `talk.en.vtt` when `clip.mp4`
+  becomes `talk.mp4`), when the new name is still a video's. Every
+  target name is checked first, so a clash refuses the whole operation
+  with 409 before anything moves. Moving a sidecar on its own is an
+  ordinary move.
 - **MS-07** `zip(dir, names)` streams a zip of the named files (folders
   and missing names skipped) without buffering whole files in memory.
-- **MS-09** A source carries `capabilities` (01 CON-04) when it cannot
-  offer every mutation: declared by the host (`readOnly: true`, or the
+- **MS-09** A source carries `capabilities` (01 CON-04, `move` for
+  MS-06a) when it cannot offer every mutation: declared by the host (`readOnly: true`, or the
   fields one by one) or learnt. A driver whose backend refuses a write
   with 403 MUST set every capability to `false` from then on, so the next
   source list, and with it the controls, reflect what the credentials can
@@ -315,7 +355,8 @@ general cloud-drive rules; MS-50..MS-55 are Drive's).
   upload whose name matches an existing ordinary file replaces that
   file's bytes (one id, no duplicate), as a filesystem would. Create
   directory is idempotent. Rename is a metadata patch and refuses an
-  occupied name with 409. Delete trashes (MS-42). Shortcuts and native
+  occupied name with 409. Delete trashes (MS-42). Move is a patch of
+  the parents, copy is `files.copy` (folders rebuilt, MS-06a). Shortcuts and native
   documents are never overwritten by an upload.
 - **MS-56 Previews.** Drive renders a thumbnail for most images (TIFF,
   PSD and RAW included), videos, PDFs and its own documents, exposed as
@@ -381,7 +422,9 @@ folders, so there is no model to impose; the work is tolerance.
 - **MS-62 Mutations.** Upload is `PUT` into an existing collection (404
   before any byte when it is missing); create directory is `MKCOL`, with
   the server's 405 for "exists" accepted (MS-06); rename is `MOVE` with
-  `Overwrite: F`, so a 412 is the 409 conflict; delete is `DELETE`,
+  `Overwrite: F`, so a 412 is the 409 conflict; move and copy into
+  another collection are `MOVE` and `COPY` the same way (MS-06a);
+  delete is `DELETE`,
   which removes a collection and everything in it in one request.
 - **MS-63 Auth.** Basic auth (a username and, on Nextcloud and friends,
   an app password rather than the account password) or a bearer token.

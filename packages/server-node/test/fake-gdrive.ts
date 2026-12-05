@@ -106,6 +106,13 @@ export async function startFakeDrive({ publicKeyPem, refresh }: { publicKeyPem: 
       const type = url.searchParams.get('mimeType') ?? 'application/pdf'; const out = Buffer.from(`%PDF-fake export of ${f.name} as ${type}`);
       res.writeHead(200, { 'content-type': type, 'content-length': out.length }); return res.end(out);
     }
+    const cp = /^\/drive\/v3\/files\/([^/]+)\/copy$/.exec(url.pathname);
+    if (cp && req.method === 'POST') { // files.copy: files only, as Drive
+      const f = files.get(decodeURIComponent(cp[1]!)); if (!f || f.trashed) return gerr(res, 404, 'notFound');
+      if (f.mimeType === FOLDER_MIME) return gerr(res, 403, 'cannotCopyFile', 'This file cannot be copied by the user.');
+      const m = JSON.parse(body.toString() || '{}') as { name?: string; parents?: string[] };
+      return json(meta(add({ name: m.name ?? f.name, parents: m.parents ?? f.parents, mimeType: f.mimeType, data: Buffer.from(f.data), ...(f.imageMediaMetadata ? { imageMediaMetadata: f.imageMediaMetadata } : {}), ...(f.shortcutDetails ? { shortcutDetails: f.shortcutDetails } : {}) })));
+    }
     const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
     if (one) {
       const f = files.get(decodeURIComponent(one[1]!));
@@ -121,7 +128,13 @@ export async function startFakeDrive({ publicKeyPem, refresh }: { publicKeyPem: 
         res.writeHead(200, { ...base, 'content-length': f.data.length }); return res.end(f.data);
       }
       if (req.method === 'GET') return json(meta(f));
-      if (req.method === 'PATCH') { const m = JSON.parse(body.toString()) as Partial<FakeDriveFile>; if (m.name !== undefined) f.name = m.name; if (m.trashed !== undefined) f.trashed = m.trashed; f.modifiedTime = new Date().toISOString(); return json(meta(f)); }
+      if (req.method === 'PATCH') {
+        const m = JSON.parse(body.toString() || '{}') as Partial<FakeDriveFile>; if (m.name !== undefined) f.name = m.name; if (m.trashed !== undefined) f.trashed = m.trashed;
+        const add = url.searchParams.get('addParents'), remove = url.searchParams.get('removeParents'); // a move (11 MS-06a)
+        if (remove) f.parents = f.parents.filter((x) => !remove.split(',').includes(x));
+        if (add) f.parents = [...new Set([...f.parents, ...add.split(',')])];
+        f.modifiedTime = new Date().toISOString(); return json(meta(f));
+      }
       if (req.method === 'DELETE') { files.delete(f.id); res.writeHead(204); return res.end(); }
     }
     gerr(res, 404, 'notFound', `no route ${req.method} ${url.pathname}`);

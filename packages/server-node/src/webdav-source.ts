@@ -7,7 +7,7 @@ import { readImageDimensions, readPageCount, isTiff } from './image-dimensions.j
 import { encodePathForURL, normalizePath, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail, pairCaptionTracks } from '@mrktps/eureka-core';
 import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
 import { READ_ONLY } from '@mrktps/eureka-core';
-import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, type MediaSource, type PreviewResult } from './fs-source.js';
+import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, type MediaSource, type PreviewResult, transferTarget } from './fs-source.js';
 import { readExifGps, type GpsLocation } from './exif-gps.js';
 import { sanitizeFilename } from './multipart.js';
 import { DavClient, DavError, type DavResource } from './webdav/client.js';
@@ -147,6 +147,19 @@ export function createWebDavSource(opts: WebDavSourceOptions): MediaSource {
     return nodes;
   }
 
+  /** 11 MS-06a: MOVE or COPY with `Overwrite: F` (MS-62), so the server refuses an occupied name with 412, our 409. */
+  async function transfer(p: string, to: string, copy: boolean): Promise<Entry[]> {
+    const rel = resolve(p), toRel = resolve(to);
+    const target = transferTarget(rel, toRel, copy);
+    const r = await stat(rel);
+    if (!r) throw new PathError(`no such file or directory: ${rel}`, 404);
+    if (!(await stat(toRel))?.collection) throw new PathError(`no such directory: ${toRel}`, 404);
+    const outcome = copy ? await client.copy(rel, target, r.collection) : await client.move(rel, target, r.collection);
+    if (outcome === 'exists') throw new PathError(`${basename(target)} already exists in ${toRel}`, 409);
+    invalidate();
+    return listDirectory(parentPath(rel));
+  }
+
   const refused = (err: unknown): never => { if (err instanceof DavError && err.status === 403) source.capabilities = { ...READ_ONLY, ...(source.capabilities?.location ? { location: true } : {}) }; throw err; };
   const guarded = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { try { return await fn(...a); } catch (err) { return refused(err); } };
 
@@ -181,6 +194,8 @@ export function createWebDavSource(opts: WebDavSourceOptions): MediaSource {
       }
       return listDirectory(parentPath(rel));
     }),
+    move: guarded((p: string, to: string) => transfer(p, to, false)),
+    copy: guarded((p: string, to: string) => transfer(p, to, true)),
     remove: guarded(async (p) => {
       const rel = resolve(p);
       if (rel === '/') throw new PathError('refusing to delete the source root', 400);

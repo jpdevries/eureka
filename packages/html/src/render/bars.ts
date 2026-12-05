@@ -55,6 +55,7 @@ export function chooseBar(ctx: Ctx): Raw {
     ${level === 0 || config.callbacks.close ? html`<button type="${level === 0 ? 'reset' : 'button'}" class="dangerous" data-action="close">${t('cancel')}${hidden(': ' + t('close.mediaBrowser'))}</button>` : ''}
     ${many && config.allowDownloadMultiple ? bulkForm('download', 'zip_file[]', t('download.nItems', { n }), 'eureka__gratious') : ''}
     ${many && selectCan(state).delete ? bulkForm('delete', 'delete_file[]', t('delete.nItems', { n }), 'dangerous') : ''}
+    ${many && level > 0 && selectCan(state).move ? html`<button type="button" data-action="move-many" aria-haspopup="dialog">${t('move.nItems', { n })}</button><button type="button" data-action="copy-many" aria-haspopup="dialog">${t('copy.nItems', { n })}</button>` : ''}
     ${bulk.map(({ action: a, entries }) => html`<button type="button" class="eureka__host-action" data-action="host" data-host-action="${a.id}">${a.icon ? icon(ctx, a.icon) : ''}${a.label}${hidden(' ' + (entries.length === 1 ? String(entries[0]!.filename ?? entries[0]!.foldername ?? '') : t('listing.count', { n: entries.length })))}</button>`)}
     ${config.allowChoose ? html`<button type="${level === 0 ? 'submit' : 'button'}" class="eureka__primary" id="${ids.id('choose-button')}" aria-describedby="${ids.id('selected_file_names')}"${attr('disabled', level > 0 && n === 0)} data-action="choose"${level === 0 ? raw(' name="eureka__action" value="choose"') : ''}>${chooseLabel}</button>` : ''}
   </div>`;

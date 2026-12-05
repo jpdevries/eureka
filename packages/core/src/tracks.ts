@@ -112,3 +112,26 @@ export function trackLabel(track: Track, locale: string, t: T): string {
   const language = languageName(track.srclang, locale);
   return language ? t('track.label', { language, kind }) : t('track.kind', { kind });
 }
+
+const isVideo = (e: Entry) => !!e.filename && mediaKind(e.filename) === 'video';
+
+/**
+ * The caption sidecars that travel with the video `video` (a filename) of a paired listing (11 MS-06b): the entries its
+ * `tracks` point at. With `exclusive` (a move, a rename), a sidecar another video of the listing also uses stays behind
+ * with that video. Order is the listing's.
+ */
+export function sidecarsOf<T extends Entry>(entries: readonly T[], video: string, { exclusive = false }: { exclusive?: boolean } = {}): T[] {
+  const v = entries.find((e) => e.filename === video);
+  if (!v || !isVideo(v) || !v.tracks?.length) return [];
+  const srcs = new Set(v.tracks.map((t) => t.src));
+  const shared = new Set(exclusive ? entries.filter((e) => e !== v && isVideo(e)).flatMap((e) => (e.tracks ?? []).map((t) => t.src)) : []);
+  return entries.filter((e) => e.filename && isVtt(e.filename) && srcs.has(e.absoluteURL) && !shared.has(e.absoluteURL));
+}
+
+/** A sidecar's name after its video was renamed from `from` to `to` (`clip.en.vtt` → `talk.en.vtt`), or null when it does not follow (11 MS-06b). */
+export function renamedSidecar(sidecar: string, from: string, to: string): string | null {
+  if (mediaKind(to) !== 'video') return null;
+  const oldStem = stemOf(from), newStem = stemOf(to);
+  if (oldStem === newStem || !sidecar.startsWith(oldStem + '.')) return null;
+  return newStem + sidecar.slice(oldStem.length);
+}

@@ -4,11 +4,11 @@ import type { HostAction } from './host-actions.js';
 export type SourceId = number | string;
 
 /** What a source lets clients change (01 CON-04, 11 MS-09). A field left out means allowed; `readOnly` is every field false. */
-export interface MutationCapabilities { upload?: boolean; createDirectory?: boolean; rename?: boolean; delete?: boolean }
+export interface MutationCapabilities { upload?: boolean; createDirectory?: boolean; rename?: boolean; delete?: boolean; /** Move and copy within the source (11 MS-06a). */ move?: boolean }
 export interface SourceCapabilities extends MutationCapabilities { /** Entries may carry `location` and the location qualifiers are live (01 CON-05). */ location?: boolean }
 export type MutationKind = keyof MutationCapabilities;
-export const MUTATIONS: readonly MutationKind[] = ['upload', 'createDirectory', 'rename', 'delete'];
-export const READ_ONLY: Readonly<Required<MutationCapabilities>> = Object.freeze({ upload: false, createDirectory: false, rename: false, delete: false });
+export const MUTATIONS: readonly MutationKind[] = ['upload', 'createDirectory', 'rename', 'delete', 'move'];
+export const READ_ONLY: Readonly<Required<MutationCapabilities>> = Object.freeze({ upload: false, createDirectory: false, rename: false, delete: false, move: false });
 export interface Source { id: SourceId; name: string; capabilities?: SourceCapabilities }
 /** Does the source allow this mutation? Absent capabilities allow everything. */
 export const sourceAllows = (source: Source | undefined, kind: MutationKind): boolean => source?.capabilities?.[kind] !== false;
@@ -84,7 +84,7 @@ export interface DisplayRecord {
   haystack: string;
 }
 
-export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts';
+export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy';
 
 export interface Intervals { fetchDirectoryContents: false | number; updateSourceTree: false | number; searchBarPlaceholder: false | number }
 
@@ -114,6 +114,8 @@ export interface Config {
   doDragNDrop: boolean;
   allowRename: boolean;
   allowDelete: boolean;
+  /** Move to… and Copy to… (02 HTML-91a), with the source capability `move` (01 CON-04); Level 1+ only. */
+  allowMove: boolean;
   confirmBeforeDelete: boolean;
   allowDownload: boolean;
   allowDownloadMultiple: boolean;
@@ -160,6 +162,7 @@ export const defaultConfig: Config = Object.freeze({
   doDragNDrop: true,
   allowRename: true,
   allowDelete: true,
+  allowMove: true,
   confirmBeforeDelete: false,
   allowDownload: true,
   allowDownloadMultiple: true,

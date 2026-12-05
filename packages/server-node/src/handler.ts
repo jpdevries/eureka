@@ -10,6 +10,7 @@ import { normalizeGotoPath, normalizePath, parentPath, sourceAllows, splitSource
 import { PathError, clampDepth, DEFAULT_TREE_DEPTH, type MediaSource } from './fs-source.js';
 import { withThumbnails, type ThumbnailOptions } from './thumbs/thumbnailer.js';
 import { first, parseMultipart, readBody } from './multipart.js';
+import { renameItem, transferItem } from './transfer.js';
 
 export interface PageContext {
   /** Request-derived state for the renderer (hydration-ready, 03 NOJS-41). */
@@ -96,7 +97,10 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
         if (method === 'PUT') {
           if (pathParam === null) return json(res, { error: 'Missing required parameter `path`' }, 400);
           const name = url.searchParams.get('name');
-          if (name) { allow(source, 'rename'); return json(res, await source.rename(pathParam, name)); }
+          const to = url.searchParams.get('to');
+          if (name && to !== null) return json(res, { error: 'Use either `name` (rename) or `to` (move, copy), not both' }, 400);
+          if (to !== null) { allow(source, 'move'); return json(res, await transferItem(source, pathParam, to, { copy: /^(1|true)$/i.test(url.searchParams.get('copy') ?? '') })); } // 11 MS-06a
+          if (name) { allow(source, 'rename'); return json(res, await renameItem(source, pathParam, name)); } // a video's sidecars follow (MS-06b)
           allow(source, 'createDirectory');
           await source.createDirectory(pathParam);
           return json(res, await source.listDirectory(normalizePath(pathParam).split('/').slice(0, -1).join('/') || '/'));

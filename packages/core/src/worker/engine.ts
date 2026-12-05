@@ -80,6 +80,12 @@ export function createEngine(options: EngineOptions = {}): Engine {
         await options.cache?.set(cacheKey(req.source, dir), entries);
         return { result: setListing(req.source, dir, entries, req, current?.sort, current?.filter) };
       }
+      case 'move': { // 11 MS-06a: the listing of the directory the item was in, which is the one shown
+        const entries = await (req.copy ? api.copy(req.source, req.path, req.to) : api.move(req.source, req.path, req.to));
+        const dir = normalizePath(req.path).split('/').slice(0, -1).join('/') || '/';
+        await options.cache?.set(cacheKey(req.source, dir), entries);
+        return { result: setListing(req.source, dir, entries, req, current?.sort, current?.filter) };
+      }
       case 'delete': {
         let entries: Entry[];
         if (req.paths.length === 1 && req.cd === undefined) { const r = await api.remove(req.source, req.paths[0]!); entries = Array.isArray(r) ? r : (current?.entries.filter((e) => e.path !== req.paths[0]) ?? []); }
