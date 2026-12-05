@@ -112,3 +112,27 @@ test('NOJS-30 uploading posts the files to the current directory', async ({ page
   await expect(page.locator('input[type="radio"][name="eureka__chosen_item"][value="nojs-upload.png"]')).toHaveCount(1);
   await expect(page.getByRole('status').filter({ hasText: /Uploaded 1 file/ })).toBeVisible();
 });
+
+test('LAY-15a on a phone a checked radio keeps the choose bar in reach and the focused radio clear of it', async ({ page }) => {
+  test.skip(TARGET === 'v2', 'v3 requirement: sticky choose bar below 40em (04 LAY-15a)');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/nojs?path=assets/img/redwoods'); // 24 photos: a long listing at phone width without 5,000 eager thumbnails
+  const choose = page.locator('button[name="eureka__action"][value="choose"]');
+  const barInView = () => choose.evaluate((button) => { const b = button.parentElement.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight + 0.5; });
+  expect(await barInView()).toBe(false); // nothing checked: in flow after the last row
+  const radios = page.locator('input[type="radio"][name="eureka__chosen_item"]');
+  await radios.first().focus();
+  await page.keyboard.press('Space');
+  await expect(radios.first()).toBeChecked();
+  await expect.poll(barInView).toBe(true);
+  for (let i = 1; i <= 12; i++) {
+    await page.keyboard.press('ArrowDown'); // native radio group: checks and focuses the next item
+    await expect(radios.nth(i)).toBeFocused();
+    const clear = await choose.evaluate((button) => {
+      const r = document.activeElement.getBoundingClientRect(), b = button.parentElement.getBoundingClientRect();
+      return r.top >= -0.5 && r.bottom <= b.top + 0.5;
+    });
+    expect(clear).toBe(true);
+  }
+  expect(await barInView()).toBe(true);
+});
