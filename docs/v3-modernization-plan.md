@@ -953,6 +953,17 @@ go-ahead before code.
   through `history.replaceState`/`pushState`, read back at init with the
   precedence of 07 STATE-40, and Back moving between folders. Level 0
   already has linkable `?path=` URLs (03).
+  **Landed** as 07 STATE-53 and the 01 `history` option (attribute
+  `history`, React `history`), off by default. The URL uses the Level 0
+  GET's own parameters, `?source=&path=`, so a link copied from the
+  enhanced page opens the same folder without script; the focused item
+  is the row id as the fragment, which a Level 0 page scrolls to
+  natively. A new folder pushes once its listing arrives; the first
+  location and focus moves replace, debounced 250 ms so holding an arrow
+  key stays under the browsers' rate limit on history calls. A linked
+  location wins over the persisted one, and its item becomes the focused
+  row. Back and Forward navigate without pushing. Only one instance per
+  page can own the URL; a second logs a warning.
 - **Host-defined actions** ([#29](https://github.com/jpdevries/eureka/issues/29)).
   An extension point for the row toolbar and the choose bar: the host
   registers `{id, label, icon, appliesTo}` and receives an

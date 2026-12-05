@@ -27,6 +27,9 @@ const TEXT_FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]
 function safeStorage(): Storage | null { try { return globalThis.localStorage ?? null; } catch { return null; } }
 function errorMessage(err: unknown): string { return err instanceof Error ? err.message : String(err); }
 
+/** The one instance on the page that keeps its location in the URL (07 STATE-53). */
+let historyOwner: object | null = null;
+
 export class EurekaBrowser extends HTMLElement {
   static get observedAttributes(): string[] { return [...ATTRIBUTES]; }
 
@@ -59,6 +62,10 @@ export class EurekaBrowser extends HTMLElement {
   #placeholderIndex = 0; // which filter example the placeholder shows (02 HTML-40a)
   #gotoText = ''; // the Go to folder field's text (02 HTML-11a)
   #goingTo = false; // a navigation the Go to folder field started keeps its text
+  #historyOn = false; // 07 STATE-53: this instance keeps its location in the page URL
+  #urlWhere: string | null = null; // the `source||path` the URL holds; a different one pushes
+  #urlItem: string | null = null; // a row id from the URL fragment, applied once its listing arrives
+  #urlTimer: ReturnType<typeof setTimeout> | null = null; // debounced replaceState for focus moves
   #gotoNotice: string | null = null; // the last unknown-path notification, replaced by the next
   #filterChunk: Promise<void> | null = null; // the side-loaded query parser (10 PERF-29)
   #thumbObserver: IntersectionObserver | null = null;
@@ -134,6 +141,8 @@ export class EurekaBrowser extends HTMLElement {
     this.#contextDismiss?.abort(); this.#contextDismiss = null; this.#contextTarget = null;
     this.#abort?.abort(); this.#abort = null;
     for (const t of this.#timers) clearTimeout(t); this.#timers.clear();
+    if (this.#urlTimer) { clearTimeout(this.#urlTimer); this.#urlTimer = null; }
+    if (historyOwner === this) historyOwner = null;
     this.#engine?.terminate();
     this.#started = false;
   }
@@ -146,7 +155,13 @@ export class EurekaBrowser extends HTMLElement {
     this.#ids = createIds(prefix);
     this.#iconSprite = `${config.assetsBasePath.replace(/\/+$/, '')}/img/icons.svg`;
     this.#storage = config.useLocalStorage ? safeStorage() : null;
-    const persisted = loadPersisted(this.#storage, prefix);
+    this.#historyOn = config.history && (historyOwner === null || historyOwner === this);
+    if (config.history && !this.#historyOn) console.warn('[eureka] another <eureka-browser> on this page already keeps its location in the URL; this one does not (07 STATE-53).');
+    if (this.#historyOn) historyOwner = this;
+    this.#urlWhere = null;
+    const stored = loadPersisted(this.#storage, prefix);
+    const linked = this.#historyOn ? this.#locationFromUrl(stored.location?.source ?? config.mediaSource) : null;
+    const persisted = linked ? { ...stored, location: linked } : stored; // a linked location wins over the persisted one (STATE-53, as STATE-40)
     const hydrated = this.#readHydration(prefix);
     const locale = resolveLocale(config.lang, document.documentElement.lang, navigator.languages);
     const embedded = this.#readEmbeddedCatalog(prefix, locale); // the server's catalog for its locale (09 I18N-12)
@@ -312,6 +327,7 @@ export class EurekaBrowser extends HTMLElement {
       const active = document.activeElement;
       if (active instanceof HTMLTableRowElement && this.contains(active)) active.scrollIntoView({ block: 'nearest' });
     }
+    if (this.#historyOn) { this.#applyUrlItem(); this.#syncUrl(); }
     const announcer = this.querySelector('[data-announcer]');
     if (announcer && announcer.textContent !== this.#announcement) announcer.textContent = this.#announcement;
     if (this.#dragging) this.#applyDragging(true);
@@ -344,6 +360,7 @@ export class EurekaBrowser extends HTMLElement {
     on('paste', (e) => this.#onPaste(e));
     on('load', (e) => { const t = e.target; if (t instanceof HTMLImageElement && t.closest('.eureka__td-media')) t.classList.add('eureka__loaded'); }, { capture: true }); // the skeleton tone goes once the picture paints (04 LAY-51)
     document.addEventListener('fullscreenchange', () => this.#onFullscreenChange(), { signal });
+    if (this.#historyOn) window.addEventListener('popstate', () => void this.#onPopState(), { signal }); // 07 STATE-53
   }
 
   #root(): HTMLElement | null { return this.querySelector<HTMLElement>(':scope > .eureka'); }
@@ -958,6 +975,61 @@ export class EurekaBrowser extends HTMLElement {
       this.#store.dispatch({ type: 'listing/failed', error: this.#t('listing.failed', { cd: p, error: errorMessage(err) }) });
       this.#fail(this.#t('listing.failed', { cd: p, error: errorMessage(err) }), err);
     }
+  }
+
+  // ---- location in the URL (07 STATE-53) -----------------------------------------------------
+  /** `?source=&path=` (the Level 0 GET, 03 NOJS-32b) and a row-id fragment, or null when the URL names no location. */
+  #locationFromUrl(fallbackSource: SourceId | undefined): { source: SourceId; path: string } | null {
+    const url = new URL(location.href);
+    const hash = decodeURIComponent(url.hash.slice(1));
+    this.#urlItem = hash.startsWith(this.#ids.id('row__')) ? hash : null;
+    const source = url.searchParams.get('source');
+    const path = url.searchParams.get('path');
+    if (source === null && path === null) return null;
+    return { source: (source !== null && source !== '' ? this.#sourceId(source) : fallbackSource) as SourceId, path: normalizePath(path ?? '/') };
+  }
+  /** A linked item becomes the focused row once its listing is in (scrolled to, and focused unless focus is elsewhere). */
+  #applyUrlItem(): void {
+    const id = this.#urlItem;
+    const l = this.#store.getState().listing;
+    if (id === null || (l.status !== 'ready' && l.status !== 'error')) return;
+    this.#urlItem = null;
+    const row = l.status === 'ready' ? this.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.closest<HTMLTableRowElement>('tr[data-path]') : null;
+    const path = row?.dataset.path;
+    if (!row || !path) return;
+    this.#store.dispatch({ type: 'selection/focus', path });
+    const active = document.activeElement;
+    if (!active || active === document.body || this.contains(active)) this.#focusNext = () => this.#rowFor(path);
+    else row.scrollIntoView({ block: 'nearest' });
+  }
+  /** Writes the location: a new folder pushes once its listing has arrived; the first location and focus moves replace (debounced). */
+  #syncUrl(): void {
+    const s = this.#store.getState();
+    const l = s.listing;
+    if (l.source === null || this.#urlItem !== null || (l.status !== 'ready' && l.status !== 'error')) return;
+    const where = `${l.source}||${l.path}`;
+    const url = new URL(location.href);
+    url.searchParams.set('source', String(l.source));
+    if (l.path === '/') url.searchParams.delete('path'); else url.searchParams.set('path', l.path);
+    const rowId = s.selection.focused ? this.#rowFor(s.selection.focused)?.id : undefined;
+    if (rowId) url.hash = rowId;
+    else if (decodeURIComponent(url.hash.slice(1)).startsWith(this.#ids.id('row__'))) url.hash = '';
+    const push = this.#urlWhere !== null && where !== this.#urlWhere;
+    this.#urlWhere = where;
+    const write = (fn: 'pushState' | 'replaceState') => { if (url.href !== location.href) { try { history[fn]({ eureka: where }, '', url); } catch { /* the browser's rate limit on history calls */ } } };
+    if (this.#urlTimer) { clearTimeout(this.#urlTimer); this.#urlTimer = null; }
+    if (push) write('pushState');
+    else if (url.href !== location.href) this.#urlTimer = setTimeout(() => { this.#urlTimer = null; write('replaceState'); }, 250);
+  }
+  /** Back and Forward: go to the entry's folder without pushing, then restore its focused item. */
+  async #onPopState(): Promise<void> {
+    if (!this.#started) return;
+    if (this.#urlTimer) { clearTimeout(this.#urlTimer); this.#urlTimer = null; }
+    const l = this.#store.getState().listing;
+    const loc = this.#locationFromUrl(l.source ?? undefined) ?? { source: l.source as SourceId, path: '/' };
+    this.#urlWhere = `${loc.source}||${loc.path}`;
+    if (String(loc.source) !== String(l.source) || loc.path !== l.path) await this.navigate(loc.source, loc.path);
+    else this.#queueRender();
   }
 
   // ---- effects: mutations -------------------------------------------------------------------
