@@ -46,6 +46,13 @@ jobs:
         working-directory: spec/conformance
       - run: npm run conformance:v3
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-budgets
+          path: spec/conformance/results/perf.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: conformance-v3-results
