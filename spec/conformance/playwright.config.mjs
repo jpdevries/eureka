@@ -49,6 +49,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] }
     },
     {
+      // spec/10 §4 budgets: 5,000 items, CPU throttled 4×; v3 only
+      name: 'perf',
+      testMatch: /perf\/.*\.spec\.mjs/,
+      use: { ...devices['Desktop Chrome'], trace: 'off', screenshot: 'off' }
+    },
+    {
       name: 'enhanced-narrow',
       testMatch: /level1\/layout\.spec\.mjs/,
       use: { ...devices['Pixel 7'] }

@@ -113,8 +113,8 @@ test('HTML-21 the dismiss control is exposed to assistive technology', async ({ 
   await expect(page.getByRole('button', { name: 'Dismiss Notification' })).toBeVisible();
 });
 
-test('PERF-20 a 5,000 item directory renders without long tasks', async ({ page }) => {
-  v3only('performance budget; the v2 baseline is measured in the report only');
+test('a 5,000 item directory lists every item (the budgets are in tests/perf)', async ({ page }) => {
+  v3only('the v2 baseline is measured in the report only');
   await page.getByLabel('Browse Directory').selectOption('0||large');
   await expect(rows(page).first()).toBeVisible();
   await expect(rows(page)).toHaveCount(5000);

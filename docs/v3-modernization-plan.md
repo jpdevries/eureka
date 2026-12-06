@@ -409,6 +409,9 @@ Taken on 2026-11-01:
   rows record no long tasks. Not yet done: windowing (PERF-12), the engine's
   sort/filter order is computed but the renderer still sorts via the cached
   selector, and PERF-20..24 are not yet measured by the suite itself.
+  (Superseded: the suite now measures them, and "no task ≥ 50 ms" did not
+  hold. Loading `large` is one task of about 550 ms even unthrottled; see
+  "Performance measured" below.)
 - Next: Phase 5, the React adapter and demo site; a pointer-driven crop
   marquee; the shortcuts reference (KEY-A5); message catalog files.
 
@@ -871,10 +874,85 @@ Taken on 2026-11-01:
   repository links point at `mrktps/eureka`, where the repository is
   moving; GitHub redirects the old address after the transfer.
 - Not done: the first actual publish, the pointer-driven crop marquee, a
-  host-supplied API client (STATE-51), windowing and the PERF-20..24
-  measurements, the PERF-25 decision, live verification of the S3 driver
-  against R2/MinIO, the cloud-drive drivers, and the React demo bundle is 100 kB gzip because it carries
-  React itself.
+  host-supplied API client (STATE-51), windowing, the PERF-25 decision,
+  live verification of the WebDAV driver against a real Nextcloud, and the
+  React demo bundle is 100 kB gzip because it carries React itself. (Drive
+  and R2 have since run live: the NASA folder and the pantry bucket. The
+  PERF-20..24 measurements now exist, below.)
+
+### Performance measured (2026-12-05)
+
+`spec/conformance/tests/perf/budgets.spec.mjs` is a `perf` Playwright
+project (`npm run perf:v3` in `spec/conformance`, and part of
+`conformance:v3`, so CI runs it). It measures spec 10 §4 with the `large`
+fixture on Chromium throttled 4× through the DevTools protocol, writes
+`results/perf.json`, which CI keeps as the `perf-budgets` artifact, and
+asserts each budget. The budgets missed today are expected failures with
+the reason beside them, so the suite stays green and a fix that meets one
+shows up as an unexpected pass. `PERF_THROTTLE=1` records an unthrottled
+baseline without asserting. How it measures: long tasks and Event Timing
+from observers installed before any page script, so INP is the longest
+event of an interaction. Waits read the element's `state` rather than
+Playwright role queries, because those walk 570,000 nodes on the page's
+own main thread. Scrolling moves the listing's scroller at 2,500 px/s for
+5 s, timing every animation frame.
+
+| Budget | 4× (spec) | 1× | Limit |
+|---|---|---|---|
+| PERF-20 longest task loading 5,000 items | 2,337 ms (one task) | 549 ms | 50 ms |
+| PERF-21 worst filter keystroke, to next paint | 712 ms | 200 ms | 200 ms |
+| PERF-22 sort column change, to next paint | 1,496 ms | 368 ms | 200 ms |
+| PERF-23 warm load, script running to first render | 2,713 ms | 716 ms | 100 ms |
+| PERF-24 grid scroll, frames over 32 ms in 5 s | 11 of 14 (worst 1,000 ms) | 34 of 51 (worst 250 ms) | none |
+| PERF-25 element + worker, gzip | 45.9 + 8.8 = 54.6 kB (filter chunk 3.2 kB apart) | | 30 kB |
+| PERF-26 stylesheet, gzip | 11.7 kB | | 12 kB |
+| PERF-27 icon sprite, gzip | 7.6 kB | | 10 kB |
+
+Where the time goes, from the DevTools protocol's metrics and a CPU
+profile, unthrottled:
+
+- **The rows are heavy.** 5,000 rows are about 570,000 nodes, roughly 114
+  a row: the row toolbar with every action, its icons, hidden text and
+  hints, and the whitespace between them. Loading `large` spends 558 ms
+  in script, mostly parsing the markup and inserting it (`insertBefore`
+  178 ms, the morph 164 ms), all of it in one task.
+- **Scrolling is style recalculation, not script.** In 2 s of grid
+  scrolling, script ran for 10 ms and style recalculation for 1,671 ms.
+  `content-visibility: auto` skips painting off-screen rows, but every
+  row it reveals has a full subtree to style. There are 3,334 `<img>`
+  and 833 `<video>` elements in the listing.
+- **Sort and filter re-render every row.** 622 ms of main-thread work per
+  sort, 71,000 nodes touched.
+- **PERF-23 is measured on the server-rendered page.** There is no
+  IndexedDB listing cache yet (PERF-05: the engine takes a `ListingCache`,
+  but the worker never supplies one), so the warm load is the page whose
+  state is embedded. Hydrating 5,000 server-rendered rows takes the same
+  single long task as loading them.
+
+What the numbers decide (recommendations, each awaiting a go-ahead):
+
+1. **Windowing (PERF-12) is required.** The listing misses PERF-20, 22,
+   23 and 24 by 7× to 50×, even before throttling, and the costs scale
+   with the number of rows in the DOM, which only windowing removes.
+   Containment is already on, and lighter rows alone would not close a
+   50× gap. PERF-12's conditions still hold: the roving tabindex, the
+   "{n} items" count, and `aria-rowcount`/`aria-rowindex` on the table and
+   grid. Level 0 keeps every row. Lighter rows are worth doing as well:
+   render the row toolbar for the focused or hovered row only.
+2. **PERF-25: rebase the budget and side-load more.** The 30 kB was set
+   before Drive, the filter grammar, move and copy, captions, host actions
+   and refresh. The biggest pieces of the element bundle (minified, before
+   gzip) are the element itself (42 kB), the store (12 kB), the English
+   catalog (11.6 kB, still bundled as the fallback), the row renderer
+   (11 kB), the toolbar (8.5 kB) and the dialogs (8.2 kB). Candidates to
+   side-load like the filter (PERF-29): the dialogs (rename, move/copy,
+   crop, shortcuts reference) and the inline engine, which only runs
+   without a worker. Suggested budget: 40 kB for what loads before first
+   interaction, once those chunks are out.
+3. **#71 prefetch stays on hold.** The measured costs are main-thread
+   rendering, not the network; prefetching a listing would only start
+   that render sooner. Revisit after windowing, when a folder change is
+   cheap enough for network time to matter.
 
 ### 3.0 preview formats (planned)
 

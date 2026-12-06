@@ -76,5 +76,15 @@ mixed types) on a throttled CPU (4× slowdown) in Chromium.
 | PERF-28 | Text thumbnails (02 HTML-66c): no client dependency, lazy (viewport-near only), at most 4 renders in flight, each result a few KB of SVG held as a blob, never a bitmap; the server caches by size and mtime and answers conditional requests with 304 | required |
 | PERF-27 | Shipped size, gzip: icon sprite | ≤ 10 kB (v2: 7.9 kB) |
 
+The suite's `perf` project (`conformance/tests/perf/budgets.spec.mjs`)
+measures PERF-20..27 this way and records the numbers in
+`results/perf.json`. INP (PERF-21, PERF-22) is the longest Event Timing
+entry of one interaction. PERF-24 scrolls the listing's scroller at
+2,500 px/s for 5 s and times every animation frame. Until there is a
+listing cache (PERF-05), PERF-23's warm load is the server-rendered page,
+whose state is embedded; the clock starts when the element bundle runs
+(after its download and the document's parse) and stops at the first
+`eureka-statechange`.
+
 The fixture server will grow a `?count=` option on the listing endpoint
 to generate the `large` fixture on the fly.

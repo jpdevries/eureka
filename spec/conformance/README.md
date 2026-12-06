@@ -23,6 +23,7 @@ fixtures, placeholder media, and `/nojs`, the Level 0 page.
 | `level0` | `tests/level0/` against `/nojs` | Chromium, JavaScript disabled |
 | `enhanced` | `tests/level1/`, `tests/level2/` | Chromium, 1280×720 |
 | `enhanced-narrow` | `tests/level1/layout.spec.mjs` | Pixel 7 emulation (narrow layout) |
+| `perf` | `tests/perf/` (v3 only) | Chromium, CPU throttled 4×: the spec 10 §4 budgets with the 5,000-item fixture, recorded in `results/perf.json`; `npm run perf:v3` runs it alone |
 
 ## How the baseline is handled
 
@@ -36,6 +37,10 @@ honest without hiding anything:
 - `baselineDefect(reason)` marks a test as an **expected failure** on v2.
   The test still runs; if v2 ever passes it, the suite fails, so the list
   of documented defects stays accurate. For v3 these tests must pass.
+- `overBudget(id)` in `tests/perf/budgets.spec.mjs` marks a performance
+  budget that v3 misses today as an expected failure, with the reason.
+  The number is still measured and recorded, and meeting the budget fails
+  the suite until the line is removed.
 - `axeCheck(page, label)` attaches axe results to every test that calls
   it. Violations fail the test for v3 and are only recorded for v2.
 
