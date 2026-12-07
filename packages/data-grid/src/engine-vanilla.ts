@@ -8,8 +8,11 @@ function collator(locale: string): Intl.Collator {
   return c;
 }
 
+/** A cell with nothing to compare: null, undefined or the empty string. Sorted last in either direction. */
+export const isUnknown = (v: Cell | undefined): boolean => v === null || v === undefined || v === '';
+
 export function compareCells(a: Cell, b: Cell, column: Column, locale: string): number {
-  const an = a === null || a === '' || a === undefined, bn = b === null || b === '' || b === undefined;
+  const an = isUnknown(a), bn = isUnknown(b);
   if (an || bn) return an && bn ? 0 : an ? 1 : -1; // unknown values last in either direction
   switch (column.type) {
     case 'number': return Number(a) - Number(b);
@@ -65,7 +68,7 @@ export class VanillaEngine implements Engine {
       const sign = sort.dir === 'descending' ? -1 : 1;
       out = [...this.#rows].sort((a, b) => {
         const n = compareCells(a.cells[column.id] ?? null, b.cells[column.id] ?? null, column, this.#locale);
-        return n === 0 ? 0 : (a.cells[column.id] == null || b.cells[column.id] == null) ? n : n * sign; // nulls stay last, Array.prototype.sort keeps ties stable
+        return n === 0 ? 0 : isUnknown(a.cells[column.id]) || isUnknown(b.cells[column.id]) ? n : n * sign; // unknowns stay last; Array.prototype.sort keeps ties stable
       });
     }
     this.#sortKey = key; this.#sorted = out; this.#filterKey = '\u0001'; // a new order invalidates the filtered slice
