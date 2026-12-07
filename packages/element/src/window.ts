@@ -20,6 +20,8 @@ export interface PlanInput {
   pins: readonly number[];
 }
 export interface Anchor { path: string; top: number }
+/** Where a drawn row sat, in the listing's content coordinates, when the view was last settled. */
+interface Box { top: number; bottom: number }
 
 export class ListingWindower {
   readonly #host: HTMLElement;
@@ -33,9 +35,15 @@ export class ListingWindower {
   #pins: readonly number[] = [];
   #rendered: number[] = [];
   #spacers: readonly number[] = [];
+  /** Drawn rows as last laid out, and the observer that notices them changing height afterwards (a picture loading). */
+  #boxes = new WeakMap<Element, Box>();
+  #observed = new Set<Element>();
+  #resizes: ResizeObserver | null = null;
+  readonly #onResize: (relaid: boolean) => void;
   active = false;
 
-  constructor(host: HTMLElement) { this.#host = host; }
+  /** `onResize` runs after drawn rows changed height, the view was held and the rows measured; true when the layout changed. */
+  constructor(host: HTMLElement, onResize: (relaid: boolean) => void = () => {}) { this.#host = host; this.#onResize = onResize; }
 
   get #size(): number { return this.#cols * Math.ceil(BLOCK_ITEMS / this.#cols); }
   get #count(): number { return this.#items?.length ?? 0; }
@@ -46,7 +54,10 @@ export class ListingWindower {
   }
 
   /** Turns windowing off (a short listing, masonry, `windowing: false`). */
-  off(): void { this.active = false; this.#rendered = []; this.#items = null; this.#list = null; this.#key = ''; }
+  off(): void {
+    this.active = false; this.#rendered = []; this.#items = null; this.#list = null; this.#key = '';
+    this.#resizes?.disconnect(); this.#resizes = null; this.#observed.clear(); this.#boxes = new WeakMap();
+  }
 
   /** Forget measured heights (the inline size changed): they are re-measured as blocks are drawn. */
   invalidate(): void { this.#heights.clear(); }
@@ -86,6 +97,7 @@ export class ListingWindower {
   capture(): Anchor | null {
     const body = this.#body();
     if (!body) return null;
+    this.#hold(body); // a row that changed height since the last frame and has not been answered yet
     const { top, bottom } = clientView(body);
     const active = document.activeElement;
     if (active instanceof HTMLElement && active.parentElement === body && active.dataset.path) {
@@ -126,6 +138,7 @@ export class ListingWindower {
       if (i >= 0) { rows.set(i, el as HTMLElement); ordered.push(el as HTMLElement); }
     }
     if (!ordered.length) return false;
+    this.#record(body, ordered);
     if (this.#mode === 'thumb' || this.#mode === 'grid') {
       const top = ordered[0]!.getBoundingClientRect().top;
       let cols = 0;
@@ -151,6 +164,54 @@ export class ListingWindower {
       if (end > top) this.#heights.set(k, end - top);
     }
     return false;
+  }
+
+  /**
+   * Remember where each drawn row is, and watch it: a row that changes height later (a picture loading, a font) moves the
+   * rows after it without a render, which the render-time anchor cannot see.
+   */
+  #record(body: HTMLElement, rows: readonly HTMLElement[]): void {
+    const origin = (body.firstElementChild ?? body).getBoundingClientRect().top;
+    this.#resizes ??= new ResizeObserver((entries) => this.#resized(entries));
+    for (const el of this.#observed) if (!el.isConnected) { this.#resizes.unobserve(el); this.#observed.delete(el); }
+    for (const el of rows) {
+      const r = el.getBoundingClientRect();
+      this.#boxes.set(el, { top: r.top - origin, bottom: r.bottom - origin });
+      if (!this.#observed.has(el)) { this.#observed.add(el); this.#resizes.observe(el); }
+    }
+  }
+
+  /** Drawn rows changed size: when one of them is a real change since the last layout, hold the view and let the host measure. */
+  #resized(entries: ResizeObserverEntry[]): void {
+    const body = this.#body();
+    if (!this.active || !body) return;
+    const changed = entries.some((e) => {
+      const was = this.#boxes.get(e.target);
+      const height = e.borderBoxSize?.[0]?.blockSize ?? e.target.getBoundingClientRect().height;
+      return was !== undefined && Math.abs(height - (was.bottom - was.top)) > 0.5;
+    });
+    if (!changed) return;
+    this.#hold(body);
+    this.#onResize(this.measure()); // measuring records the new layout as the one on screen
+  }
+
+  /**
+   * PERF-12d between renders: the first row that was in view keeps its place when rows above it changed height since they
+   * were last laid out. Content coordinates do not change with scrolling, so how far that row moved in them is the change.
+   */
+  #hold(body: HTMLElement): void {
+    const origin = (body.firstElementChild ?? body).getBoundingClientRect().top;
+    const view = clientView(body).top - origin;
+    for (const el of body.children) {
+      const was = this.#boxes.get(el);
+      if (!was || was.bottom <= view) continue;
+      const delta = el.getBoundingClientRect().top - origin - was.top;
+      if (Math.abs(delta) >= 0.5) {
+        const scroller = scrollerOf(body);
+        if (scroller) scroller.scrollTop += delta; else window.scrollBy(0, delta);
+      }
+      break;
+    }
   }
 
   /** The blocks the window wants: those within a viewport of what is in view, and each pin's block and its neighbours. */

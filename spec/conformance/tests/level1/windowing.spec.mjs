@@ -16,6 +16,31 @@ async function openLarge(page) {
 
 test.beforeEach(() => { v3only('windowing (10 PERF-12)'); test.setTimeout(60000); });
 
+/**
+ * PERF-12d: jump to 40% of the scroller (the listing body, or the page when narrow), then scroll up 300px a step, and return
+ * the worst move of the first row in view once the window has settled after each step.
+ */
+function drift(page, scroller) {
+  return page.locator('.eureka__table > tbody').evaluate(async (tb, scroller) => {
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
+    const onPage = scroller === 'page';
+    const get = () => (onPage ? window.scrollY : tb.scrollTop);
+    const set = (v) => (onPage ? window.scrollTo(0, v) : (tb.scrollTop = v));
+    set((onPage ? document.documentElement.scrollHeight : tb.scrollHeight) * 0.4); await frame(); await frame();
+    const moves = [];
+    for (let i = 0; i < 24; i++) {
+      set(get() - 300);
+      const viewTop = onPage ? 0 : tb.getBoundingClientRect().top;
+      const row = [...tb.children].find((r) => r.dataset.path && r.getBoundingClientRect().bottom > viewTop);
+      const path = row.dataset.path, top = row.getBoundingClientRect().top;
+      await frame();
+      const again = [...tb.children].find((r) => r.dataset.path === path);
+      moves.push(again ? Math.abs(again.getBoundingClientRect().top - top) : Infinity);
+    }
+    return Math.max(...moves);
+  }, scroller);
+}
+
 test('PERF-12a a 5,000-item listing keeps only rows near the viewport, and reports every item', async ({ page }) => {
   await openLarge(page);
   await expect(table(page)).toHaveAttribute('aria-rowcount', '5001');
@@ -56,24 +81,31 @@ test('PERF-12b the focused row stays rendered and focused when scrolled away, an
   expect(await activePath(page)).toBe('large/item-0006.jpg');
 });
 
-test('PERF-12d moving the window keeps what is on screen in place', async ({ page }) => {
+for (const mode of ['table', 'list']) {
+  test(`PERF-12d moving the window keeps what is on screen in place (${mode}, listing scroller)`, async ({ page }) => {
+    await openLarge(page);
+    if (mode !== 'table') await setView(page, mode);
+    expect(await drift(page, 'tbody')).toBeLessThanOrEqual(2); // list rows grow as their pictures load (text files)
+  });
+}
+
+test('PERF-12d a drawn row above the view changing height keeps what is on screen in place', async ({ page }) => {
   await openLarge(page);
-  const drift = await page.locator('.eureka__table > tbody').evaluate(async (tb) => {
+  await setView(page, 'list');
+  const moved = await page.locator('.eureka__table > tbody').evaluate(async (tb) => {
     const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
     tb.scrollTop = tb.scrollHeight * 0.4; await frame(); await frame();
-    const moves = [];
-    for (let i = 0; i < 24; i++) {
-      tb.scrollTop -= 300;
-      const view = tb.getBoundingClientRect();
-      const row = [...tb.children].find((r) => r.dataset.path && r.getBoundingClientRect().bottom > view.top);
-      const path = row.dataset.path, top = row.getBoundingClientRect().top;
-      await frame();
-      const again = [...tb.children].find((r) => r.dataset.path === path);
-      moves.push(again ? Math.abs(again.getBoundingClientRect().top - top) : Infinity);
-    }
-    return Math.max(...moves);
+    // the element keeps the view itself: the engine's scroll anchoring, which not every engine has, must not be what passes
+    for (let el = tb; el; el = el.parentElement) el.style.overflowAnchor = 'none';
+    const view = tb.getBoundingClientRect();
+    const first = [...tb.children].find((r) => r.dataset.path && r.getBoundingClientRect().bottom > view.top);
+    const above = first.previousElementSibling;
+    const top = first.getBoundingClientRect().top;
+    above.style.minBlockSize = `${above.getBoundingClientRect().height + 150}px`; // as a picture loading would
+    await frame();
+    return Math.abs(first.getBoundingClientRect().top - top);
   });
-  expect(drift).toBeLessThanOrEqual(2);
+  expect(moved).toBeLessThanOrEqual(2);
 });
 
 test('PERF-12d scrolling to the bottom reaches the last item', async ({ page }) => {
@@ -116,4 +148,20 @@ test('PERF-12a the threshold is the windowing option; masonry and short listings
   await expect(table(page)).toHaveAttribute('aria-rowcount', '25');
   await open(['windowing=10', 'no-windowing']);
   await expect(table(page)).not.toHaveAttribute('aria-rowcount', /./);
+});
+
+test.describe('narrow: the page scrolls the listing', () => {
+  test.use({ viewport: { width: 412, height: 839 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2.625 });
+  for (const mode of ['table', 'list']) {
+    test(`PERF-12d moving the window keeps what is on screen in place (${mode}, page scroller)`, async ({ page }) => {
+      await openLarge(page);
+      if (mode !== 'table') await setView(page, mode);
+      expect(await page.locator('.eureka__table > tbody').evaluate((tb) => getComputedStyle(tb).overflowY)).toBe('visible');
+      expect(await drift(page, 'page')).toBeLessThanOrEqual(2);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(rowNamed(page, 'item-4999.png')).toBeAttached();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(rowNamed(page, 'item-4999.png')).toBeInViewport();
+    });
+  }
 });
