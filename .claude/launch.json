@@ -54,6 +54,17 @@
         "apps/demo"
       ],
       "port": 3104
+    },
+    {
+      "name": "alt-spike",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "spikes/alt-text/server.mjs",
+        "--port",
+        "3110"
+      ],
+      "port": 3110,
+      "url": "http://localhost:3110"
     }
   ]
 }
