@@ -12,7 +12,7 @@
 <nav class="demo-nav" aria-label="Demo pages"><a class="demo-brand" href="/">Eureka</a><ul><li><a href="/">Home</a></li><li><a href="/browser/">Server-rendered</a></li><li><a href="/client.html">Client-only</a></li><li><a href="/react.html">React</a></li><li><a href="/embed.html" aria-current="page">Embed</a></li></ul><a class="demo-nav-link" href="https://github.com/jpdevries/eureka/tree/main">Source</a></nav>
 <main class="demo-main demo-prose">
 <h1>Embedding in an editor</h1>
-<p>The pattern a CMS uses: the browser lives in a <code>&lt;dialog&gt;</code>, opens on demand, and hands back what was chosen through <code>eureka-choose</code> (or the <code>choose</code> callback). <code>eureka-close</code> closes the dialog.</p>
+<p>The pattern a CMS uses: the browser lives in a <code>&lt;dialog&gt;</code>, opens on demand, and hands back what was chosen through the <code>choose</code> callback; <code>close</code> closes the dialog. The callbacks are what put Choose and Cancel on screen (spec 01 CON-12); the <code>eureka-choose</code> and <code>eureka-close</code> events fire as well, for code that only listens.</p>
 <form class="demo-editor" onsubmit="return false">
   <label for="body">Post body (Markdown)</label>
   <textarea id="body" name="body"># Field notes
@@ -53,8 +53,8 @@ The redwoods series starts here.
 
   document.getElementById('insert').addEventListener('click', () => open(false));
   document.getElementById('insert-one').addEventListener('click', () => open(true));
-  picker.addEventListener('eureka-choose', (e) => { insert(e.detail.items); close(); });
-  picker.addEventListener('eureka-close', close);
+  // The choose callback is what renders the choose bar (01 CON-12); it gets one entry in single mode, an array in multiple.
+  picker.config = { callbacks: { choose: (chosen) => { insert([chosen].flat()); close(); }, close } };
   dialog.addEventListener('close', () => { opener?.focus(); body.focus(); });
 </script>
 <script type="module" src="/assets/js/eureka-browser.js"></script>
