@@ -17,7 +17,7 @@ npm start              # http://localhost:3177/
 
 Pages: `/baseline/` (no script), `/table/` (table mode), `/grid/` (grid mode). Query knobs: `n` (rows, up to
 50,000), `engine=vanilla|tanstack`, `source=client|server`, `size=25|50|100|250|all`, `cv=1` (content-visibility on
-the rows), `step` (rows per PageUp/PageDown). The query protocol itself is `sort`, `dir`, `q`, `page`, `size`.
+the rows), `step` (rows per PageUp/PageDown), `frame=1` (the frame layout). The query protocol itself is `sort`, `dir`, `q`, `page`, `size`.
 
 ## Tests
 
@@ -56,6 +56,11 @@ Wrap a table whose header cells carry `data-column`, `data-type` (`text`, `numbe
 </a11y-table>
 <script type="module" src="a11y-table.js"></script>
 ```
+
+`frame` turns on Eureka's "holy grail" layout: the element becomes a flex column, the `.a11y-table__head` (filter,
+status) and `.a11y-table__foot` (pagination, page size) stay on screen, and the `.a11y-table__scroll` wrapper around the
+table scrolls with the header row stuck to its top. The host gives the element a bounded block size. Without the
+element, the same layout is `.a11y-table--frame` on a wrapper. The demo pages take `?frame=1`.
 
 Events: `a11y-table-view` after each render, `a11y-table-change` after a cell edit, `a11y-table-select` when the
 selection changes. Properties: `query`, `view`, `selected`, `engineName`, `ready`.

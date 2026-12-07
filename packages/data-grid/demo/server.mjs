@@ -24,7 +24,7 @@ function dataset(n) {
 }
 
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 function page({ pathname, params, variant }) {
@@ -38,22 +38,25 @@ function page({ pathname, params, variant }) {
   const source = params.get('source') === 'server' ? 'server' : 'client';
   const cv = params.get('cv') === '2' ? 2 : params.get('cv') === '1' ? 1 : 0;
   const table = renderTable({ title: 'Customers', columns: COLUMNS, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '' });
-  const inner = renderFilterForm(query, pathname, keep) + '\n' + table + '\n' + renderPagination(view, query, href, pathname, keep);
+  const frame = params.get('frame') === '1';
+  // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
+  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep)}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep)}</div>`;
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
-    body = inner;
+    body = frame ? `<div class="a11y-table--frame">\n${inner}\n</div>` : inner;
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
     if (source === 'server') attrs.push(`src="/rows.json?n=${n}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
+    if (frame) attrs.push('frame');
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
     const json = source === 'client' ? `\n<script type="application/json" data-rows>${JSON.stringify(rows).replace(/</g, '\\u003c')}</script>` : '';
     body = `<a11y-table ${attrs.join(' ')}>\n${inner}${json}\n</a11y-table>\n<script type="module" src="/a11y-table.js"></script>`;
   }
   const nav = ['baseline', 'table', 'grid'].map((v) => { const q = keep.toString(); const h = `/${v}/${q ? '?' + q : ''}`; return v === variant ? `<a href="${h}" aria-current="page">${v}</a>` : `<a href="${h}">${v}</a>`; }).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -62,7 +65,7 @@ function page({ pathname, params, variant }) {
 <title>${esc(title)} · a11y-table</title>
 <link rel="stylesheet" href="/a11y-table.css">
 </head>
-<body>
+<body${frame ? ' class="demo--frame"' : ''}>
 <header class="demo-header"><nav aria-label="Demos">${nav}</nav> <small>${knobs}</small></header>
 <main>
 <h1>${esc(title)}</h1>
@@ -80,6 +83,7 @@ function index() {
 <li><a href="/baseline/">Baseline</a>: the no-JS table</li>
 <li><a href="/table/">Table mode</a> (<a href="/table/?engine=tanstack">TanStack engine</a>, <a href="/table/?source=server">server-side pages</a>)</li>
 <li><a href="/grid/">Grid mode</a> (<a href="/grid/?engine=tanstack">TanStack engine</a>)</li>
+<li>Frame layout (header and pagination always on screen, the table scrolls between them): <a href="/baseline/?frame=1&size=250">baseline</a>, <a href="/table/?frame=1&size=250">table</a>, <a href="/grid/?frame=1&size=250">grid</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
 </ul></main></body></html>`;
 }

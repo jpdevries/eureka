@@ -44,6 +44,8 @@ export class A11yTable extends HTMLElement {
   #filterInput: HTMLInputElement | null = null;
   #locale = 'en-US';
   #keep = new URLSearchParams();
+  #scroller: HTMLElement | null = null;
+  #lastPage = 0;
   // grid mode
   #grid = false;
   #cur: { row: number; col: number } = { row: 0, col: 0 }; // row 0 is the header row
@@ -74,6 +76,7 @@ export class A11yTable extends HTMLElement {
     const table = this.querySelector('table');
     if (!table?.tBodies[0]) throw new Error('a11y-table: no <table> with a <tbody> to enhance');
     this.#table = table; this.#tbody = table.tBodies[0];
+    this.#scroller = table.closest<HTMLElement>('.a11y-table__scroll');
     this.#locale = this.getAttribute('locale') || document.documentElement.lang || 'en-US';
     this.#columns = [...table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')].map((th) => ({
       id: th.dataset.column!, label: th.textContent!.trim(), type: (th.dataset.type as ColumnType) || 'text',
@@ -227,6 +230,13 @@ export class A11yTable extends HTMLElement {
     const params = queryParams(q, this.#keep).toString();
     history.replaceState(null, '', location.pathname + (params ? `?${params}` : ''));
     if (announce) this.#announce(statusText(view, q, this.#columns, this.#count));
+    if (this.#scroller && this.hasAttribute('frame')) {
+      // a focused row scrolled into view must land below the stuck header row; a new page starts at the top
+      const head = this.#table.tHead?.offsetHeight ?? 0;
+      if (head) this.#scroller.style.scrollPaddingBlockStart = `${head}px`;
+      if (view.page !== this.#lastPage && announce) this.#scroller.scrollTop = 0;
+    }
+    this.#lastPage = view.page;
     if (this.#grid) this.#settleCurrentCell();
     measure('render');
     this.dispatchEvent(new CustomEvent('a11y-table-view', { bubbles: true, detail: { query: q, total: view.total, page: view.page, pageCount: view.pageCount, rows: view.rows.length } }));

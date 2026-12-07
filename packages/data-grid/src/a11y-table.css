@@ -32,6 +32,20 @@ body { font-family: var(--a11y-table-font); margin: 1rem 2rem; line-height: 1.4;
 [role="grid"] tr[aria-selected="true"] { background: var(--a11y-table-selected) !important; }
 [role="grid"] td.a11y-table__editing { padding: 0; }
 [role="grid"] td.a11y-table__editing input { box-sizing: border-box; width: 100%; height: 100%; font: inherit; padding: .35rem .6rem; border: 2px solid var(--a11y-table-focus); }
+/* The frame: Eureka's "holy grail" (spec 04 LAY-10..12). The host gives the element a bounded block size (a flex column
+   page, a fixed-height panel); the head (filter, status) and the foot (pagination, page size) stay on screen and the
+   table scrolls between them with its header row stuck to the top. The table itself is untouched, so column alignment
+   and the table's semantics are what they are in the flow layout. */
+:is(a11y-table[frame], .a11y-table--frame) { display: flex; flex-direction: column; flex: 1 1 auto; min-block-size: 0; min-inline-size: 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__head, :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { flex: 0 0 auto; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll { flex: 1 1 auto; min-block-size: 0; overflow: auto; scrollbar-gutter: stable; overscroll-behavior: contain; scroll-padding-block-start: var(--a11y-table-head-size, 3rem); }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll thead th { position: sticky; inset-block-start: 0; z-index: 1; box-shadow: 0 1px 0 var(--a11y-table-border); }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { border-block-start: 1px solid var(--a11y-table-border); padding-block-start: .25rem; }
+/* demo page in the frame layout: fixed header, main fills the rest */
+.demo--frame { block-size: 100dvh; box-sizing: border-box; margin: 0; padding: 1rem 2rem; display: flex; flex-direction: column; }
+.demo--frame main { flex: 1 1 auto; min-block-size: 0; display: flex; flex-direction: column; }
+.demo--frame main > :not(a11y-table, .a11y-table--frame) { flex: 0 0 auto; }
+
 /* the content-visibility experiment (spec: measure, confirm the accessibility tree is unaffected) */
 .a11y-table--cv tbody tr { content-visibility: auto; contain-intrinsic-size: auto 2.1rem; }
 /* variant 2: table rows cannot take size containment, so these rows are CSS grids (as Eureka's are, 04 LAY-20) and
