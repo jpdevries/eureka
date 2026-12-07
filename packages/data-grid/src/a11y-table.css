@@ -6,6 +6,10 @@
   --a11y-table-focus: #0b57d0;
   --a11y-table-selected: #e3ecfb;
   --a11y-table-font: system-ui, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --a11y-table-border: #555; --a11y-table-head: #2a2a2a; --a11y-table-stripe: #1e1e1e; --a11y-table-focus: #8ab4f8; --a11y-table-selected: #2b3a55; }
 }
 body { font-family: var(--a11y-table-font); margin: 1rem 2rem; line-height: 1.4; }
 .demo-header { display: flex; gap: 1rem; align-items: baseline; margin-block-end: 1rem; }
