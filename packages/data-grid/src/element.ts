@@ -1,0 +1,412 @@
+// <a11y-table>: enhances a server-rendered <table> in place. The server's rows stay the row nodes; sorting moves them,
+// filtering and paging detach and reattach them, and only rows the server never sent (a later page in server mode)
+// are created, with the same render functions the server used. Table mode keeps the native table; the `interactive`
+// attribute turns on the WAI-ARIA data grid pattern on the same DOM.
+import { DEFAULT_PAGE_SIZE, formatCell, nextDir, parseCell, parseQuery, queryParams } from './data.js';
+import { VanillaEngine } from './engine-vanilla.js';
+import { num, renderRow, statusText } from './render.js';
+import type { Cell, Column, ColumnType, Engine, Query, Row, View } from './types.js';
+
+interface Source { query(q: Query): Promise<View> | View }
+
+/** Server-side mode: the endpoint answers the same Query -> View the engines do; the browser holds one page. */
+class RemoteSource implements Source {
+  constructor(private readonly src: string) {}
+  async query(q: Query): Promise<View> {
+    const url = new URL(this.src, location.href);
+    for (const [k, v] of queryParams(q)) url.searchParams.set(k, v);
+    const res = await fetch(url, { headers: { accept: 'application/json' } });
+    if (!res.ok) throw new Error(`a11y-table: ${res.status} from ${url}`);
+    return (await res.json()) as View;
+  }
+}
+
+const INTERACTIVE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+const mark = (name: string) => performance.mark(`a11y-table:${name}:start`);
+const measure = (name: string) => { performance.mark(`a11y-table:${name}:end`); performance.measure(`a11y-table:${name}`, `a11y-table:${name}:start`, `a11y-table:${name}:end`); };
+
+export class A11yTable extends HTMLElement {
+  static observedAttributes = ['interactive'];
+  #table!: HTMLTableElement;
+  #tbody!: HTMLTableSectionElement;
+  #columns: Column[] = [];
+  #count = 0;
+  #query!: Query;
+  #view: View | null = null;
+  #source!: Source;
+  #engine: Engine | null = null;
+  #rowNodes = new Map<string, HTMLTableRowElement>();
+  #status!: HTMLElement;
+  #pageText: HTMLElement | null = null;
+  #prev: HTMLButtonElement | null = null;
+  #next: HTMLButtonElement | null = null;
+  #sizeSelect: HTMLSelectElement | null = null;
+  #filterInput: HTMLInputElement | null = null;
+  #locale = 'en-US';
+  #keep = new URLSearchParams();
+  // grid mode
+  #grid = false;
+  #cur: { row: number; col: number } = { row: 0, col: 0 }; // row 0 is the header row
+  #selected = new Set<string>();
+  #editing: { td: HTMLTableCellElement; input: HTMLInputElement; previous: string } | null = null;
+  #pending: Promise<void> = Promise.resolve();
+  ready: Promise<void>;
+  #resolveReady!: () => void;
+
+  constructor() { super(); this.ready = new Promise<void>((r) => { this.#resolveReady = r; }); }
+
+  get query(): Query { return this.#query; }
+  get view(): View | null { return this.#view; }
+  get selected(): string[] { return [...this.#selected]; }
+  get engineName(): string { return this.#engine?.name ?? 'remote'; }
+
+  connectedCallback(): void {
+    if (this.hasAttribute('data-ready')) return;
+    this.#pending = this.#hydrate().catch((e) => { console.error(e); });
+  }
+
+  attributeChangedCallback(name: string): void {
+    if (name === 'interactive' && this.hasAttribute('data-ready')) this.#setGridMode(this.hasAttribute('interactive'));
+  }
+
+  async #hydrate(): Promise<void> {
+    mark('hydrate');
+    const table = this.querySelector('table');
+    if (!table?.tBodies[0]) throw new Error('a11y-table: no <table> with a <tbody> to enhance');
+    this.#table = table; this.#tbody = table.tBodies[0];
+    this.#locale = this.getAttribute('locale') || document.documentElement.lang || 'en-US';
+    this.#columns = [...table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')].map((th) => ({
+      id: th.dataset.column!, label: th.textContent!.trim(), type: (th.dataset.type as ColumnType) || 'text',
+      sortable: th.hasAttribute('data-sortable'), editable: th.hasAttribute('data-editable')
+    }));
+    const url = new URL(location.href);
+    this.#keep = new URLSearchParams([...url.searchParams].filter(([k]) => !['sort', 'dir', 'q', 'page', 'size'].includes(k)));
+    const sizeAttr = this.getAttribute('page-size');
+    const pageSize = sizeAttr === 'all' ? 0 : sizeAttr ? Number(sizeAttr) : DEFAULT_PAGE_SIZE;
+    this.#query = parseQuery(url.searchParams, this.#columns, { pageSize });
+    for (const tr of this.#tbody.rows) if (tr.dataset.id) this.#rowNodes.set(tr.dataset.id, tr);
+
+    const src = this.getAttribute('src');
+    const json = this.querySelector<HTMLScriptElement>('script[type="application/json"][data-rows]');
+    let rows: Row[];
+    if (json) rows = JSON.parse(json.textContent || '[]') as Row[];
+    else rows = [...this.#tbody.rows].map((tr) => this.#rowFromDom(tr));
+    this.#count = Number(this.getAttribute('count')) || rows.length;
+    if (src && !json) {
+      this.#source = new RemoteSource(src);
+    } else {
+      this.#engine = await this.#createEngine(this.getAttribute('engine'));
+      this.#engine.setData(rows, this.#columns);
+      this.#source = this.#engine;
+    }
+    this.#enhanceControls();
+    this.#setGridMode(this.hasAttribute('interactive'));
+    // The server already drew this query; the first render only reconciles attributes (and, in server mode, nothing moves).
+    this.#view = await this.#source.query(this.#query);
+    this.#render(this.#view, false);
+    measure('hydrate');
+    this.setAttribute('data-ready', this.engineName);
+    this.#resolveReady();
+  }
+
+  async #createEngine(name: string | null): Promise<Engine> {
+    if (name === 'tanstack') { const m = await import('./engine-tanstack.js'); return new m.TanStackEngine(this.#locale); }
+    return new VanillaEngine(this.#locale);
+  }
+
+  #rowFromDom(tr: HTMLTableRowElement): Row {
+    const cells: Record<string, Cell> = {};
+    for (const c of this.#columns) {
+      const td = tr.querySelector<HTMLTableCellElement>(`td[data-column="${c.id}"]`);
+      if (!td) { cells[c.id] = null; continue; }
+      const raw = td.dataset.value;
+      cells[c.id] = raw !== undefined ? (c.type === 'number' ? Number(raw) : raw) : (td.textContent ?? '').trim() || null;
+    }
+    return { id: tr.dataset.id!, cells };
+  }
+
+  // ---- controls ---------------------------------------------------------------
+  #enhanceControls(): void {
+    // sort links become buttons: same text, no navigation
+    for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-sortable]')) {
+      const a = th.querySelector('a');
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.dataset.sort = th.dataset.column!; btn.textContent = (a ?? th).textContent!.trim();
+      if (a) a.replaceWith(btn); else th.replaceChildren(btn);
+    }
+    this.#table.addEventListener('click', (e) => {
+      const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-sort]');
+      if (!btn) return;
+      e.preventDefault();
+      this.#run({ sort: { id: btn.dataset.sort!, dir: nextDir(this.#query.sort, btn.dataset.sort!) }, page: 1 });
+    });
+    // the filter form submits in place; keystrokes filter as they come
+    const form = this.querySelector<HTMLFormElement>('form.a11y-table__filter');
+    if (form) {
+      this.#filterInput = form.querySelector<HTMLInputElement>('input[name="q"]');
+      form.addEventListener('submit', (e) => { e.preventDefault(); this.#run({ filter: this.#filterInput?.value ?? '', page: 1 }); });
+      this.#filterInput?.addEventListener('input', () => this.#run({ filter: this.#filterInput!.value, page: 1 }));
+    }
+    // live region, right after the filter
+    this.#status = document.createElement('div');
+    this.#status.className = 'a11y-table__status'; this.#status.setAttribute('role', 'status'); this.#status.setAttribute('aria-live', 'polite');
+    (form ?? this.#table).insertAdjacentElement(form ? 'afterend' : 'beforebegin', this.#status);
+    // pagination links become buttons
+    const nav = this.querySelector('nav.a11y-table__pagination');
+    if (nav) {
+      const mk = (label: string, delta: number) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.delta = String(delta); b.addEventListener('click', () => { if (b.getAttribute('aria-disabled') !== 'true') this.#run({ page: (this.#view?.page ?? 1) + delta }); }); return b; };
+      this.#prev = mk('Previous page', -1); this.#next = mk('Next page', 1);
+      this.#pageText = nav.querySelector('.a11y-table__page');
+      nav.replaceChildren(this.#prev, ' ', this.#pageText ?? '', ' ', this.#next);
+    }
+    const sizeForm = this.querySelector<HTMLFormElement>('form.a11y-table__size');
+    if (sizeForm) {
+      this.#sizeSelect = sizeForm.querySelector('select');
+      sizeForm.querySelector('button[type="submit"]')?.remove(); // the select applies itself now
+      sizeForm.addEventListener('submit', (e) => e.preventDefault());
+      this.#sizeSelect?.addEventListener('change', () => { const v = this.#sizeSelect!.value; this.#run({ pageSize: v === 'all' ? 0 : Number(v), page: 1 }); });
+    }
+  }
+
+  /** Apply a change to the query, ask the source, draw and announce. Calls are serialised so a slow fetch never draws over a newer one. */
+  #run(patch: Partial<Query>): Promise<void> {
+    const q = { ...this.#query, ...patch };
+    this.#pending = this.#pending.then(async () => {
+      this.#query = q;
+      mark('query');
+      const view = await this.#source.query(q);
+      measure('query');
+      if (this.#query !== q) return; // superseded
+      this.#view = view;
+      this.#render(view, true);
+    }).catch((e) => console.error(e));
+    return this.#pending;
+  }
+
+  // ---- rendering --------------------------------------------------------------
+  #render(view: View, announce: boolean): void {
+    mark('render');
+    const q = this.#query;
+    const sort = q.sort;
+    for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')) {
+      if (sort && sort.id === th.dataset.column) th.setAttribute('aria-sort', sort.dir); else th.removeAttribute('aria-sort');
+    }
+    const paged = view.total > view.rows.length;
+    if (paged) this.#table.setAttribute('aria-rowcount', String(view.total + 1)); else this.#table.removeAttribute('aria-rowcount');
+    // rows: reuse the nodes we have, create the ones we don't, put them in order, detach the rest
+    const tbody = this.#tbody;
+    const wanted: HTMLTableRowElement[] = new Array(view.rows.length);
+    let tpl: HTMLTemplateElement | null = null;
+    for (let i = 0; i < view.rows.length; i++) {
+      const row = view.rows[i]!;
+      let tr = this.#rowNodes.get(row.id);
+      if (!tr) {
+        tpl ??= document.createElement('template');
+        tpl.innerHTML = renderRow(row, this.#columns, null, this.#locale);
+        tr = tpl.content.firstElementChild as HTMLTableRowElement;
+        this.#rowNodes.set(row.id, tr);
+        if (this.#grid) this.#prepareGridRow(tr);
+      }
+      if (paged) tr.setAttribute('aria-rowindex', String(view.start + i + 2)); else tr.removeAttribute('aria-rowindex');
+      wanted[i] = tr;
+    }
+    let node = tbody.firstElementChild;
+    for (const tr of wanted) {
+      if (node === tr) { node = node.nextElementSibling; continue; }
+      tbody.insertBefore(tr, node);
+    }
+    while (node) { const gone = node; node = node.nextElementSibling; gone.remove(); }
+    // caption, pagination, size, url, status
+    const summary = this.#table.querySelector('.a11y-table__summary');
+    if (summary) summary.textContent = `(${q.filter ? `${num(view.total)} of ${num(this.#count)} rows match “${q.filter}”` : `${num(this.#count)} rows`})`;
+    if (this.#pageText) this.#pageText.textContent = `Page ${num(view.page)} of ${num(view.pageCount)}`;
+    this.#prev?.setAttribute('aria-disabled', String(view.page <= 1));
+    this.#next?.setAttribute('aria-disabled', String(view.page >= view.pageCount));
+    if (this.#sizeSelect) this.#sizeSelect.value = q.pageSize === 0 ? 'all' : String(q.pageSize);
+    const params = queryParams(q, this.#keep).toString();
+    history.replaceState(null, '', location.pathname + (params ? `?${params}` : ''));
+    if (announce) this.#announce(statusText(view, q, this.#columns, this.#count));
+    if (this.#grid) this.#settleCurrentCell();
+    measure('render');
+    this.dispatchEvent(new CustomEvent('a11y-table-view', { bubbles: true, detail: { query: q, total: view.total, page: view.page, pageCount: view.pageCount, rows: view.rows.length } }));
+  }
+
+  #announce(text: string): void {
+    // clear first so the same sentence twice is still announced
+    this.#status.textContent = '';
+    requestAnimationFrame(() => { this.#status.textContent = text; });
+  }
+
+  // ---- grid mode (WAI-ARIA APG data grid) -------------------------------------
+  #setGridMode(on: boolean): void {
+    if (on === this.#grid) return;
+    this.#grid = on;
+    const t = this.#table;
+    if (on) {
+      t.setAttribute('role', 'grid');
+      if (this.hasAttribute('multiselect')) t.setAttribute('aria-multiselectable', 'true');
+      let help = this.querySelector<HTMLElement>('.a11y-table__help');
+      if (!help) {
+        help = document.createElement('p'); help.className = 'a11y-table__help visually-hidden'; help.id = `a11y-table-help-${Math.random().toString(36).slice(2, 8)}`;
+        help.textContent = 'Use the arrow keys to move between cells, Home and End within a row, Control Home and Control End across the grid, Page Up and Page Down by rows.' + (this.hasAttribute('editable') ? ' Press Enter or F2 to edit a cell and Escape to stop editing.' : '') + (this.hasAttribute('selectable') ? ' Press Space to select a row.' : '');
+        t.insertAdjacentElement('beforebegin', help);
+      }
+      t.setAttribute('aria-describedby', help.id);
+      for (const th of t.tHead?.rows[0]?.cells ?? []) { th.tabIndex = -1; th.querySelector('button')?.setAttribute('tabindex', '-1'); }
+      for (const tr of this.#rowNodes.values()) this.#prepareGridRow(tr);
+      this.#cur = { row: 0, col: 0 };
+      this.#settleCurrentCell();
+      t.addEventListener('keydown', this.#onKeydown);
+      t.addEventListener('click', this.#onClick);
+      t.addEventListener('focusin', this.#onFocusin);
+    } else {
+      t.removeAttribute('role'); t.removeAttribute('aria-multiselectable'); t.removeAttribute('aria-describedby');
+      for (const th of t.tHead?.rows[0]?.cells ?? []) { th.removeAttribute('tabindex'); th.querySelector('button')?.removeAttribute('tabindex'); }
+      for (const tr of this.#rowNodes.values()) { tr.removeAttribute('aria-selected'); for (const td of tr.cells) td.removeAttribute('tabindex'); }
+      t.removeEventListener('keydown', this.#onKeydown);
+      t.removeEventListener('click', this.#onClick);
+      t.removeEventListener('focusin', this.#onFocusin);
+    }
+  }
+
+  #prepareGridRow(tr: HTMLTableRowElement): void {
+    for (const td of tr.cells) td.tabIndex = -1;
+    if (this.hasAttribute('selectable')) tr.setAttribute('aria-selected', String(this.#selected.has(tr.dataset.id!)));
+  }
+
+  #rows(): HTMLTableRowElement[] { return [...(this.#table.tHead?.rows ?? []), ...this.#tbody.rows]; }
+  #cellAt(row: number, col: number): HTMLTableCellElement | null { return this.#rows()[row]?.cells[col] ?? null; }
+
+  /** Exactly one cell is the tab stop. After a render the current cell may be gone; clamp to what is drawn. */
+  #settleCurrentCell(): void {
+    const rows = this.#rows();
+    this.#cur.row = Math.min(this.#cur.row, rows.length - 1);
+    this.#cur.col = Math.min(this.#cur.col, (rows[this.#cur.row]?.cells.length ?? 1) - 1);
+    const current = this.#cellAt(this.#cur.row, this.#cur.col);
+    for (const td of this.#table.querySelectorAll<HTMLTableCellElement>('td[tabindex="0"], th[tabindex="0"]')) if (td !== current) td.tabIndex = -1;
+    if (current) current.tabIndex = 0;
+  }
+
+  #moveTo(row: number, col: number, focus = true): void {
+    const rows = this.#rows();
+    row = Math.max(0, Math.min(row, rows.length - 1));
+    col = Math.max(0, Math.min(col, (rows[row]?.cells.length ?? 1) - 1));
+    this.#cur = { row, col };
+    this.#settleCurrentCell();
+    if (focus) this.#cellAt(row, col)?.focus();
+  }
+
+  #onFocusin = (e: FocusEvent): void => {
+    const cell = (e.target as Element).closest<HTMLTableCellElement>('td, th');
+    if (!cell || this.#editing) return;
+    const tr = cell.parentElement as HTMLTableRowElement;
+    const row = this.#rows().indexOf(tr), col = cell.cellIndex;
+    if (row >= 0 && (row !== this.#cur.row || col !== this.#cur.col)) { this.#cur = { row, col }; this.#settleCurrentCell(); }
+  };
+
+  #onClick = (e: MouseEvent): void => {
+    const cell = (e.target as Element).closest<HTMLTableCellElement>('td, th');
+    if (!cell || this.#editing?.td === cell) return;
+    if ((e.target as Element).closest(INTERACTIVE)) return; // the sort button handles itself
+    const tr = cell.parentElement as HTMLTableRowElement;
+    this.#moveTo(this.#rows().indexOf(tr), cell.cellIndex);
+    if (tr.parentElement === this.#tbody && this.hasAttribute('selectable') && (e.shiftKey || e.ctrlKey || e.metaKey)) this.#toggleSelect(tr);
+  };
+
+  #onKeydown = (e: KeyboardEvent): void => {
+    if (this.#editing) { this.#editKey(e); return; }
+    const target = e.target as HTMLElement;
+    const cell = target.closest<HTMLTableCellElement>('td, th');
+    if (!cell) return;
+    const inWidget = target !== cell; // focus is inside the cell's content (a sort button)
+    const { row, col } = this.#cur;
+    const step = Math.max(1, Number(this.getAttribute('page-step')) || 10);
+    const ctrl = e.ctrlKey || e.metaKey;
+    let handled = true;
+    switch (e.key) {
+      case 'ArrowRight': if (inWidget) { handled = false; break; } this.#moveTo(row, col + 1); break;
+      case 'ArrowLeft': if (inWidget) { handled = false; break; } this.#moveTo(row, col - 1); break;
+      case 'ArrowDown': this.#moveTo(row + 1, col); break;
+      case 'ArrowUp': this.#moveTo(row - 1, col); break;
+      case 'Home': ctrl ? this.#moveTo(0, 0) : this.#moveTo(row, 0); break;
+      case 'End': ctrl ? this.#moveTo(this.#rows().length - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
+      case 'PageDown': this.#moveTo(row + step, col); break;
+      case 'PageUp': this.#moveTo(row - step, col); break;
+      case 'Enter': case 'F2': {
+        if (inWidget) { handled = false; break; }
+        const widget = cell.querySelector<HTMLElement>(INTERACTIVE);
+        if (widget) { if (e.key === 'Enter' && widget instanceof HTMLButtonElement) widget.click(); else widget.focus(); }
+        else if (this.#canEdit(cell)) this.#startEdit(cell);
+        else handled = false;
+        break;
+      }
+      case 'Escape': if (inWidget) cell.focus(); else handled = false; break;
+      case ' ': {
+        const tr = cell.parentElement as HTMLTableRowElement;
+        if (!inWidget && tr.parentElement === this.#tbody && this.hasAttribute('selectable')) this.#toggleSelect(tr); else handled = false;
+        break;
+      }
+      default:
+        // typing into an editable cell starts editing with that character, as spreadsheets do
+        if (!inWidget && e.key.length === 1 && !ctrl && !e.altKey && this.#canEdit(cell)) this.#startEdit(cell, e.key); else handled = false;
+    }
+    if (handled) e.preventDefault();
+  };
+
+  #toggleSelect(tr: HTMLTableRowElement): void {
+    const id = tr.dataset.id!;
+    const multi = this.hasAttribute('multiselect');
+    if (this.#selected.has(id)) this.#selected.delete(id);
+    else { if (!multi) { for (const old of this.#selected) this.#rowNodes.get(old)?.setAttribute('aria-selected', 'false'); this.#selected.clear(); } this.#selected.add(id); }
+    tr.setAttribute('aria-selected', String(this.#selected.has(id)));
+    this.dispatchEvent(new CustomEvent('a11y-table-select', { bubbles: true, detail: { selected: this.selected } }));
+  }
+
+  #column(cell: HTMLTableCellElement): Column | undefined { return this.#columns.find((c) => c.id === cell.dataset.column); }
+  #canEdit(cell: HTMLTableCellElement): boolean { return this.hasAttribute('editable') && cell.tagName === 'TD' && !!this.#column(cell)?.editable; }
+
+  #startEdit(td: HTMLTableCellElement, initial?: string): void {
+    const column = this.#column(td)!;
+    const previous = td.textContent ?? '';
+    const input = document.createElement('input');
+    input.type = 'text'; input.value = initial ?? previous; input.setAttribute('aria-label', `${column.label}, editing`);
+    if (column.type === 'number') input.inputMode = 'decimal';
+    td.classList.add('a11y-table__editing'); td.replaceChildren(input);
+    this.#editing = { td, input, previous };
+    input.addEventListener('blur', this.#onEditBlur);
+    input.focus(); if (initial === undefined) input.select();
+  }
+
+  #onEditBlur = (): void => { if (this.#editing) this.#commitEdit(); };
+
+  #editKey(e: KeyboardEvent): void {
+    if (e.key === 'Enter') { e.preventDefault(); this.#commitEdit(); this.#editing?.td.focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); this.#cancelEdit(); }
+    else if (e.key === 'Tab') { this.#commitEdit(); } // then Tab leaves the grid, as from any cell
+    e.stopPropagation();
+  }
+
+  #endEdit(text: string): HTMLTableCellElement {
+    const { td, input } = this.#editing!;
+    input.removeEventListener('blur', this.#onEditBlur);
+    this.#editing = null;
+    td.classList.remove('a11y-table__editing'); td.textContent = text;
+    return td;
+  }
+
+  #cancelEdit(): void { const td = this.#endEdit(this.#editing!.previous); td.focus(); }
+
+  #commitEdit(): void {
+    const { td, input, previous } = this.#editing!;
+    const column = this.#column(td)!;
+    const value = parseCell(column, input.value);
+    const text = formatCell(column, value, this.#locale);
+    this.#endEdit(text);
+    if (text === previous) { td.focus(); return; }
+    const tr = td.parentElement as HTMLTableRowElement;
+    if (column.type !== 'text' && value !== null) td.dataset.value = String(value); else delete td.dataset.value;
+    this.#engine?.update(tr.dataset.id!, column.id, value); // the engine re-sorts on the next query; the row stays put now
+    td.focus();
+    this.dispatchEvent(new CustomEvent('a11y-table-change', { bubbles: true, detail: { rowId: tr.dataset.id, columnId: column.id, value, previous } }));
+  }
+}

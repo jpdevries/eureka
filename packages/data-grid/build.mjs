@@ -12,12 +12,12 @@ const out = path.join(here, 'dist');
 const result = await build({
   entryPoints: { 'a11y-table': path.join(here, 'src/define.ts') },
   bundle: true, splitting: true, format: 'esm', target: ['es2022'], platform: 'browser',
-  outdir: out, chunkNames: 'chunk-[name]-[hash]', sourcemap: true, minify: true, legalComments: 'none', logLevel: 'warning', metafile: true
+  outdir: out, absWorkingDir: here, chunkNames: 'chunk-[name]-[hash]', sourcemap: true, minify: true, legalComments: 'none', logLevel: 'warning', metafile: true
 });
 const sizes = {};
 for (const f of Object.keys(result.metafile.outputs)) {
   if (!f.endsWith('.js')) continue;
-  const buf = fs.readFileSync(path.join(here, '..', '..', f));
+  const buf = fs.readFileSync(path.join(here, f));
   const name = path.basename(f).replace(/-[A-Z0-9]{8}\.js$/, '.js');
   sizes[name] = { bytes: buf.length, gzip: zlib.gzipSync(buf).length };
   console.log(`wrote ${f} (${buf.length} bytes, ${sizes[name].gzip} gzip)`);
