@@ -36,8 +36,8 @@ function page({ pathname, params, variant }) {
   const href = (patch) => linkTo(pathname, query, patch, keep);
   const engineName = params.get('engine') === 'tanstack' ? 'tanstack' : 'vanilla';
   const source = params.get('source') === 'server' ? 'server' : 'client';
-  const cv = params.get('cv') === '1';
-  const table = renderTable({ title: 'Customers', columns: COLUMNS, view, query, count: n, href, tableClass: cv ? 'a11y-table--cv' : '' });
+  const cv = params.get('cv') === '2' ? 2 : params.get('cv') === '1' ? 1 : 0;
+  const table = renderTable({ title: 'Customers', columns: COLUMNS, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '' });
   const inner = renderFilterForm(query, pathname, keep) + '\n' + table + '\n' + renderPagination(view, query, href, pathname, keep);
   let body, title;
   if (variant === 'baseline') {
@@ -53,7 +53,7 @@ function page({ pathname, params, variant }) {
     body = `<a11y-table ${attrs.join(' ')}>\n${inner}${json}\n</a11y-table>\n<script type="module" src="/a11y-table.js"></script>`;
   }
   const nav = ['baseline', 'table', 'grid'].map((v) => { const q = keep.toString(); const h = `/${v}/${q ? '?' + q : ''}`; return v === variant ? `<a href="${h}" aria-current="page">${v}</a>` : `<a href="${h}">${v}</a>`; }).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${cv ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -80,7 +80,7 @@ function index() {
 <li><a href="/baseline/">Baseline</a>: the no-JS table</li>
 <li><a href="/table/">Table mode</a> (<a href="/table/?engine=tanstack">TanStack engine</a>, <a href="/table/?source=server">server-side pages</a>)</li>
 <li><a href="/grid/">Grid mode</a> (<a href="/grid/?engine=tanstack">TanStack engine</a>)</li>
-<li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a></li>
+<li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
 </ul></main></body></html>`;
 }
 

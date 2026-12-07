@@ -30,5 +30,12 @@ body { font-family: var(--a11y-table-font); margin: 1rem 2rem; line-height: 1.4;
 [role="grid"] td.a11y-table__editing input { box-sizing: border-box; width: 100%; height: 100%; font: inherit; padding: .35rem .6rem; border: 2px solid var(--a11y-table-focus); }
 /* the content-visibility experiment (spec: measure, confirm the accessibility tree is unaffected) */
 .a11y-table--cv tbody tr { content-visibility: auto; contain-intrinsic-size: auto 2.1rem; }
+/* variant 2: table rows cannot take size containment, so these rows are CSS grids (as Eureka's are, 04 LAY-20) and
+   then content-visibility can skip their layout. Whether the row and cell roles survive the display change is what
+   the benchmark's accessibility-tree count answers. */
+.a11y-table--cv2 { display: block; }
+.a11y-table--cv2 thead, .a11y-table--cv2 tbody { display: block; }
+.a11y-table--cv2 tr { display: grid; grid-template-columns: 1.4fr 2fr 1fr 1.2fr .8fr .6fr 1fr .7fr; }
+.a11y-table--cv2 tbody tr { content-visibility: auto; contain-intrinsic-size: auto 2.1rem; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 @media (forced-colors: active) { [role="grid"] tr[aria-selected="true"] { outline: 2px solid Highlight; } }
