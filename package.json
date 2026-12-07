@@ -21,7 +21,7 @@
     "build": "npm run build --workspaces --if-present",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b packages/core packages/html packages/element packages/react packages/server-node && tsc -p apps/demo",
+    "typecheck": "tsc -b packages/core packages/html packages/element packages/react packages/server-node packages/data-grid && tsc -p apps/demo",
     "conformance": "npm run test:v2 --workspace spec/conformance",
     "conformance:v3": "npm run test:v3 --workspace spec/conformance",
     "validate:schemas": "npm run validate:schemas --workspace spec/conformance",
