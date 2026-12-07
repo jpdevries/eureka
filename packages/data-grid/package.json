@@ -1,0 +1,31 @@
+{
+  "name": "@mrktps/data-grid",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike: an accessible, progressively enhanced data grid. <a11y-table> enhances a server-rendered <table> in place; sort, filter and pagination state come from a swappable engine (vanilla or @tanstack/table-core).",
+  "license": "BSD-3-Clause",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./render": { "types": "./dist/render.d.ts", "default": "./dist/render.js" },
+    "./data": { "types": "./dist/data.d.ts", "default": "./dist/data.js" }
+  },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -b && node build.mjs",
+    "start": "node demo/server.mjs",
+    "test": "vitest run --root ../..",
+    "e2e": "playwright test",
+    "bench": "BENCH=1 playwright test --project=bench"
+  },
+  "dependencies": {
+    "@tanstack/table-core": "^9.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "^1.57.0",
+    "esbuild": "^0.28.0"
+  }
+}

@@ -52,3 +52,7 @@ apps/demo/media
 apps/demo/public/assets/js
 apps/demo/.thumbnails/
 apps/demo/dist-static/
+
+# data-grid spike: build output and test results
+packages/data-grid/dist
+packages/data-grid/results

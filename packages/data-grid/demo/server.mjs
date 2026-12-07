@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+// The demo and fixture server: renders the no-JS page from the dataset with the shared render functions, serves the
+// bundle, and answers /rows.json for the server-side pagination mode. No dependencies.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { COLUMNS, generateRows, parseQuery, queryParams } from '../dist/data.js';
+import { renderFilterForm, renderPagination, renderTable, linkTo, esc } from '../dist/render.js';
+import { VanillaEngine } from '../dist/engine-vanilla.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const arg = (name, dflt) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : dflt; };
+const PORT = Number(arg('port', process.env.PORT ?? 3177));
+const DEFAULT_ROWS = Number(arg('rows', 1000));
+const MAX_ROWS = 50000;
+
+const datasets = new Map();
+function dataset(n) {
+  let d = datasets.get(n);
+  if (!d) { const rows = generateRows(n); const engine = new VanillaEngine(); engine.setData(rows, COLUMNS); d = { rows, engine }; datasets.set(n, d); }
+  return d;
+}
+
+/** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step'];
+function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
+
+function page({ pathname, params, variant }) {
+  const n = Math.min(MAX_ROWS, Math.max(1, Number(params.get('n')) || DEFAULT_ROWS));
+  const { rows, engine } = dataset(n);
+  const query = parseQuery(params, COLUMNS);
+  const view = engine.query(query);
+  const keep = keepParams(params);
+  const href = (patch) => linkTo(pathname, query, patch, keep);
+  const engineName = params.get('engine') === 'tanstack' ? 'tanstack' : 'vanilla';
+  const source = params.get('source') === 'server' ? 'server' : 'client';
+  const cv = params.get('cv') === '1';
+  const table = renderTable({ title: 'Customers', columns: COLUMNS, view, query, count: n, href, tableClass: cv ? 'a11y-table--cv' : '' });
+  const inner = renderFilterForm(query, pathname, keep) + '\n' + table + '\n' + renderPagination(view, query, href, pathname, keep);
+  let body, title;
+  if (variant === 'baseline') {
+    title = 'Baseline: the no-JS table';
+    body = inner;
+  } else {
+    title = variant === 'grid' ? 'Grid mode' : 'Table mode';
+    const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
+    if (source === 'server') attrs.push(`src="/rows.json?n=${n}"`);
+    if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
+    if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
+    const json = source === 'client' ? `\n<script type="application/json" data-rows>${JSON.stringify(rows).replace(/</g, '\\u003c')}</script>` : '';
+    body = `<a11y-table ${attrs.join(' ')}>\n${inner}${json}\n</a11y-table>\n<script type="module" src="/a11y-table.js"></script>`;
+  }
+  const nav = ['baseline', 'table', 'grid'].map((v) => { const q = keep.toString(); const h = `/${v}/${q ? '?' + q : ''}`; return v === variant ? `<a href="${h}" aria-current="page">${v}</a>` : `<a href="${h}">${v}</a>`; }).join(' · ');
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${cv ? ' · content-visibility' : ''}`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · a11y-table</title>
+<link rel="stylesheet" href="/a11y-table.css">
+</head>
+<body>
+<header class="demo-header"><nav aria-label="Demos">${nav}</nav> <small>${knobs}</small></header>
+<main>
+<h1>${esc(title)}</h1>
+<p class="demo-intro">${variant === 'baseline' ? 'A server-rendered table. Sort through the column links, filter with the form, page with the links. Nothing here needs script.' : variant === 'grid' ? 'The same page, enhanced as a WAI-ARIA data grid: one tab stop, arrow keys between cells, Enter or F2 to edit, Space to select a row, Escape to leave edit mode.' : 'The same page, enhanced in place: sorting, filtering and paging without a round trip, announced through a live region. Still a native table.'}</p>
+${body}
+</main>
+</body>
+</html>`;
+}
+
+function index() {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>a11y-table spike</title><link rel="stylesheet" href="/a11y-table.css"></head><body><main>
+<h1>a11y-table spike</h1>
+<ul>
+<li><a href="/baseline/">Baseline</a>: the no-JS table</li>
+<li><a href="/table/">Table mode</a> (<a href="/table/?engine=tanstack">TanStack engine</a>, <a href="/table/?source=server">server-side pages</a>)</li>
+<li><a href="/grid/">Grid mode</a> (<a href="/grid/?engine=tanstack">TanStack engine</a>)</li>
+<li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a></li>
+</ul></main></body></html>`;
+}
+
+const types = { '.js': 'text/javascript', '.map': 'application/json', '.css': 'text/css' };
+function serveFile(res, file) {
+  if (!fs.existsSync(file)) { res.writeHead(404); res.end('not found'); return; }
+  res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+  fs.createReadStream(file).pipe(res);
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const p = url.pathname;
+  try {
+    if (p === '/' ) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(index()); return; }
+    if (p === '/baseline/' || p === '/table/' || p === '/grid/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(page({ pathname: p, params: url.searchParams, variant: p.slice(1, -1) }));
+      return;
+    }
+    if (p === '/rows.json') {
+      const n = Math.min(MAX_ROWS, Math.max(1, Number(url.searchParams.get('n')) || DEFAULT_ROWS));
+      const { engine } = dataset(n);
+      const view = engine.query(parseQuery(url.searchParams, COLUMNS));
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ ...view, count: n }));
+      return;
+    }
+    if (p === '/a11y-table.css') return serveFile(res, path.join(here, '..', 'src', 'a11y-table.css'));
+    if (p.endsWith('.js') || p.endsWith('.map')) return serveFile(res, path.join(here, '..', 'dist', path.basename(p)));
+    res.writeHead(404); res.end('not found');
+  } catch (e) {
+    res.writeHead(500, { 'content-type': 'text/plain' }); res.end(String(e?.stack ?? e));
+  }
+});
+server.listen(PORT, () => console.log(`a11y-table demo on http://localhost:${PORT}/ (${DEFAULT_ROWS} rows by default)`));
+export { queryParams };
