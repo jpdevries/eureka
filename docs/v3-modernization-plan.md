@@ -969,8 +969,11 @@ until drawn). The table carries `aria-rowcount` and rows `aria-rowindex`;
 the caption still counts every item. Home, End, a linked row and a renamed
 row render their block before taking focus. When the window moves, the
 element puts the focused row, or else the first row in view, back where it
-was. Native scroll anchoring stays on for what the element cannot see,
-such as a picture loading above the view. Masonry is not windowed: its
+was. Between renders it watches the drawn rows: when one above the view
+changes height (a text file's picture loading in list mode grew rows by
+61px each), it scrolls by how far the first row in view moved. Native
+scroll anchoring is off on the windowed body, so the same move is never
+corrected twice. Masonry is not windowed: its
 column fallback flows DOM order down each column, so a slice would
 reshuffle the columns. The work is in `packages/element/src/window.ts`.
 

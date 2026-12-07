@@ -84,7 +84,7 @@ export class EurekaBrowser extends HTMLElement {
   #storage: Storage | null = null;
   #restartQueued = false;
   #rowMarkup = new Map<string, string>(); // last rendered row markup by path (PERF-11)
-  #windower = new ListingWindower(this); // 10 PERF-12a..e
+  #windower = new ListingWindower(this, (relaid) => { if (relaid || this.#windower.stale()) this.#queueWindow(relaid); }); // 10 PERF-12a..e
   #winAnchor: Anchor | null = null; // the first row in view before a window move, put back after (PERF-12d)
   #winReveal: string | null = null; // a row about to be focused or shown that the window must render (PERF-12c)
   #winFrame = 0;

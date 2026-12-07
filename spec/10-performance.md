@@ -85,7 +85,8 @@ nothing for the first. Eureka 1.x had workers; Eureka 2.0 had neither.
   then focus it (05 KEY-B1).
 - **PERF-12d** Moving the window never moves what is on screen: the
   element keeps the first visible row where it was, correcting the
-  scroll position by any change in the height above it.
+  scroll position by any change in the height above it, whether the
+  window moved or a drawn row changed height (a picture loading).
 - **PERF-12e** Find in page only searches rendered rows; the filter
   (02 HTML-40) searches all of them. Hosts that need every row in the
   DOM set `windowing: false`.
