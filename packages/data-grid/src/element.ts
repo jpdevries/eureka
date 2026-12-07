@@ -144,6 +144,7 @@ export class A11yTable extends HTMLElement {
     const form = this.querySelector<HTMLFormElement>('form.a11y-table__filter');
     if (form) {
       this.#filterInput = form.querySelector<HTMLInputElement>('input[name="q"]');
+      form.querySelector('button[type="submit"]')?.remove(); // keystrokes filter now; Enter still submits in place
       form.addEventListener('submit', (e) => { e.preventDefault(); this.#run({ filter: this.#filterInput?.value ?? '', page: 1 }); });
       this.#filterInput?.addEventListener('input', () => this.#run({ filter: this.#filterInput!.value, page: 1 }));
     }

@@ -8,11 +8,22 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-    "./render": { "types": "./dist/render.d.ts", "default": "./dist/render.js" },
-    "./data": { "types": "./dist/data.d.ts", "default": "./dist/data.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "default": "./dist/render.js"
+    },
+    "./data": {
+      "types": "./dist/data.d.ts",
+      "default": "./dist/data.js"
+    }
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "tsc -b && node build.mjs",
     "start": "node demo/server.mjs",
@@ -25,7 +36,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
-    "@playwright/test": "^1.57.0",
+    "@playwright/test": "1.64.1",
     "esbuild": "^0.28.0"
   }
 }
