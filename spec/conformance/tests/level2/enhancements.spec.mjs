@@ -1,5 +1,5 @@
 // Level 2: drag and drop, paste, zip download, fullscreen, crop, notifications, performance fixture.
-import { test, expect, openDirectory, rows, rowNamed, focusRow, control, chooseModeRadio, listing, baselineDefect, v3only } from '../helpers.mjs';
+import { test, expect, openDirectory, rows, rowNamed, focusRow, control, chooseModeRadio, listing, baselineDefect, v3only, TARGET } from '../helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await openDirectory(page, 'assets/img'); });
 
@@ -113,14 +113,16 @@ test('HTML-21 the dismiss control is exposed to assistive technology', async ({ 
   await expect(page.getByRole('button', { name: 'Dismiss Notification' })).toBeVisible();
 });
 
-test('a 5,000 item directory lists every item (the budgets are in tests/perf)', async ({ page }) => {
+test('a 5,000 item directory reports every item (windowed, 10 PERF-12; the budgets are in tests/perf)', async ({ page }) => {
   v3only('the v2 baseline is measured in the report only');
   await page.getByLabel('Browse Directory').selectOption('0||large');
   await expect(rows(page).first()).toBeVisible();
-  await expect(rows(page)).toHaveCount(5000);
+  await expect(page.locator('.eureka__table caption')).toContainText('5,000 items');
+  await expect(page.locator('.eureka__table')).toHaveAttribute('aria-rowcount', '5001');
 });
 
 test('the 5,000 item fixture loads on the baseline (timing recorded)', async ({ page }) => {
+  test.skip(TARGET !== 'v2', 'v2 renders every row; v3 windows them (10 PERF-12)');
   test.setTimeout(90000);
   const t = Date.now();
   await page.getByLabel('Browse Directory').selectOption('0||large');

@@ -559,3 +559,26 @@ describe('move and copy (02 HTML-68, HTML-90b, HTML-91a, HTML-91b)', () => {
     expect(instance(ctx).value).not.toContain('Move the item to another folder');
   });
 });
+
+describe('windowed listing (10 PERF-12b, 02 HTML-60b)', () => {
+  const many: PageInput['entries'] = Array.from({ length: 60 }, (_, i) => ({ filename: `f${String(i).padStart(2, '0')}.png`, directory: '/', path: `f${String(i).padStart(2, '0')}.png`, absoluteURL: `/s/f${i}.png`, editedOn: 0, fileSize: i }));
+  const page: PageInput = { sources: [{ id: 0, name: 's' }], source: { id: 0, name: 's' }, path: '/', entries: many, tree: [], lang: 'en', basePath: '/' };
+  const rowPaths = (out: string) => [...out.matchAll(/<tr id="[^"]+" class="eureka__row[^"]*"[^>]*data-path="([^"]+)"/g)].map((m) => m[1]);
+  it('renders only the window ranges, with a spacer before each and after the last, and full-listing counts', () => {
+    const ctx = { ...contextFromPage(page, 1), window: { ranges: [[0, 4], [40, 44]] as const, spacers: [0, 900, 1200] } };
+    const out = instance(ctx).value;
+    expect(rowPaths(out)).toEqual(['f00.png', 'f01.png', 'f02.png', 'f03.png', 'f40.png', 'f41.png', 'f42.png', 'f43.png']);
+    const spacers = [...out.matchAll(/<tr class="eureka__spacer" id="([^"]+)" aria-hidden="true" style="block-size: (\d+)px"><\/tr>/g)].map((m) => [m[1], m[2]]);
+    expect(spacers).toEqual([['eureka__spacer-1', '900'], ['eureka__spacer-2', '1200']]); // a spacer of 0 is left out
+    expect(out).toContain('aria-rowcount="61"'); // 60 items and the header row
+    expect(out).toMatch(/data-path="f40.png"[^>]*aria-rowindex="42"/);
+    expect(out).toContain('Contents of /, 60 items'); // the caption counts every item
+    expect(out).toContain('class="eureka__windowed"');
+  });
+  it('without a window, and always at Level 0, every row renders with no row indexes', () => {
+    expect(rowPaths(instance(contextFromPage(page, 1)).value)).toHaveLength(60);
+    const level0 = renderLevel0(page);
+    expect(level0).not.toContain('aria-rowcount'); expect(level0).not.toContain('eureka__spacer');
+  });
+});
+

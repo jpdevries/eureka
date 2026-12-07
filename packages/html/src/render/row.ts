@@ -167,7 +167,7 @@ export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
     : media(ctx, item);
   const dateTitle = rec?.dateLong ?? '';
   const datetime = new Date(item.editedOn).toISOString();
-  return html`<tr id="${rowId}" class="${classes('eureka__row', { 'eureka__focused-media-item': focused, 'eureka__context-anchor': ctx.contextMenu?.path === item.path })}" aria-label="${description}" data-path="${item.path}" data-kind="${mediaKind(item.filename)}"${raw(tabindex)}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? String(checked) : level > 0 ? String(selected) : null)}>
+  return html`<tr id="${rowId}" class="${classes('eureka__row', { 'eureka__focused-media-item': focused, 'eureka__context-anchor': ctx.contextMenu?.path === item.path })}" aria-label="${description}" data-path="${item.path}" data-kind="${mediaKind(item.filename)}"${raw(tabindex)}${ctx.window && ctx.level > 0 ? attr('aria-rowindex', index + 2) : ''}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? String(checked) : level > 0 ? String(selected) : null)}>
     ${multiple ? html`<td class="eureka__choose"><input type="checkbox" id="${checkboxId}" name="eureka__chosen_items" value="${item.filename}" aria-label="${t('choose.item', { filename: item.filename })}"${attr('checked', checked)} data-path="${item.path}" tabindex="-1"></td>` : ''}
     ${level === 0 ? html`<td class="eureka__select"><input type="radio" id="${radioId}" name="eureka__chosen_item" value="${item.filename}" aria-describedby="${mediaId}"></td>`
       : !multiple ? html`<td class="eureka__select"><input type="radio" id="${radioId}" name="eureka__selected_item" value="${item.filename}" aria-label="${t('choose.item', { filename: item.filename })}"${attr('checked', selected)} data-path="${item.path}" tabindex="-1"></td>` : ''}
@@ -198,7 +198,7 @@ export function folderRow(ctx: Ctx, item: FolderEntry, index: number): Raw {
     ? html`<button type="submit" class="eureka__folder-tile" name="eureka__open" value="${String(state.listing.source ?? '')}||${item.path}" aria-label="${label}">${tileBody}</button>`
     : html`<button type="button" class="eureka__folder-tile" data-action="navigate" data-cd="${item.path}" aria-label="${label}" tabindex="-1">${tileBody}</button>`;
   const datetime = Number.isFinite(new Date(item.editedOn).getTime()) && item.editedOn ? new Date(item.editedOn).toISOString() : '';
-  return html`<tr id="${rowId}" class="${classes('eureka__row eureka__row--folder', { 'eureka__focused-media-item': focused })}" aria-label="${name}, ${t('folder')}" data-path="${item.path}" data-kind="folder"${raw(tabindex)}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? 'false' : null)}>
+  return html`<tr id="${rowId}" class="${classes('eureka__row eureka__row--folder', { 'eureka__focused-media-item': focused })}" aria-label="${name}, ${t('folder')}" data-path="${item.path}" data-kind="folder"${raw(tabindex)}${ctx.window && ctx.level > 0 ? attr('aria-rowindex', index + 2) : ''}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? 'false' : null)}>
     ${multiple ? html`<td class="eureka__choose"></td>` : html`<td class="eureka__select"></td>`}
     <td class="eureka__td-media" id="${mediaId}">${tile}</td>
     <td class="eureka__td-filename" id="${nameId}">${breakableName(name)}</td>

@@ -45,7 +45,11 @@ server-rendered page may embed its catalog instead, see spec 09), `tree-open`, a
 `no-storage`, `no-uploads`, `no-dnd`, `no-rename`, `no-delete`, `no-move`,
 `no-download`, `no-crop`, `no-masonry`, `no-fullscreen`, `no-welcome`,
 `no-choose`, `no-choose-multiple`, `confirm-delete`, `always-welcome`,
-and `history`.
+`no-windowing`, and `history`. `windowing` takes a number: above that many
+items (default 300) the listing renders only the rows near the viewport,
+with spacer rows for the rest, while the caption, `aria-rowcount` and the
+keyboard still cover every item (spec 10 PERF-12a..e). Find in page then
+only searches the rendered rows; the filter searches them all.
 
 `history` is for a page that is the browser rather than a modal. It
 keeps the folder in the page's URL as `?source=&path=`, which is the
@@ -111,5 +115,6 @@ enhanced, enhanced-narrow) with axe clean in every checked state. Known
 gaps, tracked in the plan: the crop dialog crops by numeric bounds only
 (no pointer-driven marquee yet); the engine's sort/filter results are
 not yet used by the renderer, which still sorts on the main thread; the
-listing is not windowed, so a 5,000-item directory renders every row
-(see 10 PERF-12).
+listing is windowed above 300 items in every mode but masonry, whose
+column flow cannot be sliced, so a long masonry listing still renders
+every row (10 PERF-12a).

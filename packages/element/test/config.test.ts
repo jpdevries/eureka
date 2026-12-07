@@ -29,6 +29,17 @@ describe('element configuration', () => {
     expect(configFromAttributes(el).history).toBe(true);
     expect(ATTRIBUTES).toContain('history');
   });
+  it('windowing renders only rows near the viewport above 300 items; a number or no-windowing changes that (10 PERF-12a)', () => {
+    const el = document.createElement('eureka-browser');
+    expect(buildConfig(el, undefined).windowing).toBe(300);
+    el.setAttribute('windowing', '1000');
+    expect(configFromAttributes(el).windowing).toBe(1000);
+    el.setAttribute('windowing', 'lots');
+    expect(configFromAttributes(el).windowing).toBeUndefined();
+    el.setAttribute('no-windowing', '');
+    expect(configFromAttributes(el).windowing).toBe(false);
+    expect(ATTRIBUTES).toEqual(expect.arrayContaining(['windowing', 'no-windowing']));
+  });
   it('merges json child, attributes and property in that order with nested groups', () => {
     const el = document.createElement('eureka-browser');
     el.innerHTML = '<script type="application/json" data-eureka-config>{"mode":"list","headers":{"X-A":"1"},"callbacks":{}}</script>';

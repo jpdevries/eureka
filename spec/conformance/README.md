@@ -23,7 +23,7 @@ fixtures, placeholder media, and `/nojs`, the Level 0 page.
 | `level0` | `tests/level0/` against `/nojs` | Chromium, JavaScript disabled |
 | `enhanced` | `tests/level1/`, `tests/level2/` | Chromium, 1280×720 |
 | `enhanced-narrow` | `tests/level1/layout.spec.mjs` | Pixel 7 emulation (narrow layout) |
-| `perf` | `tests/perf/` (v3 only) | Chromium, CPU throttled 4×: the spec 10 §4 budgets with the 5,000-item fixture, recorded in `results/perf.json`; `npm run perf:v3` runs it alone |
+| `perf` | `tests/perf/` (v3 only) | Chromium, CPU throttled 4×: the spec 10 §4 budgets with the 5,000-item fixture, recorded in `results/perf.json`. Sizes are always asserted, timings only with `PERF_ENFORCE=1`; `npm run perf:v3` runs it alone, enforcing |
 
 ## How the baseline is handled
 

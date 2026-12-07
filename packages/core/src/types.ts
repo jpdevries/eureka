@@ -109,6 +109,8 @@ export interface Config {
   useLocalStorage: boolean;
   /** Keep the location in the page URL: `?source=&path=` and the focused row as the fragment (07 STATE-53). One instance per page. */
   history: boolean;
+  /** Above this many items, render only the rows near the viewport (10 PERF-12a); `false` renders every row. */
+  windowing: number | false;
   allowChoose: boolean;
   allowChooseMultiple: boolean;
   allowInvertSelection: boolean;
@@ -158,6 +160,7 @@ export const defaultConfig: Config = Object.freeze({
   treeDepth: 3,
   useLocalStorage: true,
   history: false,
+  windowing: 300,
   allowChoose: true,
   allowChooseMultiple: true,
   allowInvertSelection: true,
