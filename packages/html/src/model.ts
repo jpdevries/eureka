@@ -54,7 +54,15 @@ export interface Ctx {
    * (`<tr id data-eureka-keep>`) for rows whose markup is unchanged, which the morph leaves untouched.
    */
   rowMemo?: RowMemo;
+  /** Level 1+: a windowed listing (10 PERF-12b): only these item ranges are rendered, with spacer rows between them. */
+  window?: ListingWindow;
 }
+/**
+ * The rows of a windowed listing (02 HTML-60b). `ranges` are [start, end) indexes into the visible items, in order;
+ * `spacers[k]` is the block size in px of the spacer before `ranges[k]`, and the last entry the one after the last range,
+ * so there is always one more spacer than ranges. A spacer of 0 is left out.
+ */
+export interface ListingWindow { ranges: ReadonlyArray<readonly [number, number]>; spacers: readonly number[] }
 export interface RowMemo { previous: ReadonlyMap<string, string>; next: Map<string, string> }
 
 export interface PageInput {

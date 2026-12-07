@@ -56,7 +56,39 @@ nothing for the first. Eureka 1.x had workers; Eureka 2.0 had neither.
 - **PERF-12** If the budgets below are not met with containment alone at
   5,000 items, the implementation MAY window the listing (render only
   rows near the viewport). Windowing MUST keep the roving tabindex and
-  the "{n} items" count announced to assistive technology.
+  the "{n} items" count announced to assistive technology. Containment
+  alone missed them by 7× to 50× (measured 2026-12-05), so the reference
+  element windows, as PERF-12a..12e describe.
+- **PERF-12a** At Level 1+, a listing with more items than `windowing`
+  (01, default 300) is windowed in the table, list, thumb and grid
+  modes. Level 0 is never windowed, and neither is masonry: its column
+  fallback flows DOM order down each column, so a slice would reshuffle
+  the columns as it moved. A masonry listing over the threshold renders
+  every row as before.
+- **PERF-12b** The visible items are cut into fixed blocks of B items,
+  B a multiple of the items per drawn line (1 in table and list, the
+  measured column count in thumb and grid), so a block always starts a
+  line. The DOM holds whole blocks: those within one viewport above or
+  below what is in view, plus the block of the roving item (the focused
+  item, else the first; 02 HTML-63) and its neighbouring blocks, so the
+  tab stop and every arrow-key neighbour are real rows. Each gap between
+  rendered blocks is one spacer row, `<tr class="eureka__spacer"
+  aria-hidden="true">`, whose block size is the measured height of the
+  blocks it stands for, or the average measured block height until they
+  have been drawn. Rendered rows drop `content-visibility: auto`
+  (04 LAY-50), so what is measured is real.
+- **PERF-12c** The table carries `aria-rowcount` (items plus the header
+  row) and every row `aria-rowindex` (its position plus one for the
+  header), so assistive technology reports the full listing. The
+  caption's "{n} items" counts all items (02 HTML-60). Home and End, and
+  a linked or newly focused item, render the target's block first and
+  then focus it (05 KEY-B1).
+- **PERF-12d** Moving the window never moves what is on screen: the
+  element keeps the first visible row where it was, correcting the
+  scroll position by any change in the height above it.
+- **PERF-12e** Find in page only searches rendered rows; the filter
+  (02 HTML-40) searches all of them. Hosts that need every row in the
+  DOM set `windowing: false`.
 
 ## 4. Budgets
 
@@ -82,9 +114,14 @@ measures PERF-20..27 this way and records the numbers in
 entry of one interaction. PERF-24 scrolls the listing's scroller at
 2,500 px/s for 5 s and times every animation frame. Until there is a
 listing cache (PERF-05), PERF-23's warm load is the server-rendered page,
-whose state is embedded; the clock starts when the element bundle runs
-(after its download and the document's parse) and stops at the first
-`eureka-statechange`.
+whose state is embedded; the clock starts when the element bundle has
+run (the element is defined at the end of its module) and stops at the
+first `eureka-statechange`. The time the browser spends on the
+server-rendered page before that is recorded beside it, not counted.
+Timing budgets are asserted when the run asks for it (`PERF_ENFORCE=1`
+at 4×, as `npm run perf:v3` does); shared CI runners are about twice as
+slow as a developer machine and noisy, so the suite's default run records
+the timings and asserts only the sizes.
 
 The fixture server will grow a `?count=` option on the listing endpoint
 to generate the `large` fixture on the fly.

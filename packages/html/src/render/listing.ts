@@ -50,6 +50,26 @@ function memoRow(ctx: Ctx, f: FileEntry, i: number): Raw {
   return raw(markup);
 }
 
+/** A spacer row standing in for blocks that are not rendered (02 HTML-60b); keyed by its position so the morph keeps it. */
+function spacer(ctx: Ctx, k: number, size: number | undefined): Raw {
+  if (!size || size <= 0) return html``;
+  return html`<tr class="eureka__spacer" id="${ctx.ids.id(`spacer-${k}`)}" aria-hidden="true" style="block-size: ${Math.round(size)}px"></tr>`;
+}
+
+/** The rows: every item, or with a window (10 PERF-12b) only its ranges, each preceded by a spacer, and one spacer after. */
+function bodyRows(ctx: Ctx, items: ReturnType<typeof selectVisibleItems>): Raw[] {
+  const one = (it: (typeof items)[number], i: number): Raw => (isFile(it) ? memoRow(ctx, it, i) : folderRow(ctx, it as FolderEntry, i));
+  const win = ctx.level > 0 ? ctx.window : undefined;
+  if (!win) return items.map(one);
+  const out: Raw[] = [];
+  win.ranges.forEach(([start, end], k) => {
+    out.push(spacer(ctx, k, win.spacers[k]));
+    for (let i = Math.max(0, start); i < Math.min(end, items.length); i++) out.push(one(items[i]!, i));
+  });
+  out.push(spacer(ctx, win.ranges.length, win.spacers[win.ranges.length]));
+  return out;
+}
+
 export function listing(ctx: Ctx): Raw {
   const { state, t, ids, level } = ctx;
   const files = selectVisibleFiles(state);
@@ -60,9 +80,10 @@ export function listing(ctx: Ctx): Raw {
   // switch to focus mode on a grid, so the arrow keys reach the browser instead of the virtual cursor.
   const grid = level > 0 ? raw(` role="grid" aria-describedby="${ids.id('listing-help')}"${multiple ? ' aria-multiselectable="true"' : ''}`) : '';
   const help = level > 0 ? html`<p class="visually-hidden" id="${ids.id('listing-help')}">${t(TILE_MODES.has(state.view.mode) ? 'listing.instructionsTiles' : 'listing.instructions')}</p>` : '';
-  return html`${help}<table class="eureka__table" id="${ids.id('table')}" data-count="${files.length}"${grid}>
+  const windowed = level > 0 && !!ctx.window && items.length > 0;
+  return html`${help}<table class="eureka__table" id="${ids.id('table')}" data-count="${files.length}"${grid}${windowed ? attr('aria-rowcount', items.length + 1) : ''}>
     <caption class="visually-hidden" id="${ids.id('caption')}">${t('listing.caption', { cd: state.listing.path })}, ${t('listing.count', { n: files.length })}</caption>
     ${header(ctx)}
-    <tbody class="${classes({ empty: items.length === 0 })}">${items.length ? items.map((it, i) => (isFile(it) ? memoRow(ctx, it, i) : folderRow(ctx, it as FolderEntry, i))) : emptyState(ctx, colSpan)}</tbody>
+    <tbody class="${classes({ empty: items.length === 0, eureka__windowed: windowed })}">${items.length ? bodyRows(ctx, items) : emptyState(ctx, colSpan)}</tbody>
   </table>`;
 }

@@ -30,6 +30,10 @@ export interface EurekaBrowserAttributes {
   treeDepth?: number;
   /** Keep the location in the page URL (`?source=&path=`, the focused row as the fragment) and walk folders with Back (07 STATE-53). */
   history?: boolean;
+  /** Above this many items, render only the rows near the viewport (spec 10 PERF-12a). Default 300. */
+  windowing?: number;
+  /** Render every row however long the listing (spec 10 PERF-12e). */
+  noWindowing?: boolean;
   noStorage?: boolean;
   noUploads?: boolean;
   noDnd?: boolean;

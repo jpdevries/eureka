@@ -8,7 +8,7 @@
     "test": "playwright test",
     "test:v2": "CONFORMANCE_TARGET=v2 playwright test",
     "test:v3": "CONFORMANCE_TARGET=v3 PORT=3103 playwright test",
-    "perf:v3": "CONFORMANCE_TARGET=v3 PORT=3103 playwright test --project=perf",
+    "perf:v3": "PERF_ENFORCE=1 CONFORMANCE_TARGET=v3 PORT=3103 playwright test --project=perf",
     "test:headed": "playwright test --headed --project=enhanced",
     "report": "playwright show-report results/html",
     "server": "node fixture-server.mjs --port 3101 --static ../../client/build --nojs ../fixtures/snapshots/v2-nojs-table.html",

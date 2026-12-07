@@ -184,7 +184,10 @@ column), `media`, `name`, `actions`, `dimensions`, `file-size`,
   `contain-intrinsic-block-size` equal to the row's typical height for
   the current mode, so off-screen rows cost no layout or paint. Images
   are `loading="lazy"` and `decoding="async"` (02 HTML-66). See 10 for
-  budgets.
+  budgets. A windowed listing (10 PERF-12b) renders only rows near the
+  viewport and turns containment off on them, so their heights can be
+  measured; a spacer row (02 HTML-60b) spans the whole line in the thumb
+  and grid modes.
 - **LAY-51** Media cells reserve their space before the picture arrives,
   so loading never shifts the listing. An `<img>` carries `width` and
   `height` from the entry's `dimensions` (02 HTML-66), which gives the

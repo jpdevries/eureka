@@ -18,6 +18,10 @@
   .eureka__table td, .eureka__table th { padding: 0.25rem 0.5rem; min-inline-size: 0; overflow-wrap: anywhere; }
   .eureka__table td.eureka__td-media { display: flex; align-items: center; gap: 0.5rem; min-block-size: 2rem; background: var(--media-cell-background); }
   .eureka__table tbody > tr { border-block-end: var(--border-width) var(--border-style) var(--border-color); content-visibility: auto; contain-intrinsic-block-size: auto 4rem; }
+  /* A windowed listing (10 PERF-12b): rendered rows are measured, so no containment. The element keeps the view in place when the
+     window moves (PERF-12d); native scroll anchoring stays on for what it cannot see, such as a picture loading above the view. */
+  .eureka__table > tbody.eureka__windowed > tr { content-visibility: visible; }
+  .eureka .eureka__table > tbody.eureka__windowed > tr.eureka__spacer { display: block; flex: 0 0 100%; inline-size: 100%; max-inline-size: none; padding: 0; margin: 0; border: 0; }
   .eureka__table tbody > tr:focus-within .eureka__td-filename, .eureka__focused-media-item .eureka__td-filename { font-weight: 700; }
   .eureka__table tbody > tr:target .eureka__td-media > * { outline: 3px solid #32ab9a; }
 

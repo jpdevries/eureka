@@ -874,11 +874,11 @@ Taken on 2026-11-01:
   repository links point at `mrktps/eureka`, where the repository is
   moving; GitHub redirects the old address after the transfer.
 - Not done: the first actual publish, the pointer-driven crop marquee, a
-  host-supplied API client (STATE-51), windowing, the PERF-25 decision,
+  host-supplied API client (STATE-51), the PERF-25 decision,
   live verification of the WebDAV driver against a real Nextcloud, and the
   React demo bundle is 100 kB gzip because it carries React itself. (Drive
   and R2 have since run live: the NASA folder and the pantry bucket. The
-  PERF-20..24 measurements now exist, below.)
+  PERF-20..24 measurements now exist, and windowing has landed, below.)
 
 ### Performance measured (2026-12-05)
 
@@ -886,11 +886,13 @@ Taken on 2026-11-01:
 project (`npm run perf:v3` in `spec/conformance`, and part of
 `conformance:v3`, so CI runs it). It measures spec 10 §4 with the `large`
 fixture on Chromium throttled 4× through the DevTools protocol, writes
-`results/perf.json`, which CI keeps as the `perf-budgets` artifact, and
-asserts each budget. The budgets missed today are expected failures with
-the reason beside them, so the suite stays green and a fix that meets one
-shows up as an unexpected pass. `PERF_THROTTLE=1` records an unthrottled
-baseline without asserting. How it measures: long tasks and Event Timing
+`results/perf.json`, which CI keeps as the `perf-budgets` artifact. Sizes
+are always asserted; timings only with `PERF_ENFORCE=1` (`npm run perf:v3`
+sets it), because CI runners are about twice as slow as this machine and
+noisy (the first CI run measured PERF-20 at 4,345 ms against 2,337 here).
+Where asserted, the budgets missed today are expected failures with the
+reason beside them, so a fix that meets one shows up as an unexpected
+pass. `PERF_THROTTLE=1` records an unthrottled baseline without asserting. How it measures: long tasks and Event Timing
 from observers installed before any page script, so INP is the longest
 event of an interaction. Waits read the element's `state` rather than
 Playwright role queries, because those walk 570,000 nodes on the page's
@@ -902,7 +904,7 @@ own main thread. Scrolling moves the listing's scroller at 2,500 px/s for
 | PERF-20 longest task loading 5,000 items | 2,337 ms (one task) | 549 ms | 50 ms |
 | PERF-21 worst filter keystroke, to next paint | 712 ms | 200 ms | 200 ms |
 | PERF-22 sort column change, to next paint | 1,496 ms | 368 ms | 200 ms |
-| PERF-23 warm load, script running to first render | 2,713 ms | 716 ms | 100 ms |
+| PERF-23 warm load, script running to first render | 2,713 ms (from the bundle's download; see below) | 716 ms | 100 ms |
 | PERF-24 grid scroll, frames over 32 ms in 5 s | 11 of 14 (worst 1,000 ms) | 34 of 51 (worst 250 ms) | none |
 | PERF-25 element + worker, gzip | 45.9 + 8.8 = 54.6 kB (filter chunk 3.2 kB apart) | | 30 kB |
 | PERF-26 stylesheet, gzip | 11.7 kB | | 12 kB |
@@ -953,6 +955,53 @@ What the numbers decide (recommendations, each awaiting a go-ahead):
    rendering, not the network; prefetching a listing would only start
    that render sooner. Revisit after windowing, when a folder change is
    cheap enough for network time to matter.
+
+### Windowing landed (2026-12-06)
+
+Spec 10 PERF-12a..e, 02 HTML-60b, 01 `windowing` (default 300, attribute
+`windowing`/`no-windowing`, React `windowing`/`noWindowing`). Above the
+threshold, at Level 1+, in every mode but masonry, the element renders
+whole blocks of 24 items (rounded up to whole lines in thumb and grid):
+those within a viewport of the view, plus the roving item's block and its
+neighbours, so the tab stop and every arrow-key neighbour are real rows.
+Spacer rows stand in for the rest at their measured height (the average
+until drawn). The table carries `aria-rowcount` and rows `aria-rowindex`;
+the caption still counts every item. Home, End, a linked row and a renamed
+row render their block before taking focus. When the window moves, the
+element puts the focused row, or else the first row in view, back where it
+was. Native scroll anchoring stays on for what the element cannot see,
+such as a picture loading above the view. Masonry is not windowed: its
+column fallback flows DOM order down each column, so a slice would
+reshuffle the columns. The work is in `packages/element/src/window.ts`.
+
+| Budget | Before, 4× | Windowed, 4× | Windowed, 1× | Limit |
+|---|---|---|---|---|
+| PERF-20 longest task loading 5,000 items | 2,337 ms | 162 ms | none over 50 ms | 50 ms |
+| PERF-21 worst filter keystroke | 712 ms | 200 ms (within) | 80 ms | 200 ms |
+| PERF-22 sort column change | 1,496 ms | 264 ms | 96 ms | 200 ms |
+| PERF-23 warm load, bundle run to first render | | 264 ms | 64 ms | 100 ms |
+| PERF-24 worst grid frame, 5 s at 2,500 px/s | 1,000 ms | 200 ms (14 of 238 over 32 ms, p95 33 ms) | 50 ms | 32 ms |
+| PERF-25 element + worker, gzip | 54.6 kB | 57.2 kB | | 30 kB |
+
+PERF-23 now starts when the bundle has run rather than when it arrived.
+Measured the old way it was 811 ms, of which 549 ms was the browser on
+the 5,000-row server page before the script ran, which the element cannot
+change. Unthrottled, loading `large` is 134 ms of main-thread work in all
+(from 1,112) and 61,000 nodes (from 570,000). The real grid is about
+630,000 px tall; the 150,000 px measured before windowing was
+`content-visibility` placeholders.
+
+What still misses at 4×, and what would bring it in:
+
+- **PERF-20, PERF-22:** the main thread still receives all 5,000 records
+  from the worker (structured clone, about 55 ms unthrottled) and sorts
+  and filters them itself. PERF-02 says the worker answers with an order;
+  the renderer should use it.
+- **PERF-23:** hydration parses and normalises the 5,000 embedded entries
+  on the main thread. Records could be built lazily for the rendered rows.
+- **PERF-24:** a frame that adds a block parses and lays out 24 rows.
+  Smaller blocks in the tile modes, or lighter rows (the row toolbar only
+  for the focused or hovered row), would bring the worst frame down.
 
 ### 3.0 preview formats (planned)
 

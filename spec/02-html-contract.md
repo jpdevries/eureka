@@ -232,6 +232,11 @@ DOM order is the reading order and the tab order.
   rather than the virtual cursor, and the description tells first-time
   keyboard users what to press. (An earlier draft forbade `role="grid"`
   because v2 set it without arrow-key navigation; v3 has the navigation.)
+- **HTML-60b** A windowed listing (10 PERF-12a) adds `aria-rowcount` to
+  the table and `aria-rowindex` to each row, and stands spacer rows
+  (`<tr class="eureka__spacer" aria-hidden="true">`, no cells, an inline
+  `block-size`) in for the blocks that are not rendered. Spacers carry no
+  `data-path`, so nothing that walks the rows counts them.
 - **HTML-61** `<thead>` has one row of `<th scope="col">`: Media, Name,
   Actions (visually hidden), Dimensions, File Size, Edited On. In multiple
   choice mode a leading "Choose" column (visually-hidden text) is added;

@@ -58,7 +58,9 @@ around it.
   WAI-ARIA grid pattern, so the listing is exposed as a grid at Level 1+
   (HTML-60) and carries a one-sentence description of these keys. v2 gave
   every row `tabindex="0"`; v3 trades Tab-per-row for the arrow keys so a
-  5,000-item listing stays one stop.
+  5,000-item listing stays one stop. In a windowed listing (10 PERF-12)
+  Home and End reach the first and last item even when their rows are not
+  rendered yet: the element renders that block, then focuses the row.
 - **KEY-B1a** In the thumb, grid and masonry modes the rows are drawn
   in two dimensions, so all four arrow keys move, by what is drawn
   rather than by DOM order: ArrowUp/ArrowDown (KEY-25/26) to the nearest

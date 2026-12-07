@@ -4,12 +4,13 @@
 // re-renders the instance markup from state through a keyed morph, so focus,
 // scroll position and media playback survive updates.
 import {
-  ancestors, basename, buildDisplayRecord, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, splitSourcePath, VIEW_MODES,
+  ancestors, basename, buildDisplayRecord, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
   type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@mrktps/eureka-core';
-import { createIds, instance, type Ctx, type Ids } from '@mrktps/eureka-html';
+import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@mrktps/eureka-html';
 import { ATTRIBUTES, buildConfig } from './config.js';
 import { fragmentFrom, morphChildren } from './morph.js';
+import { ListingWindower, type Anchor } from './window.js';
 
 interface Hydrated {
   location?: 'requested' | 'default';
@@ -83,6 +84,13 @@ export class EurekaBrowser extends HTMLElement {
   #storage: Storage | null = null;
   #restartQueued = false;
   #rowMarkup = new Map<string, string>(); // last rendered row markup by path (PERF-11)
+  #windower = new ListingWindower(this); // 10 PERF-12a..e
+  #winAnchor: Anchor | null = null; // the first row in view before a window move, put back after (PERF-12d)
+  #winReveal: string | null = null; // a row about to be focused or shown that the window must render (PERF-12c)
+  #winFrame = 0;
+  #winReplans = 0; // re-plans since the last scroll, so measuring can never loop
+  #winWidth = 0;
+  #sizeObserver: ResizeObserver | null = null;
 
   constructor() {
     super();
@@ -142,6 +150,9 @@ export class EurekaBrowser extends HTMLElement {
   #teardown(): void {
     this.#thumbObserver?.disconnect(); this.#thumbObserver = null;
     this.#chooseBarObserver?.disconnect(); this.#chooseBarObserver = null; this.#chooseBar = null;
+    this.#sizeObserver?.disconnect(); this.#sizeObserver = null;
+    if (this.#winFrame) { cancelAnimationFrame(this.#winFrame); this.#winFrame = 0; }
+    this.#windower.off();
     for (const url of this.#textThumbs.values()) URL.revokeObjectURL(url);
     this.#textThumbs.clear(); this.#thumbPending.clear();
     this.#contextDismiss?.abort(); this.#contextDismiss = null; this.#contextTarget = null;
@@ -299,7 +310,8 @@ export class EurekaBrowser extends HTMLElement {
     if (!this.#started) return;
     const state = this.#store.getState();
     const next = new Map<string, string>();
-    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, keymap: this.#keymap, actions: this.#hostActions, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
+    const listingWindow = this.#planWindow(state);
+    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
     this.#rowMarkup = next;
@@ -311,7 +323,49 @@ export class EurekaBrowser extends HTMLElement {
     for (const img of this.querySelectorAll<HTMLImageElement>('.eureka__td-media img:not(.eureka__loaded)')) if (img.complete && img.naturalWidth > 0) img.classList.add('eureka__loaded');
   }
 
+  /**
+   * The rows to render (10 PERF-12a..e): undefined renders every row; otherwise the windower plans blocks around what is
+   * in view and the pinned rows, and records where the first visible row is so the move can be undone on screen.
+   */
+  #planWindow(state: State): ListingWindow | undefined {
+    const items = selectVisibleItems(state);
+    const limit = this.#config.windowing;
+    if (limit === false || items.length <= limit || state.view.mode === 'masonry') { this.#windower.off(); return undefined; }
+    const at = (path: string | null): number => (path === null ? -1 : items.findIndex((it) => it.path === path));
+    const pins = [Math.max(0, at(state.selection.focused))];
+    for (const p of [this.#winReveal, this.#contextTarget]) { const i = at(p); if (i >= 0) pins.push(i); }
+    const v = state.view;
+    const input = { key: `${v.mode}|${v.chooseMode}|${state.listing.source}|${state.listing.path}`, mode: v.mode, items, list: [state.listing.entries, v.filter, v.sort.by, v.sort.dir], pins };
+    this.#winAnchor = this.#windower.sameList(input) ? this.#windower.capture() : null;
+    return this.#windower.plan(input);
+  }
+
+  /** After a render: put the view back, measure what was drawn, and plan again if the window should move. */
+  #settleWindow(): void {
+    if (!this.#windower.active) return;
+    this.#windower.restore(this.#winAnchor); this.#winAnchor = null;
+    this.#sizeObserver ??= new ResizeObserver(() => {
+      const w = Math.round(this.getBoundingClientRect().width);
+      if (w === this.#winWidth) return;
+      this.#winWidth = w; this.#windower.invalidate(); this.#winReplans = 0; this.#queueWindow(true);
+    });
+    if (!this.#winWidth) { this.#winWidth = Math.round(this.getBoundingClientRect().width); this.#sizeObserver.observe(this); }
+    const relaid = this.#windower.measure();
+    if (relaid || this.#windower.stale()) this.#queueWindow(relaid);
+  }
+
+  /** Re-render on the next frame when the window wants other blocks (scroll, resize, a measurement that moved things). */
+  #queueWindow(force = false): void {
+    if (this.#winFrame || !this.#windower.active) return;
+    this.#winFrame = requestAnimationFrame(() => {
+      this.#winFrame = 0;
+      if (!this.#started || !this.#windower.active || this.#winReplans > 8) return;
+      if (force || this.#windower.stale()) { this.#winReplans++; this.#render(); }
+    });
+  }
+
   #afterRender(state: State): void {
+    this.#settleWindow();
     this.#applyKeyboard();
     this.#markLoadedMedia();
     this.#syncAnimations();
@@ -371,6 +425,7 @@ export class EurekaBrowser extends HTMLElement {
     on('paste', (e) => this.#onPaste(e));
     on('load', (e) => { const t = e.target; if (t instanceof HTMLImageElement && t.closest('.eureka__td-media')) t.classList.add('eureka__loaded'); }, { capture: true }); // the skeleton tone goes once the picture paints (04 LAY-51)
     document.addEventListener('fullscreenchange', () => this.#onFullscreenChange(), { signal });
+    document.addEventListener('scroll', () => { if (this.#windower.active) { this.#winReplans = 0; this.#queueWindow(); } }, { capture: true, passive: true, signal }); // 10 PERF-12b: the listing body or the page
     if (this.#historyOn) window.addEventListener('popstate', () => void this.#onPopState(), { signal }); // 07 STATE-53
   }
 
@@ -584,8 +639,8 @@ export class EurekaBrowser extends HTMLElement {
       case 'previousRow': handled = this.#focusRow(tiles && row ? this.#tileNeighbour(row, rows, 'up') : rows[index - 1]); break;
       case 'itemRight': handled = tiles && !!row && target === row && this.#focusRow(this.#tileNeighbour(row, rows, 'right')); break;
       case 'itemLeft': handled = tiles && !!row && target === row && this.#focusRow(this.#tileNeighbour(row, rows, 'left')); break;
-      case 'firstRow': handled = this.#focusRow(rows[0]); break;
-      case 'lastRow': handled = this.#focusRow(rows[rows.length - 1]); break;
+      case 'firstRow': handled = this.#focusEdge(rows, 'first'); break;
+      case 'lastRow': handled = this.#focusEdge(rows, 'last'); break;
       default: { const host = hostIdOf(m.binding.action); handled = host !== null && !!row && (target === row || !!toolbar) && this.#runHostAction(host, row.dataset.path); } // 05 KEY-A1a
     }
     if (handled) { e.preventDefault(); e.stopPropagation(); }
@@ -619,6 +674,30 @@ export class EurekaBrowser extends HTMLElement {
       if (score[0]! < bestScore[0]! || (score[0] === bestScore[0] && score[1]! < bestScore[1]!)) { best = row; bestScore = score; }
     }
     return best;
+  }
+
+  /** Home/End (05 KEY-B1): the first or last item, which in a windowed listing may need its block rendered first (10 PERF-12c). */
+  #focusEdge(rows: HTMLTableRowElement[], edge: 'first' | 'last'): boolean {
+    if (!this.#windower.active) return this.#focusRow(edge === 'first' ? rows[0] : rows[rows.length - 1]);
+    const items = selectVisibleItems(this.#store.getState());
+    const item = edge === 'first' ? items[0] : items[items.length - 1];
+    if (!item) return false;
+    const row = this.#rowFor(item.path);
+    if (row) return this.#focusRow(row);
+    this.#revealRow(item.path, true);
+    return true;
+  }
+
+  /** Render a row that may be outside the window, then focus it or just scroll it into view (10 PERF-12c). */
+  #revealRow(path: string, focus: boolean): void {
+    this.#winReveal = path;
+    if (focus) this.#store.dispatch({ type: 'selection/focus', path });
+    this.#focusNext = () => {
+      const row = this.#rowFor(path);
+      if (row) { this.#winReveal = null; row.scrollIntoView({ block: 'nearest' }); }
+      return focus ? row : null;
+    };
+    this.#queueRender();
   }
 
   #focusRow(row: HTMLTableRowElement | undefined): boolean {
@@ -1033,6 +1112,7 @@ export class EurekaBrowser extends HTMLElement {
   }
   async #loadDirectory(source: SourceId, path: string): Promise<void> {
     const p = normalizePath(path);
+    this.#winReveal = null;
     this.#store.dispatch({ type: 'directory/navigate', source, path: p });
     const requestId = this.#store.getState().listing.requestId;
     this.dispatchEvent(new CustomEvent('eureka-navigate', { detail: { source, path: p }, bubbles: true }));
@@ -1098,13 +1178,13 @@ export class EurekaBrowser extends HTMLElement {
     const l = this.#store.getState().listing;
     if (id === null || (l.status !== 'ready' && l.status !== 'error')) return;
     this.#urlItem = null;
-    const row = l.status === 'ready' ? this.querySelector<HTMLElement>(`#${CSS.escape(id)}`)?.closest<HTMLTableRowElement>('tr[data-path]') : null;
-    const path = row?.dataset.path;
-    if (!row || !path) return;
+    // from the items, not the DOM: in a windowed listing the linked row may not be rendered yet (10 PERF-12c)
+    const item = l.status === 'ready' ? selectVisibleItems(this.#store.getState()).find((it) => this.#ids.item('row', basename(it.path)) === id) : undefined;
+    const path = item?.path;
+    if (!path) return;
     this.#store.dispatch({ type: 'selection/focus', path });
     const active = document.activeElement;
-    if (!active || active === document.body || this.contains(active)) this.#focusNext = () => this.#rowFor(path);
-    else row.scrollIntoView({ block: 'nearest' });
+    this.#revealRow(path, !active || active === document.body || this.contains(active));
   }
   /** Writes the location: a new folder pushes once its listing has arrived; the first location and focus moves replace (debounced). */
   #syncUrl(): void {
@@ -1197,6 +1277,7 @@ export class EurekaBrowser extends HTMLElement {
       this.#store.dispatch({ type: 'items/renamed', from: path, to, entries: result.entries });
       this.#store.dispatch({ type: 'listing/records', records: result.records });
       this.#notify(this.#t('renamed.item', { from: basename(path), to: name }));
+      this.#winReveal = to; // the renamed row may sort outside the window (10 PERF-12c)
       this.#focusNext = () => this.#rows().find((r) => r.dataset.path === to) ?? null; // KEY-B4
     } catch (err) {
       this.#store.dispatch({ type: 'items/renameFailed', error: errorMessage(err) });
