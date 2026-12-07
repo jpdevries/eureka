@@ -106,6 +106,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `callbacks.close()` | optional | Cancel button |
 | `handlers.createFile(sourceId, cd)` | optional | Returns `{href, target, onClick?}` for a "Create File" affordance |
 | `actions` | `[]` | Host-defined actions on rows and the choose bar (CON-12a); Level 1+ only |
+| `altText` | `false` | Alt text suggestions (CON-12b): `true` or an options object turns them on; Level 1+ only |
 | `api` | REST client | Optional adapter replacing the REST calls (07 §7); supersedes v2 "decorated actions" |
 
 - **CON-04** A source MAY declare `capabilities` (`upload`,
@@ -167,3 +168,27 @@ defaults live in `schema/config.json`; the table is the human index.
   action: activating one needs script on the host page anyway, and a
   form post would need a server-side registry this spec does not
   define (03).
+- **CON-12b** Alt text suggestions (Level 1+ only, off by default).
+  With `altText` set to `true` (the `alt-text` attribute) or an object,
+  the instance offers to draft alternative text for images: a model
+  writes a draft, a person reviews it, and only the person's Save
+  changes anything (02 HTML-93, 07 STATE-50b). Drafts are never saved,
+  shown as an item's `alt`, or announced as fact on their own. The
+  object's fields: `backend` (`'auto'`, default, or `'prompt-api'`, the
+  browser's on-device model; or the host's own, a function
+  `(image: Blob, context, { signal }) => Promise<string>` or an object
+  implementing `availability()`, `describe()` and optionally
+  `prepare()`), `concurrency` (1), `maxLength` (125, a target the
+  prompt and the dialog's counter use, not a hard cut), `language`
+  (the instance locale), `systemPrompt`, `maxImageSize` (768, the long
+  edge a picture is scaled to before inference), `minImageSize` (48),
+  `cache` (`get`/`set`, default in memory), `shouldGenerate(entry)` and
+  `getContext(entry)`. A JSON configuration can carry every field but
+  the functions. An invalid field is dropped with a console warning;
+  an unknown or unavailable `backend` turns the feature off with a
+  warning rather than falling back to another backend, so a host never
+  sends pictures somewhere it did not choose. When no backend can run
+  in the visitor's browser the feature is absent: no control, no
+  dialog, no message. Saving needs the host: Save is offered only with
+  `callbacks.altAccept`; without it the dialog offers Copy. The
+  feature's code ships as its own chunk (10 PERF-29).

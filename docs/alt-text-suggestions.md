@@ -1,7 +1,8 @@
 # Alt text suggestions: design
 
-Status: proposal, 2026-12-06. Nothing here is implemented yet. Once it is
-agreed, the normative parts move into the spec with requirement ids (see §11).
+Status: Phase 1 implemented, 2026-12-07 (§12). The normative parts are in the
+spec as 01 CON-12b, 02 HTML-68b and HTML-93, 06 A11Y-20a, 07 STATE-50b and
+10 PERF-29. Where Phase 1 differs from this proposal, §12 says so.
 
 An opt-in feature that drafts alt text for images in the listing. By
 default the draft is written on the device, so the image never leaves the
@@ -291,8 +292,10 @@ like rename (STATE-21):
    offers **Copy** instead, and its intro says the source can't store alt text.
    Eureka never pretends to have saved something.
 
-**Reject** (Dismiss, Escape, or **Regenerate**) fires `eureka-alt-reject` and
-drops the draft from the cache, so Regenerate really writes a new one.
+**Reject** (Cancel, Escape, or **Suggest again**) fires `eureka-alt-reject`.
+Suggest again also drops the draft from the cache, so it really writes a new
+one. Cancel and Escape keep it, so reopening the dialog doesn't run the model
+again.
 
 **Decorative** is the person's choice only. The model is never asked whether an
 image is decorative, and a draft never proposes `''`.
@@ -520,14 +523,41 @@ sends images nowhere. Drafts are kept in memory unless the host supplies a
    - The activation rule is settled, and prompt v2 is adopted.
    - The spike measured one Mac only; Windows and lower-end hardware are still
      open.
-2. **Phase 1:**
+2. **Phase 1: done (2026-12-07).**
    - core `alt/` modules and tests;
-   - the stub and chunk;
+   - the stub and the `eureka-alt.js` chunk;
    - the `manual` trigger;
    - the `prompt-api` and `custom` backends;
    - the dialog, accept via the host, and the A11Y-20 amendment;
-   - the spec text, README and privacy table.
-3. **Phase 2:** the `select` and `visible` triggers, the Transformers worker
-   backend, the cache adapter, and the React props.
+   - the spec text, README, privacy table and React props.
+
+   Verified with Gemini Nano in Chrome 157: the first draft after a page
+   load took 16.5 s while Chrome loaded the model; later drafts took 2.2 s.
+
+   Where it differs from this proposal:
+   - **Save needs `callbacks.altAccept`.** A host that only listens to
+     `eureka-alt-accept` gets Copy. The element cannot tell in advance
+     whether a listener will save. React's `onAltAccept` becomes
+     `callbacks.altAccept`.
+   - **Closing with an unsaved draft** fires `eureka-alt-reject` but keeps the
+     draft cached, so reopening doesn't write it again. Only Suggest again
+     drops it.
+   - **Option validation runs in the chunk**, not the element bundle. The
+     element only checks that `altText` is truthy. The element bundle grew
+     3.6 kB gzip, mostly messages and dialog markup; the chunk is 5.1 kB gzip.
+   - **Languages outside `en es de fr ja` make the Prompt API unavailable**,
+     so the feature stays hidden. It does not fall back to English drafts.
+   - **No keyboard shortcut yet.** The action is in the row toolbar and menu,
+     which the keyboard reaches.
+   - **No "draft ready" badge yet.** It only matters once drafts are written
+     without opening the dialog (Phase 2).
+3. **Phase 2:**
+   - the `select` and `visible` triggers, with the "draft ready" badge;
+   - the Transformers.js worker backend;
+   - a keymap binding;
+   - warming the Prompt API session when the person shows intent (focus on
+     the action), to hide the 16 s first-draft warm-up.
+
+   The cache adapter and React props shipped in Phase 1.
 4. **Phase 3 (a separate spec change):** the `alt` capability, `api.setAlt`,
    a REST route, and server-node sidecar storage.

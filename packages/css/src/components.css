@@ -121,6 +121,19 @@
   .eureka__folder-picker__item { display: flex; align-items: center; gap: 0.4rem; padding-inline-start: calc(var(--depth, 0) * 1.25rem); min-block-size: 24px; } /* WCAG 2.5.8 */
   .eureka__folder-picker__item input { margin: 0; flex: none; accent-color: var(--active); }
   .eureka__folder-picker__item input:disabled + label { color: var(--subtle); }
+  /* Alt text (02 HTML-93): the picture, small and whole; the draft field full width; hints and counter quieter */
+  .eureka__alt-preview { display: grid; place-items: center; background: var(--very-subtle); border-radius: 0.25rem; padding: 0.25rem; }
+  .eureka__alt-preview :is(img, picture, object, video) { max-inline-size: 100%; max-block-size: min(14rem, 30vh); inline-size: auto; block-size: auto; object-fit: contain; }
+  .eureka__modal-panel textarea { inline-size: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
+  .eureka__modal-panel textarea[aria-busy="true"] { opacity: 0.6; }
+  .eureka__alt-current, .eureka__alt-remote { margin: 0; }
+  .eureka__alt-hint, .eureka__alt-count { margin: 0; color: var(--subtle); font-size: 0.875em; }
+  .eureka__alt-count--over { color: var(--dangerous); }
+  .eureka__alt-status { margin: 0; min-block-size: 1.45em; } /* reserved, so the buttons do not jump when it fills */
+  .eureka__alt-error { margin: 0; color: var(--dangerous); }
+  .eureka__alt-consent { display: grid; gap: 0.5rem; }
+  .eureka__alt-consent p { margin: 0; }
+  .eureka__alt-consent progress { inline-size: 100%; }
   /* Drag to move (02 HTML-91b): the folder a dragged row would land in */
   .eureka .eureka__drop-target { outline: 2px dashed var(--active); outline-offset: -2px; background: color-mix(in srgb, var(--active) 12%, transparent); }
   .eureka .eureka__row[draggable="true"] { -webkit-user-drag: element; }

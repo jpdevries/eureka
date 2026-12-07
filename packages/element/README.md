@@ -94,6 +94,63 @@ el.actions = [{
 }];
 ```
 
+### Alt text suggestions
+
+Opt-in (01 CON-12b). Image rows get a "Suggest alt text" action. It opens a
+dialog where a model drafts alt text and a person reviews it, edits it,
+marks the picture as decorative, or discards it (02 HTML-93). **A draft is
+never saved on its own**: only Save changes anything. Saving is your job,
+because the REST API has no write for `alt` yet. Save appears only when you
+pass `callbacks.altAccept`; without it, the dialog offers Copy.
+
+```js
+el.config = {
+  altText: true, // or { backend, maxLength, language, systemPrompt, shouldGenerate, getContext, cache, … }
+  callbacks: {
+    // return a promise: the dialog waits, and shows the error if it rejects
+    altAccept: (entry, text, { decorative }) => myCms.setAlt(entry.path, text)
+  }
+};
+```
+
+**Backends:**
+
+- **`'auto'` / `'prompt-api'`** (the default): Chrome's built-in Gemini Nano
+  through the Prompt API. It runs on the device and needs desktop Chrome 148+
+  on supported hardware.
+  - Output languages: `en es de fr ja`.
+  - The first use asks before Chrome downloads the model.
+  - A cross-origin iframe needs `allow="language-model"`.
+  - Where it can't run, the feature isn't shown at all.
+- **Your own function** `async (image: Blob, context, { signal }) => string`,
+  for a server-side or hosted model. Eureka treats it as remote and tells the
+  person who receives the picture.
+- **A backend object** (`{ id, label, locality, availability(), prepare?(),
+  describe(image, context, { signal }) }`) for full control.
+
+A Transformers.js + WebGPU backend (LFM2.5-VL-450M, about 548 MB) is planned.
+See `docs/alt-text-suggestions.md` and `spikes/alt-text/FINDINGS.md`.
+
+| Backend | Where the picture goes | Model download |
+|---|---|---|
+| `prompt-api` | Stays in the browser | Chrome downloads Gemini Nano once per profile, from Google |
+| your function or object | Wherever your code sends it | – |
+
+**Events** (07 STATE-50b), each mirrored by a callback:
+
+- `eureka-alt-status`: availability and download progress.
+- `eureka-alt-suggestion`: a draft is ready, not saved.
+- `eureka-alt-accept`: cancelable; `detail.waitUntil(promise)` holds the
+  dialog until your save finishes.
+- `eureka-alt-reject`: a draft was dismissed.
+- `eureka-alt-error`: `kind` is `cors`, `decode`, `unsupported`, `quota` or
+  `backend`.
+
+**Media from another origin** must allow CORS, so the picture can be read.
+
+**Bundle:** the code is a separate chunk, `dist/eureka-alt.js` (about 5 kB
+gzip). It loads when the browser is idle, and only when `altText` is on.
+
 ## Files
 
 - `src/element.ts` the element: lifecycle, hydration, rendering, DOM
@@ -102,8 +159,12 @@ el.actions = [{
 - `src/morph.ts` the keyed DOM morph
 - `src/config.ts` attribute, JSON and property configuration
 - `src/define.ts` the browser entry that registers the element
+- `src/alt.ts` alt text suggestions in the element: loads the chunk,
+  keeps the dialog's view; `src/alt-entry.ts` the chunk (backends, image
+  preparation, queue, cache)
 - `build.mjs` esbuild bundles → `dist/eureka-browser.js`,
-  `dist/eureka-worker.js` (ES modules, minified, with source maps)
+  `dist/eureka-worker.js`, and the side-loaded `dist/eureka-filter.js` and
+  `dist/eureka-alt.js` (ES modules, minified, with source maps)
 - `demo/index.html` a client-only demo page; the fixture server
   (`spec/conformance/fixture-server.mjs --render v3`) serves it at
   `/index.html` and the server-rendered, enhanced page at `/`

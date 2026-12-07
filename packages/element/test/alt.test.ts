@@ -1,0 +1,256 @@
+// @vitest-environment happy-dom
+// Alt text suggestions in the real element (01 CON-12b, 02 HTML-68b/HTML-93, 07 STATE-50b), with a mock backend.
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { AltAvailability, AltTextBackend, PartialConfig } from '@mrktps/eureka-core';
+import { define, type EurekaBrowser } from '../src/index.js';
+
+const entries = [
+  { directory: '/', path: 'sea-stack.jpg', filename: 'sea-stack.jpg', absoluteURL: '/s/sea-stack.jpg', editedOn: 1700000000000, fileSize: 1234, dimensions: [800, 600] },
+  { directory: '/', path: 'dunes.jpg', filename: 'dunes.jpg', absoluteURL: '/s/dunes.jpg', editedOn: 1700000000000, fileSize: 999, dimensions: [800, 600], alt: 'Sand dunes under a clear sky' },
+  { directory: '/', path: 'notes.txt', filename: 'notes.txt', absoluteURL: '/s/notes.txt', editedOn: 1700000100000, fileSize: 56 }
+];
+const respond = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+beforeAll(() => {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input instanceof Request ? input.url : input), 'http://localhost');
+    if (url.pathname === '/api/media/sources/') return respond([{ id: 0, name: 'fs' }]);
+    if (url.pathname === '/api/media/sources/0' && !url.searchParams.has('path')) return respond([]);
+    if (url.pathname === '/api/media/sources/0') return respond(entries);
+    if (url.pathname.startsWith('/s/')) return new Response(new Blob(['jpeg'], { type: 'image/jpeg' }), { status: 200 });
+    return new Response('not found', { status: 404 });
+  }));
+  // happy-dom has no image decoding: a stand-in bitmap is enough for a backend that never looks at the pixels
+  vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 800, height: 600, close() {} })));
+  define();
+});
+afterEach(() => { document.body.innerHTML = ''; });
+
+const until = async (pred: () => boolean, ms = 3000) => { const t0 = Date.now(); while (!pred()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); } };
+const chunk = new URL('../src/alt-entry.ts', import.meta.url).pathname; // happy-dom's import.meta.url is http://localhost:3000/…; vitest resolves the root-relative path
+
+/** A backend that answers on command, records what it was asked, and can start out needing a download. */
+function mockBackend(o: { availability?: AltAvailability; answer?: string } = {}) {
+  const calls: Array<{ path: string; prompt: string }> = [];
+  let availability: AltAvailability = o.availability ?? 'available';
+  let prepared = 0;
+  const backend: AltTextBackend = {
+    id: 'mock', label: 'Mock model', locality: 'device',
+    availability: async () => availability,
+    prepare: async ({ onProgress }) => { prepared++; onProgress(0.5); availability = 'available'; },
+    describe: async (_image, ctx, { signal }) => {
+      calls.push({ path: ctx.entry.path, prompt: ctx.prompt });
+      await new Promise((r) => setTimeout(r, 5));
+      if (signal.aborted) throw new DOMException('aborted', 'AbortError');
+      return o.answer ?? `"Image of ${ctx.filename.replace(/\.\w+$/, '').replace(/-/g, ' ')} at low tide."`;
+    }
+  };
+  return { backend, calls, prepared: () => prepared };
+}
+
+function mount(config: PartialConfig): EurekaBrowser {
+  const el = document.createElement('eureka-browser') as EurekaBrowser;
+  el.setAttribute('api', '/api/'); el.setAttribute('worker', 'inline'); el.setAttribute('no-storage', ''); el.setAttribute('no-welcome', '');
+  el.config = { endpoints: { alt: chunk }, ...config };
+  document.body.append(el);
+  return el;
+}
+const action = (el: Element, path: string) => el.querySelector<HTMLButtonElement>(`tr[data-path="${path}"] [data-action="alt"]`);
+const dialog = (el: Element) => el.querySelector<HTMLDialogElement>('dialog.eureka__alt-modal');
+const field = (el: Element) => dialog(el)?.querySelector<HTMLTextAreaElement>('textarea[name="alt"]') ?? null;
+const statusText = (el: Element) => dialog(el)?.querySelector('[role="status"]')?.textContent?.trim() ?? '';
+async function ready(el: EurekaBrowser, path = 'sea-stack.jpg') {
+  await until(() => el.querySelectorAll('tr[data-path]').length === 3);
+  el.store!.dispatch({ type: 'selection/focus', path }); // the row toolbar renders on the focused row (02 HTML-68)
+  await until(() => !!action(el, path));
+}
+
+describe('alt text suggestions', () => {
+  it('stays out of the page when off: no action, and the chunk is never asked for', async () => {
+    const el = mount({});
+    await until(() => el.querySelectorAll('tr[data-path]').length === 3);
+    el.store!.dispatch({ type: 'selection/focus', path: 'sea-stack.jpg' });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(action(el, 'sea-stack.jpg')).toBeNull();
+  });
+
+  it('hides itself when no backend can run here, and says so through eureka-alt-status', async () => {
+    const { backend } = mockBackend({ availability: 'unavailable' });
+    const statuses: string[] = [];
+    document.addEventListener('eureka-alt-status', (e) => statuses.push((e as CustomEvent).detail.availability));
+    const el = mount({ altText: { backend } });
+    await until(() => statuses.includes('unavailable'));
+    el.store!.dispatch({ type: 'selection/focus', path: 'sea-stack.jpg' });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(action(el, 'sea-stack.jpg')).toBeNull();
+  });
+
+  it('offers the action on images only, named for what it will do', async () => {
+    const { backend } = mockBackend();
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    await ready(el);
+    expect(action(el, 'sea-stack.jpg')!.textContent).toContain('Suggest alt text');
+    expect(action(el, 'sea-stack.jpg')!.getAttribute('aria-haspopup')).toBe('dialog');
+    el.store!.dispatch({ type: 'selection/focus', path: 'dunes.jpg' });
+    await until(() => !!action(el, 'dunes.jpg'));
+    expect(action(el, 'dunes.jpg')!.textContent).toContain('Edit alt text');
+    el.store!.dispatch({ type: 'selection/focus', path: 'notes.txt' });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(el.querySelector('tr[data-path="notes.txt"] [data-action="alt"]')).toBeNull();
+  });
+
+  it('writes a draft when opened, cleans it, and saves only when the person presses Save', async () => {
+    const { backend, calls } = mockBackend();
+    const saved: Array<{ text: string; decorative: boolean; edited: boolean }> = [];
+    const suggestions: string[] = [];
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, decorative: d.decorative, edited: d.edited }); } } });
+    el.addEventListener('eureka-alt-suggestion', (e) => suggestions.push((e as CustomEvent).detail.text));
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => field(el)?.value === 'Sea stack at low tide.');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.prompt).toContain('"sea-stack.jpg"');
+    expect(suggestions).toEqual(['Sea stack at low tide.']);
+    expect(statusText(el)).toMatch(/Suggestion ready/);
+    expect(el.store!.state?.listing.entries.find((e) => e.path === 'sea-stack.jpg')?.alt).toBeUndefined(); // a draft is never saved on its own
+    expect(saved).toEqual([]);
+    dialog(el)!.querySelector('form')!.requestSubmit();
+    await until(() => !dialog(el));
+    expect(saved).toEqual([{ text: 'Sea stack at low tide.', decorative: false, edited: false }]);
+    expect(el.state!.listing.entries.find((e) => e.path === 'sea-stack.jpg')?.alt).toBe('Sea stack at low tide.');
+    expect(el.querySelector('tr[data-path="sea-stack.jpg"] img')!.getAttribute('alt')).toBe('Sea stack at low tide.');
+    expect(el.querySelector('[data-announcer]')!.textContent).toBe('Saved alt text for sea-stack.jpg');
+  });
+
+  it('keeps what the person typed, and reports an edited save', async () => {
+    const { backend } = mockBackend();
+    const saved: Array<{ text: string; edited: boolean }> = [];
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, edited: d.edited }); } } });
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => !!field(el)?.value);
+    const f = field(el)!;
+    f.value = 'A basalt sea stack off the Oregon coast';
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(field(el)!.value).toBe('A basalt sea stack off the Oregon coast');
+    dialog(el)!.querySelector('form')!.requestSubmit();
+    await until(() => saved.length === 1);
+    expect(saved[0]).toEqual({ text: 'A basalt sea stack off the Oregon coast', edited: true });
+  });
+
+  it('marks as decorative with empty alt, a choice the person makes', async () => {
+    const { backend } = mockBackend();
+    const saved: Array<{ text: string; decorative: boolean }> = [];
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, decorative: d.decorative }); } } });
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => !!dialog(el)?.querySelector('[data-action="alt-decorative"]'));
+    dialog(el)!.querySelector<HTMLButtonElement>('[data-action="alt-decorative"]')!.click();
+    await until(() => !dialog(el));
+    expect(saved).toEqual([{ text: '', decorative: true }]);
+    expect(el.state!.listing.entries.find((e) => e.path === 'sea-stack.jpg')?.alt).toBe('');
+    expect(el.querySelector('[data-announcer]')!.textContent).toBe('Marked sea-stack.jpg as decorative');
+  });
+
+  it('keeps the dialog and the text when saving fails', async () => {
+    const { backend } = mockBackend();
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => { throw new Error('The CMS is offline'); } } });
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => !!field(el)?.value);
+    dialog(el)!.querySelector('form')!.requestSubmit();
+    await until(() => !!dialog(el)?.querySelector('[role="alert"]'));
+    expect(dialog(el)!.querySelector('[role="alert"]')!.textContent).toContain('The CMS is offline');
+    expect(field(el)!.value).toBe('Sea stack at low tide.');
+    expect(el.state!.listing.entries.find((e) => e.path === 'sea-stack.jpg')?.alt).toBeUndefined();
+  });
+
+  it('lets a listener hold the save with waitUntil, or take it over with preventDefault', async () => {
+    const { backend } = mockBackend();
+    const altAccept = vi.fn(async () => {});
+    const el = mount({ altText: { backend }, callbacks: { altAccept } });
+    let release!: () => void;
+    el.addEventListener('eureka-alt-accept', (e) => { const ev = e as CustomEvent; ev.preventDefault(); ev.detail.waitUntil(new Promise<void>((r) => { release = r; })); });
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => !!field(el)?.value);
+    dialog(el)!.querySelector('form')!.requestSubmit();
+    await until(() => !!release);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(dialog(el)).not.toBeNull(); // still saving
+    expect(dialog(el)!.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    release();
+    await until(() => !dialog(el));
+    expect(altAccept).not.toHaveBeenCalled();
+  });
+
+  it('offers Copy instead of Save when the host cannot store alt text', async () => {
+    const { backend } = mockBackend();
+    const el = mount({ altText: { backend } });
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => !!field(el)?.value);
+    const d = dialog(el)!;
+    expect(d.querySelector('button[type="submit"]')).toBeNull();
+    expect(d.querySelector('[data-action="alt-decorative"]')).toBeNull();
+    expect(d.querySelector('[data-action="alt-copy"]')).not.toBeNull();
+    expect(d.textContent).toContain('cannot store alt text');
+  });
+
+  it('asks before downloading, and downloads on the click (design §4.2)', async () => {
+    const { backend, calls, prepared } = mockBackend({ availability: 'downloadable' });
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => !!dialog(el)?.querySelector('[data-action="alt-download"]'));
+    expect(dialog(el)!.textContent).toContain('never leaves your browser');
+    expect(calls).toHaveLength(0);
+    expect(prepared()).toBe(0);
+    dialog(el)!.querySelector<HTMLButtonElement>('[data-action="alt-download"]')!.click();
+    await until(() => field(el)?.value === 'Sea stack at low tide.');
+    expect(prepared()).toBe(1);
+  });
+
+  it('suggests again on request, telling the host the old draft was rejected', async () => {
+    let n = 0;
+    const { backend } = mockBackend();
+    const describe = backend.describe;
+    backend.describe = async (...a) => { n++; return n === 1 ? describe(...a) : 'Waves around a rock pillar.'; };
+    const rejected: string[] = [];
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {}, altReject: (_e, d) => { rejected.push(d.text); } } });
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => field(el)?.value === 'Sea stack at low tide.');
+    dialog(el)!.querySelector<HTMLButtonElement>('[data-action="alt-suggest"]')!.click();
+    await until(() => field(el)?.value === 'Waves around a rock pillar.');
+    expect(rejected).toEqual(['Sea stack at low tide.']);
+  });
+
+  it('reuses a cached draft when the dialog opens again for the same file', async () => {
+    const { backend, calls } = mockBackend();
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    await ready(el);
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => !!field(el)?.value);
+    dialog(el)!.querySelector<HTMLButtonElement>('[data-action="dialog-cancel"]')!.click();
+    await until(() => !dialog(el));
+    el.store!.dispatch({ type: 'selection/focus', path: 'sea-stack.jpg' });
+    await until(() => !!action(el, 'sea-stack.jpg'));
+    expect(action(el, 'sea-stack.jpg')!.textContent).toContain('Review alt text');
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => field(el)?.value === 'Sea stack at low tide.');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('does not write a draft on its own for an item that already has alt text', async () => {
+    const { backend, calls } = mockBackend();
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    await ready(el, 'dunes.jpg');
+    action(el, 'dunes.jpg')!.click();
+    await until(() => !!field(el));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(field(el)!.value).toBe('Sand dunes under a clear sky');
+    expect(dialog(el)!.textContent).toContain('Current alt text: Sand dunes under a clear sky');
+    expect(calls).toHaveLength(0);
+  });
+});
