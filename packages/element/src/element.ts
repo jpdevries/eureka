@@ -280,7 +280,8 @@ export class EurekaBrowser extends HTMLElement {
       // a draft fills the field unless the person has typed since the last one
       drafted: (path, text) => { const d = this.#store.getState().dialog; if (d?.kind === 'altText' && d.target === path && !this.#altEdited) this.#store.dispatch({ type: 'dialog/input', value: text }); },
       chunkUrl: () => this.#config.endpoints.alt ?? new URL('./eureka-alt.js', import.meta.url).href, // a non-literal import stays a real network import in the bundle
-      warn: (w) => { if (!this.#warned.has(w)) { this.#warned.add(w); console.warn(w); } }
+      warn: (w) => { if (!this.#warned.has(w)) { this.#warned.add(w); console.warn(w); } },
+      root: () => { const r = this.getRootNode(); return r instanceof ShadowRoot ? r : this.ownerDocument; }
     });
     this.#alt.start();
   }

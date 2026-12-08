@@ -150,6 +150,9 @@ See `docs/alt-text-suggestions.md` and `spikes/alt-text/FINDINGS.md`.
 
 **Bundle:** the code is a separate chunk, `dist/eureka-alt.js` (about 5 kB
 gzip). It loads when the browser is idle, and only when `altText` is on.
+The dialog's styles ship in that chunk too, not in `eureka.css`: it adds them
+to the page as a constructed stylesheet in the `eureka.components` layer, so
+your theme and overrides apply to the dialog as they do everywhere else.
 
 ## Files
 

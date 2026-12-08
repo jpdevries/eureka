@@ -117,13 +117,44 @@ export interface AltEngine {
   destroy(): void;
 }
 
+// ---- the dialog's styles (02 HTML-93) ----------------------------------------------------------------------------
+// They ship here, not in eureka.css (10 PERF-26): the dialog only exists once this chunk has run. A constructed sheet in
+// the stylesheet's own components layer, so themes and host overrides win as they do for everything else, and CSP's
+// style-src does not apply to it.
+export const ALT_CSS = `@layer eureka.components{
+.eureka__alt-preview{display:grid;place-items:center;background:var(--very-subtle);border-radius:.25rem;padding:.25rem}
+.eureka__alt-preview img{max-inline-size:100%;max-block-size:min(14rem,30vh);object-fit:contain}
+.eureka__alt-modal textarea{inline-size:100%;box-sizing:border-box;resize:vertical;font:inherit}
+.eureka__alt-modal textarea[aria-busy=true]{opacity:.6}
+.eureka__alt-modal p{margin:0}
+.eureka__alt-hint,.eureka__alt-count{color:var(--subtle);font-size:.875em}
+.eureka__alt-count--over,.eureka__alt-error{color:var(--dangerous)}
+.eureka__alt-status{min-block-size:1.45em}
+.eureka__alt-consent{display:grid;gap:.5rem}
+.eureka__alt-consent progress{inline-size:100%}
+}`;
+const styled = new WeakSet<Document | ShadowRoot>();
+
+/** Add the dialog's styles to the document or shadow root the element lives in, once. */
+export function adoptAltStyles(root: Document | ShadowRoot): void {
+  if (styled.has(root)) return;
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(ALT_CSS);
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    styled.add(root);
+  } catch { /* no constructed stylesheets here: the dialog still works, unstyled */ }
+}
+
 /**
  * Validate the host's `altText` (01 CON-12b) and start an engine for it. Validation lives here, not in the element
  * bundle: it only matters once the feature is on. Null when the option turns the feature off.
  */
-export async function startAlt(input: unknown, env: { locale: string }): Promise<{ engine: AltEngine | null; options: AltTextOptions | null; warnings: string[] }> {
+export async function startAlt(input: unknown, env: { locale: string; root?: Document | ShadowRoot }): Promise<{ engine: AltEngine | null; options: AltTextOptions | null; warnings: string[] }> {
   const { options, warnings } = normalizeAltText(input);
-  return { engine: options ? await createAltEngine(options, env) : null, options, warnings };
+  const engine = options ? await createAltEngine(options, env) : null;
+  if (engine?.backend && env.root) adoptAltStyles(env.root);
+  return { engine, options, warnings };
 }
 
 export async function createAltEngine(options: AltTextOptions, env: { locale: string }): Promise<AltEngine> {

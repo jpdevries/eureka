@@ -16,6 +16,8 @@ export interface AltHost {
   drafted(path: string, text: string): void;
   chunkUrl(): string;
   warn(message: string): void;
+  /** Where the dialog's styles go: the element's document or shadow root. */
+  root(): Document | ShadowRoot;
 }
 
 type ChunkModule = { startAlt: typeof startAlt };
@@ -49,7 +51,7 @@ export class AltSuggestions {
       try {
         const mod = (await import(/* @vite-ignore */ this.#host.chunkUrl())) as ChunkModule;
         if (this.#destroyed) return;
-        const { engine, options, warnings } = await mod.startAlt(this.#input, { locale: this.#host.locale });
+        const { engine, options, warnings } = await mod.startAlt(this.#input, { locale: this.#host.locale, root: this.#host.root() });
         for (const w of warnings) this.#host.warn(w);
         if (this.#destroyed || !engine || !options) { engine?.destroy(); return; }
         this.#engine = engine; this.#options = options;

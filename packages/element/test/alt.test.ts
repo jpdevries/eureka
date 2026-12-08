@@ -98,6 +98,16 @@ describe('alt text suggestions', () => {
     expect(el.querySelector('tr[data-path="notes.txt"] [data-action="alt"]')).toBeNull();
   });
 
+  it('brings the dialog styles with the chunk, once per document, in the components layer (10 PERF-26)', async () => {
+    const { backend } = mockBackend();
+    await ready(mount({ altText: { backend }, callbacks: { altAccept: async () => {} } }));
+    await ready(mount({ altText: { backend }, callbacks: { altAccept: async () => {} } }));
+    expect(document.adoptedStyleSheets.length).toBe(1); // every element on the page shares it
+    const { ALT_CSS } = await import(chunk);
+    expect(ALT_CSS.startsWith('@layer eureka.components{')).toBe(true); // happy-dom drops @layer rules, so the source is checked
+    expect(ALT_CSS).toContain('.eureka__alt-preview');
+  });
+
   it('writes a draft when opened, cleans it, and saves only when the person presses Save', async () => {
     const { backend, calls } = mockBackend();
     const saved: Array<{ text: string; decorative: boolean; edited: boolean }> = [];
