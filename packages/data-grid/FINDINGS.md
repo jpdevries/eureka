@@ -203,8 +203,6 @@ that cannot be a no-JS table and whose virtualisation its own docs tell you to t
   author, and the current ten rows within the page is the safe reading.
 - Column widths for the grid-row layout come from a hard-coded `grid-template-columns`; Eureka measures them.
 - A changeset, the Eureka demo wiring (a CSV preview pane), and the two screen reader passes.
-- Facets are computed on every query in both engines (section 8.3); a host that renders no facet controls should be
-  able to say so in the `Query` and skip them, which would give back the round-one hydrate and keystroke numbers.
 - Group keys are `column:value>column:value` with the values URI-encoded; a row id could in principle collide with one.
   A prefix on group ids would close that.
 
@@ -277,7 +275,11 @@ every query now computes facets (six columns over every row) whether or not the 
 | 50k | tanstack | 53 → 127 ms | 105 → 159 ms (to frame 106 → 161) | 35.2 → 54.3 MB |
 
 Facets cost both engines about the same absolute time per query (a pass over the rows per facet column) and
-table-core's faceting state another 19 MB at 50k. The sorts did not move.
+table-core's faceting state another 19 MB at 50k. The sorts did not move. Facets are therefore opt-in on the
+`Query` (`facets: true`): the page and the element ask for them only when facet controls are rendered, and the
+demo's `facets=0` knob leaves them off. Measured that way at 50k rows the round-one shape comes back: vanilla
+hydrates in 27 ms and a keystroke is 29 ms; TanStack hydrates in 57 ms, a keystroke is 111 ms, and its heap after
+hydrate is 40 MB rather than 54.
 
 **Grouped** (engine / to frame, ms; the default page of 50 rows, so the DOM never holds more than 50 group or
 leaf rows):

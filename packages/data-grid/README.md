@@ -17,7 +17,8 @@ npm start              # http://localhost:3177/
 
 Pages: `/baseline/` (no script), `/table/` (table mode), `/grid/` (grid mode). Query knobs: `n` (rows, up to
 50,000), `engine=vanilla|tanstack`, `source=client|server`, `size=25|50|100|250|all`, `cv=1` (content-visibility on
-the rows), `step` (rows per PageUp/PageDown), `frame=1` (the frame layout). The query protocol itself is `sort`, `dir`,
+the rows), `step` (rows per PageUp/PageDown), `frame=1` (the frame layout), `facets=0` (no facet controls, so the
+engine computes no facets). The query protocol itself is `sort`, `dir`,
 `q`, `page`, `size`, plus `g` (a group column, repeated for nested levels), `x` (an expanded group's key, repeated;
 `x=*` for all) and `f.<column>` (a field filter: the exact value for a text facet, `min..max` for a range). A group key
 is `country:France>status:active`, values URI-encoded.
@@ -72,7 +73,8 @@ Grouping: group rows are `tr[data-group]` whose first cell holds the toggle (a l
 aggregate. Rows inside a group are indented by `data-depth`. In grid mode a grouped table is a `treegrid` and its rows
 carry `aria-level`, `aria-setsize`, `aria-posinset` and `aria-expanded` (ARIA allows those on rows only there);
 Right Arrow opens a group, Left Arrow closes it or climbs to it from a row inside, Space and Enter toggle. Facets are
-computed by the engine against the rows passing every *other* filter, so a select keeps its alternatives after a pick.
+computed by the engine against the rows passing every *other* filter, so a select keeps its alternatives after a pick,
+and only when the query asks (`facets: true`, which the element sets when the form has a `.a11y-table__facets` fieldset).
 
 Events: `a11y-table-view` after each render, `a11y-table-change` after a cell edit, `a11y-table-select` when the
 selection changes. Properties: `query`, `view`, `selected`, `engineName`, `ready`.

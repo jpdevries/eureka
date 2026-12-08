@@ -235,7 +235,7 @@ export class VanillaEngine implements Engine {
   }
 
   query(q: Query): View {
-    const facets = this.#facets_(q);
+    const facets = q.facets ? this.#facets_(q) : undefined;
     if (q.groupBy.length) {
       const leaves = this.#coreFiltered_(q);
       const { rows, keys } = this.#flatten(this.#group(leaves, q), q);

@@ -15,6 +15,7 @@ class RemoteSource implements Source {
   async query(q: Query): Promise<View> {
     const url = new URL(this.src, location.href);
     for (const [k, v] of queryParams(q)) url.searchParams.set(k, v);
+    if (q.facets) url.searchParams.set('facets', '1');
     const res = await fetch(url, { headers: { accept: 'application/json' } });
     if (!res.ok) throw new Error(`a11y-table: ${res.status} from ${url}`);
     return (await res.json()) as View;
@@ -93,7 +94,7 @@ export class A11yTable extends HTMLElement {
     this.#keep = new URLSearchParams([...url.searchParams].filter(([k]) => !isQueryParam(k)));
     const sizeAttr = this.getAttribute('page-size');
     const pageSize = sizeAttr === 'all' ? 0 : sizeAttr ? Number(sizeAttr) : DEFAULT_PAGE_SIZE;
-    this.#query = parseQuery(url.searchParams, this.#columns, { pageSize });
+    this.#query = parseQuery(url.searchParams, this.#columns, { pageSize, facets: !!this.querySelector('.a11y-table__facets') }); // facets only when there are controls to show them
     for (const tr of this.#tbody.rows) if (tr.dataset.id && !tr.hasAttribute('data-group')) this.#rowNodes.set(tr.dataset.id, tr);
 
     const src = this.getAttribute('src');

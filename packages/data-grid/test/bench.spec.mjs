@@ -48,12 +48,13 @@ async function readyNumbers(page, response) {
   return { htmlKB: Math.round(html / 1024), hydrateMs: r1(t.hydrateMs), readyAtMs: r1(t.readyAtMs), nodes: t.nodes };
 }
 
+// `facets=0` leaves the facet controls off the page, so the element asks for no facets: the round-one shape of the work.
 for (const engine of ENGINES) {
-  for (const n of [1000, 10000, 50000]) {
-    test(`${engine} ${n} rows, paged`, async ({ page }) => {
+  for (const [n, facets] of [[1000, 1], [10000, 1], [50000, 1], [50000, 0]]) {
+    test(`${engine} ${n} rows, paged${facets ? '' : ', no facets'}`, async ({ page }) => {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Performance.enable');
-      const response = await page.goto(`/table/?n=${n}&engine=${engine}`);
+      const response = await page.goto(`/table/?n=${n}&engine=${engine}${facets ? '' : '&facets=0'}`);
       await ready(page, engine);
       const base = await readyNumbers(page, response);
       const heapAfterHydrate = await heapMB(page, cdp);
@@ -65,7 +66,7 @@ for (const engine of ENGINES) {
       const key2 = await act(page, type('d'));
       const key3 = await act(page, type('a'));
       const heapEnd = await heapMB(page, cdp);
-      record(`${engine}/${n}/paged`, { ...base, heapAfterHydrateMB: heapAfterHydrate, heapEndMB: heapEnd, sortAmountAsc: sort1, sortAmountDesc: sort2, sortName, keystroke_a: key1, keystroke_ad: key2, keystroke_ada: key3 });
+      record(`${engine}/${n}/paged${facets ? '' : '-nofacets'}`, { ...base, heapAfterHydrateMB: heapAfterHydrate, heapEndMB: heapEnd, sortAmountAsc: sort1, sortAmountDesc: sort2, sortName, keystroke_a: key1, keystroke_ad: key2, keystroke_ada: key3 });
     });
   }
 }

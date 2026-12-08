@@ -24,13 +24,14 @@ function dataset(n) {
 }
 
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 function page({ pathname, params, variant }) {
   const n = Math.min(MAX_ROWS, Math.max(1, Number(params.get('n')) || DEFAULT_ROWS));
   const { rows, engine } = dataset(n);
-  const query = parseQuery(params, COLUMNS);
+  const facets = params.get('facets') !== '0';
+  const query = parseQuery(params, COLUMNS, { facets });
   const view = engine.query(query);
   const keep = keepParams(params);
   const href = (patch) => linkTo(pathname, query, patch, keep);
@@ -40,7 +41,7 @@ function page({ pathname, params, variant }) {
   const table = renderTable({ title: 'Customers', columns: COLUMNS, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '' });
   const frame = params.get('frame') === '1';
   // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
-  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns: COLUMNS, view, href })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep)}</div>`;
+  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns: COLUMNS, view, href, facets })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep)}</div>`;
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
@@ -56,7 +57,7 @@ function page({ pathname, params, variant }) {
     body = `<a11y-table ${attrs.join(' ')}>\n${inner}${json}\n</a11y-table>\n<script type="module" src="/a11y-table.js"></script>`;
   }
   const nav = ['baseline', 'table', 'grid'].map((v) => { const q = keep.toString(); const h = `/${v}/${q ? '?' + q : ''}`; return v === variant ? `<a href="${h}" aria-current="page">${v}</a>` : `<a href="${h}">${v}</a>`; }).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -110,7 +111,7 @@ const server = http.createServer((req, res) => {
     if (p === '/rows.json') {
       const n = Math.min(MAX_ROWS, Math.max(1, Number(url.searchParams.get('n')) || DEFAULT_ROWS));
       const { engine } = dataset(n);
-      const view = engine.query(parseQuery(url.searchParams, COLUMNS));
+      const view = engine.query(parseQuery(url.searchParams, COLUMNS, { facets: url.searchParams.get('facets') === '1' }));
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify({ ...view, count: n }));
       return;

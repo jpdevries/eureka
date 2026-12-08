@@ -182,8 +182,9 @@ export function renderFacetControls(query: Query, columns: readonly Column[], fa
 }
 
 export interface FilterFormOptions {
-  /** With columns, the form also carries the group-by and facet controls. */
+  /** With columns, the form also carries the group-by controls, and the facet controls unless `facets` is false. */
   columns?: readonly Column[];
+  facets?: boolean;
   view?: View;
   href?: (patch: Partial<Query>) => string;
   locale?: string;
@@ -192,8 +193,9 @@ export interface FilterFormOptions {
 /** The filter: a GET form. Submitting it goes back to page 1; sort, size and expansion travel as hidden fields. */
 export function renderFilterForm(query: Query, action: string, keep: URLSearchParams = new URLSearchParams(), o: FilterFormOptions = {}): string {
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
-  const controls = o.columns ? renderGroupControls(query, o.columns, 'link', o.href) + renderFacetControls(query, o.columns, o.view?.facets, o.locale) : '';
-  const except = o.columns ? ['q', 'page', 'g', 'f.*'] : ['q', 'page'];
+  const facets = o.facets !== false;
+  const controls = o.columns ? renderGroupControls(query, o.columns, 'link', o.href) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale) : '') : '';
+  const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : [])] : ['q', 'page'];
   return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search">${extra}${hidden(query, except)}<p class="a11y-table__search"><label for="a11y-table-filter">Filter rows</label> <input type="search" id="a11y-table-filter" name="q" value="${esc(query.filter)}" autocomplete="off"> <button type="submit">Filter</button></p>${controls}</form>`;
 }
 

@@ -52,7 +52,7 @@ export const DEFAULT_PAGE_SIZE = 50;
 
 export const MAX_GROUP_DEPTH = 3;
 /** Is this search param part of the query protocol (as opposed to a host's own knob)? */
-export const isQueryParam = (key: string): boolean => ['sort', 'dir', 'q', 'page', 'size', 'g', 'x'].includes(key) || key.startsWith('f.');
+export const isQueryParam = (key: string): boolean => ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets'].includes(key) || key.startsWith('f.');
 
 /** A group key: `country:France>status:active`; values are URI-encoded so `>` and `:` in data cannot split a key. */
 export const groupKey = (parent: string | null, columnId: string, value: Cell): string =>
@@ -72,7 +72,8 @@ export const parseRange = (text: string): [string, string] => { const i = text.i
 /**
  * Read a query from URL search params: `?sort=name&dir=ascending&q=ada&page=2&size=50` (`size=all` for one page),
  * `g=country&g=status` to group, `x=<key>` for each expanded group (`x=*` for all), `f.status=active` and
- * `f.amount=10..500` (or `f.amount.min` / `f.amount.max`, as a form sends them) for column filters.
+ * `f.amount=10..500` (or `f.amount.min` / `f.amount.max`, as a form sends them) for column filters. Whether facets are
+ * computed is the host's choice (`defaults.facets`), not the URL's; the remote source sends it as `facets=1`.
  */
 export function parseQuery(params: URLSearchParams, columns: readonly Column[], defaults: Partial<Query> = {}): Query {
   const sortId = params.get('sort');
@@ -99,7 +100,7 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
     }
     if (v) filters[c.id] = v;
   }
-  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, page, pageSize };
+  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize };
 }
 
 /** Write a query to search params, leaving out defaults so the clean URL stays clean. Other params are kept. */

@@ -120,7 +120,7 @@ export class TanStackEngine implements Engine {
     t.setGrouping(q.groupBy);
     t.setExpanded(q.expanded === 'all' ? true : Object.fromEntries(q.expanded.map((k) => [toTableId(k), true])));
     const total: number = t.getFilteredRowModel().rows.length;
-    const facets = this.#facets();
+    const facets = q.facets ? this.#facets() : undefined;
     if (!q.groupBy.length) {
       const { page, pageCount, start } = clampPage(total, q);
       t.setPagination({ pageIndex: page - 1, pageSize: q.pageSize > 0 ? q.pageSize : Math.max(1, total) });

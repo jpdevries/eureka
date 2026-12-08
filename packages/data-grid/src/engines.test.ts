@@ -19,7 +19,7 @@ const ids = (e: Engine, q: Query) => { const v = e.query(q); return { ids: v.row
 // sums of nested groups differ in the last digit between the engines (table-core adds child sums in sorted order after cloning), so numbers are rounded
 const round = (cells: Row['cells']) => Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v]));
 const shape = (v: View) => ({ rows: v.rows.map((r) => ({ id: r.id, group: r.group ?? null, tree: r.tree ?? null, cells: r.group ? round(r.cells) : undefined })), total: v.total, visible: v.visible, pageCount: v.pageCount, page: v.page, start: v.start, groupKeys: v.groupKeys ?? null, facets: v.facets });
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], page: 1, pageSize: 50, ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, ...p });
 
 describe('the two engines agree', () => {
   const [v, t] = make();
@@ -41,7 +41,7 @@ describe('the two engines agree', () => {
     for (const filter of ['', 'lon'])
       for (const groupBy of [[], ['country'], ['country', 'status']])
         for (const page of [1, 2]) for (const pageSize of [25, 0])
-          grouped.push(Q({ filters, filter, groupBy, expanded: 'all', page, pageSize, sort: { id: 'amount', dir: 'descending' } }));
+          grouped.push(Q({ filters, filter, groupBy, expanded: 'all', facets: true, page, pageSize, sort: { id: 'amount', dir: 'descending' } }));
   it.each(grouped.map((q) => [JSON.stringify(q), q] as const))('grouped %s', (_, q) => {
     expect(shape(t!.query(q))).toEqual(shape(v!.query(q)));
   });
@@ -108,10 +108,11 @@ describe('grouping', () => {
 
 describe('facets', () => {
   it.each(make().map((e) => [e.name, e] as const))('%s: a facet counts the rows passing every other filter, not its own', (_, e) => {
-    const all = e.query(Q({})).facets!;
+    expect(e.query(Q({})).facets).toBeUndefined(); // off unless asked
+    const all = e.query(Q({ facets: true })).facets!;
     expect(all.status).toEqual({ kind: 'values', values: [['active', expect.any(Number)], ['closed', expect.any(Number)], ['paused', expect.any(Number)]] });
     expect(all.amount.kind).toBe('range'); expect(all.joined.kind).toBe('range');
-    const some = e.query(Q({ filters: { status: 'closed', country: 'Japan' } })).facets!;
+    const some = e.query(Q({ filters: { status: 'closed', country: 'Japan' }, facets: true })).facets!;
     expect(some.status.kind === 'values' && some.status.values.map(([v]) => v)).toEqual(['active', 'closed', 'paused']); // its own filter is not applied
     const statusCount = (f: typeof some, v: string) => f.status.kind === 'values' ? f.status.values.find(([x]) => x === v)![1] : 0;
     expect(statusCount(some, 'closed')).toBe(withNulls.filter((r) => r.cells.country === 'Japan' && r.cells.status === 'closed').length);

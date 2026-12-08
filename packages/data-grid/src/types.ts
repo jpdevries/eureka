@@ -46,6 +46,8 @@ export interface Query {
   filters: Record<string, string>;
   groupBy: string[];
   expanded: string[] | 'all';
+  /** Compute the facets. A host that shows no facet controls leaves this off and saves a pass per faceted column. */
+  facets: boolean;
   page: number;
   pageSize: number;
 }
