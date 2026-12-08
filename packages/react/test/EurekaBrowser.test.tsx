@@ -86,4 +86,26 @@ describe('<EurekaBrowser>', () => {
     await act(async () => { root!.render(<EurekaBrowser define={false} actions={next} onAction={onAction} />); });
     expect((el as unknown as { actions: unknown }).actions).toBe(next);
   });
+
+  it('turns alt text on with altText, makes onAltAccept the save, and maps the alt events (01 CON-12b, 07 STATE-50b)', async () => {
+    const saved: string[] = [];
+    let first = (d: { text: string }) => { saved.push(`first:${d.text}`); };
+    const onAltSuggestion = vi.fn();
+    const config = { headers: { 'X-Test': '1' } };
+    const el = await mount(<EurekaBrowser define={false} altText config={config} onAltAccept={(d) => first(d)} onAltSuggestion={onAltSuggestion} />);
+    expect(el.hasAttribute('alt-text')).toBe(true);
+    const set = (el as unknown as { config: { headers: unknown; callbacks: { altAccept: (e: unknown, t: string, d: unknown) => unknown } } }).config;
+    expect(set.headers).toEqual({ 'X-Test': '1' });
+    await set.callbacks.altAccept({}, 'A sea stack', { text: 'A sea stack' });
+    first = (d) => { saved.push(`second:${d.text}`); }; // a new handler is used without a new config (no restart)
+    await act(async () => { root!.render(<EurekaBrowser define={false} altText config={config} onAltAccept={(d) => first(d)} onAltSuggestion={onAltSuggestion} />); });
+    expect((el as unknown as { config: unknown }).config).toBe(set);
+    await set.callbacks.altAccept({}, 'Dunes', { text: 'Dunes' });
+    expect(saved).toEqual(['first:A sea stack', 'second:Dunes']);
+    const detail = { source: 0, entry: { path: 'a.jpg' }, text: 'x', backend: 'mock', cached: false };
+    el.dispatchEvent(new CustomEvent('eureka-alt-suggestion', { detail, bubbles: true }));
+    expect(onAltSuggestion).toHaveBeenCalledWith(detail, expect.any(CustomEvent));
+    await act(async () => { root!.render(<EurekaBrowser define={false} altText config={config} />); });
+    expect((el as unknown as { config: unknown }).config).toBe(config); // no onAltAccept: the host's config as given, so no Save
+  });
 });

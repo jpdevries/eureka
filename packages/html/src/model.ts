@@ -1,5 +1,5 @@
 // What every render function receives, and how to build it on the server.
-import { buildDisplayRecord, cssSafe, createTranslator, initialState, reduce, resolveConfig, selectCurrentTree, type Config, type Entry, type PartialConfig, type Source, type State, type TreeNode, type Translator, type Keymap, type Catalog, type HostAction } from '@mrktps/eureka-core';
+import { buildDisplayRecord, cssSafe, createTranslator, initialState, reduce, resolveConfig, selectCurrentTree, type AltAvailability, type Config, type Entry, type PartialConfig, type Source, type State, type TreeNode, type Translator, type Keymap, type Catalog, type HostAction } from '@mrktps/eureka-core';
 
 export type Level = 0 | 1;
 
@@ -56,6 +56,31 @@ export interface Ctx {
   rowMemo?: RowMemo;
   /** Level 1+: a windowed listing (10 PERF-12b): only these item ranges are rendered, with spacer rows between them. */
   window?: ListingWindow;
+  /** Level 1+: alt text suggestions (01 CON-12b), present only when a backend can be used here; element-local. */
+  alt?: AltView;
+}
+
+/** A draft for one item (02 HTML-93): being written, ready to review, or failed. */
+export type AltDraft = { state: 'writing' } | { state: 'ready'; text: string; cached: boolean } | { state: 'error'; message: string };
+/** What the alt text row action and dialog render from (02 HTML-68b, HTML-93). */
+export interface AltView {
+  availability: AltAvailability;
+  /** Model download progress, 0..1, while downloading. */
+  progress: number | null;
+  /** The backend's name for the consent and remote notes; `locality` 'remote' means the picture leaves the browser. */
+  label: string;
+  locality: 'device' | 'remote';
+  /** Approximate download in bytes, when the backend knows it. */
+  size?: number;
+  maxLength: number;
+  /** The host persists accepted text (`callbacks.altAccept`); without it the dialog offers Copy instead of Save. */
+  canSave: boolean;
+  drafts: ReadonlyMap<string, AltDraft>;
+  saving: boolean;
+  /** The last save or download failure, shown in the dialog as an alert. */
+  error: string | null;
+  /** One-off feedback for the dialog's status line ("Copied the alt text"). */
+  notice?: string | null;
 }
 /**
  * The rows of a windowed listing (02 HTML-60b). `ranges` are [start, end) indexes into the visible items, in order;

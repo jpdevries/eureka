@@ -5,9 +5,10 @@
 // scroll position and media playback survive updates.
 import {
   ancestors, basename, buildDisplayRecord, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
-  type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
+  type AltAcceptDetail, type AltErrorDetail, type AltStatusDetail, type AltSuggestionDetail, type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@mrktps/eureka-core';
 import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@mrktps/eureka-html';
+import { AltSuggestions } from './alt.js';
 import { ATTRIBUTES, buildConfig } from './config.js';
 import { fragmentFrom, morphChildren } from './morph.js';
 import { ListingWindower, type Anchor } from './window.js';
@@ -91,6 +92,9 @@ export class EurekaBrowser extends HTMLElement {
   #winReplans = 0; // re-plans since the last scroll, so measuring can never loop
   #winWidth = 0;
   #sizeObserver: ResizeObserver | null = null;
+  #alt: AltSuggestions | null = null; // alt text suggestions (01 CON-12b), when the host turned them on
+  #altEdited = false; // the person typed in the alt text field since the last draft, which a new draft must not overwrite
+  #altWhere = ''; // source||path the alt jobs belong to; moving elsewhere cancels them
 
   constructor() {
     super();
@@ -161,6 +165,7 @@ export class EurekaBrowser extends HTMLElement {
     if (this.#urlTimer) { clearTimeout(this.#urlTimer); this.#urlTimer = null; }
     if (historyOwner === this) historyOwner = null;
     this.#engine?.terminate();
+    this.#alt?.destroy(); this.#alt = null;
     this.#started = false;
   }
 
@@ -184,6 +189,7 @@ export class EurekaBrowser extends HTMLElement {
     const embedded = this.#readEmbeddedCatalog(prefix, locale); // the server's catalog for its locale (09 I18N-12)
     this.#t = createTranslator(locale, embedded ?? {});
     this.#applyActions();
+    this.#setupAlt(locale);
 
     // A default server location yields to the visitor's persisted one; a requested location (POST navigate, ?path=) wins (07 STATE-40).
     let init: NonNullable<Parameters<typeof initialState>[0]['hydrated']> | undefined;
@@ -260,6 +266,90 @@ export class EurekaBrowser extends HTMLElement {
     return true;
   }
 
+  // ---- alt text suggestions (01 CON-12b, 02 HTML-93, 07 STATE-50b) ---------------------------------------------
+  /** When `altText` is on, the controller loads eureka-alt.js once the browser is idle (10 PERF-29), which validates it. */
+  #setupAlt(locale: string): void {
+    this.#alt?.destroy(); this.#alt = null; this.#altWhere = '';
+    const input = this.#config.altText;
+    if (input === undefined || input === null || input === false) return; // off: the chunk never loads
+    this.#alt = new AltSuggestions(input, {
+      config: this.#config, locale,
+      source: () => this.#store?.getState().listing.source ?? null,
+      render: () => this.#queueRender(),
+      emit: (name, detail) => this.#emitAlt(name, detail),
+      // a draft fills the field unless the person has typed since the last one
+      drafted: (path, text) => { const d = this.#store.getState().dialog; if (d?.kind === 'altText' && d.target === path && !this.#altEdited) this.#store.dispatch({ type: 'dialog/input', value: text }); },
+      chunkUrl: () => this.#config.endpoints.alt ?? new URL('./eureka-alt.js', import.meta.url).href, // a non-literal import stays a real network import in the bundle
+      warn: (w) => { if (!this.#warned.has(w)) { this.#warned.add(w); console.warn(w); } },
+      root: () => { const r = this.getRootNode(); return r instanceof ShadowRoot ? r : this.ownerDocument; }
+    });
+    this.#alt.start();
+  }
+
+  /** After each render: moving to another folder cancels jobs; the dialog opening or closing starts or stops its draft. */
+  #syncAlt(state: State): void {
+    const alt = this.#alt!;
+    const where = `${state.listing.source}||${state.listing.path}`;
+    if (where !== this.#altWhere) { if (this.#altWhere) alt.cancelAll(); this.#altWhere = where; }
+    const target = state.dialog?.kind === 'altText' ? state.dialog.target ?? null : null;
+    if (target === alt.target) return;
+    const before = alt.target !== null ? this.#fileAt(alt.target) : undefined;
+    if (before) this.#rejectAltDraft(before); // closed with a draft nobody saved
+    alt.closed();
+    this.#altEdited = false;
+    const item = target !== null ? this.#fileAt(target) : undefined;
+    if (item) alt.opened(item);
+  }
+
+  /** A ready draft was dismissed (Cancel, Escape, Suggest again): tell the host. The draft stays cached unless replaced. */
+  #rejectAltDraft(entry: FileEntry): void {
+    const d = this.#alt?.draft(entry.path);
+    if (d?.state === 'ready') this.#emitAlt('reject', { source: this.#store.getState().listing.source, entry, text: d.text });
+  }
+
+  /** Mirror an alt event to its callback (07 STATE-50 pattern); a callback that throws is logged, never fatal. */
+  #emitAlt(name: 'status' | 'suggestion' | 'error' | 'reject', detail: unknown): void {
+    this.dispatchEvent(new CustomEvent(`eureka-alt-${name}`, { detail, bubbles: true }));
+    const cb = this.#config.callbacks;
+    try {
+      if (name === 'status') cb.altStatus?.(detail as AltStatusDetail);
+      else if (name === 'suggestion') { const d = detail as AltSuggestionDetail; cb.altSuggestion?.(d.entry, d.text, d); }
+      else if (name === 'error') { const d = detail as AltErrorDetail; cb.altError?.(d.entry, d); }
+      else { const d = detail as { source: SourceId | null; entry: FileEntry; text: string }; cb.altReject?.(d.entry, d); }
+    } catch (err) { console.error(err); }
+  }
+
+  /**
+   * Save (07 STATE-50b): a cancelable `eureka-alt-accept`, then `callbacks.altAccept` unless a listener cancelled it.
+   * Pessimistic like rename (STATE-21): the entry changes only once every promise has resolved; a failure keeps the
+   * dialog open with the text and an alert.
+   */
+  async #saveAlt(path: string, text: string, decorative: boolean): Promise<void> {
+    const alt = this.#alt, entry = this.#fileAt(path), save = this.#config.callbacks.altAccept;
+    if (!alt || !entry || alt.saving || typeof save !== 'function') return;
+    const draft = alt.draft(path);
+    const base = { source: this.#store.getState().listing.source, entry, text, decorative, edited: draft?.state !== 'ready' || draft.text !== text };
+    const waits: Promise<unknown>[] = [];
+    const detail: AltAcceptDetail = { ...base, waitUntil: (p) => { waits.push(Promise.resolve(p)); } };
+    alt.setSaving(true);
+    try {
+      if (this.dispatchEvent(new CustomEvent('eureka-alt-accept', { detail, bubbles: true, cancelable: true }))) waits.push(Promise.resolve(save(entry, text, base)));
+      await Promise.all(waits);
+    } catch (err) { alt.setSaving(false, errorMessage(err)); return; }
+    alt.accepted(path); alt.setSaving(false);
+    this.#store.dispatch({ type: 'items/altChanged', path, alt: text });
+    this.#store.dispatch({ type: 'dialog/close' });
+    this.#announce(this.#t(decorative ? 'alt.savedDecorative' : 'alt.saved', { filename: entry.filename }));
+  }
+
+  /** Without a host that saves, the text can still be taken away. Feedback goes to the dialog's own status line: the page outside a modal dialog is inert. */
+  async #copyAlt(): Promise<void> {
+    const field = this.querySelector<HTMLTextAreaElement>(`#${this.#ids.id('dialog-input')}`);
+    const text = field?.value.trim();
+    if (!field || !text) return;
+    try { await navigator.clipboard.writeText(text); this.#alt?.notify(this.#t('alt.copied')); } catch { field.select(); }
+  }
+
   #readEmbeddedCatalog(prefix: string, locale: string): Catalog | null {
     const script = this.querySelector<HTMLScriptElement>(`script[type="application/json"]#${CSS.escape(prefix + 'catalog')}`);
     if (!script?.textContent) return null;
@@ -311,7 +401,7 @@ export class EurekaBrowser extends HTMLElement {
     const state = this.#store.getState();
     const next = new Map<string, string>();
     const listingWindow = this.#planWindow(state);
-    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
+    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs, ...(this.#alt?.view ? { alt: this.#alt.view } : {}) };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
     this.#rowMarkup = next;
@@ -390,6 +480,7 @@ export class EurekaBrowser extends HTMLElement {
       if (active instanceof HTMLTableRowElement && this.contains(active)) active.scrollIntoView({ block: 'nearest' });
     }
     if (this.#historyOn) { this.#applyUrlItem(); this.#syncUrl(); }
+    if (this.#alt) this.#syncAlt(state);
     const announcer = this.querySelector('[data-announcer]');
     if (announcer && announcer.textContent !== this.#announcement) announcer.textContent = this.#announcement;
     if (this.#dragging) this.#applyDragging(true);
@@ -470,6 +561,11 @@ export class EurekaBrowser extends HTMLElement {
       case 'dismiss': this.#dismiss(el.dataset.id ?? ''); break;
       case 'choose': { const item = this.#fileAt(el.dataset.path); if (item) this.#choose([item]); else this.#choose(); break; }
       case 'crop': this.#openDialog('crop', el.dataset.path, el); break;
+      case 'alt': if (this.#alt?.view && this.#fileAt(el.dataset.path)) this.#openDialog('altText', el.dataset.path, el); break; // 02 HTML-68b
+      case 'alt-download': { const item = this.#fileAt(el.dataset.path); this.#alt?.download(() => { if (item && this.#alt?.target === item.path && item.alt === undefined) this.#alt.suggest(item); }); break; } // the click is the gesture Chrome needs (design §4.3)
+      case 'alt-suggest': { const item = this.#fileAt(el.dataset.path); if (item) { this.#rejectAltDraft(item); this.#altEdited = false; this.#alt?.suggest(item, true); } break; }
+      case 'alt-decorative': if (el.dataset.path) void this.#saveAlt(el.dataset.path, '', true); break;
+      case 'alt-copy': void this.#copyAlt(); break;
       case 'rename': this.#openDialog('rename', el.dataset.path, el); break;
       case 'delete': if (el.dataset.path) this.#requestDelete([el.dataset.path], el); break;
       case 'move': case 'copy': if (el.dataset.path) this.#openDialog(el.dataset.action as 'move' | 'copy', undefined, el, [el.dataset.path]); break; // 02 HTML-91a
@@ -513,6 +609,7 @@ export class EurekaBrowser extends HTMLElement {
     const t = e.target as HTMLInputElement;
     if (t.name === 'eureka__filter') { if (looksStructured(t.value)) void this.#loadFilterParser(); this.#store.dispatch({ type: 'view/setFilter', text: t.value }); this.#announceCount(); return; } // a qualifier typed or pasted loads the parser even if focus never fired (10 PERF-29)
     if (t.id === this.#ids.id('dialog-input')) {
+      if (t.name === 'alt') this.#altEdited = true;
       if (t.name === 'eureka__move-to') { this.#moveMissing = undefined; const parent = gotoParent(t.value); if (parent !== null) void this.#loadGotoBranch(parent); } // completion past the loaded depth, as Go to folder (02 HTML-91a)
       this.#store.dispatch({ type: 'dialog/input', value: t.value }); return;
     }
@@ -536,6 +633,7 @@ export class EurekaBrowser extends HTMLElement {
       case 'rename': { e.preventDefault(); const name = (new FormData(form).get('name') as string | null)?.trim(); if (name && form.dataset.path) void this.#rename(form.dataset.path, name); return; }
       case 'confirm-delete': { e.preventDefault(); const paths = form.dataset.path ? [form.dataset.path] : selectChosen(state).map((f) => f.path); void this.#delete(paths); return; }
       case 'crop': e.preventDefault(); void this.#crop(form); return;
+      case 'alt': { e.preventDefault(); const text = (new FormData(form).get('alt') as string | null)?.trim() ?? ''; if (text && form.dataset.path) void this.#saveAlt(form.dataset.path, text, false); return; }
       case 'move': e.preventDefault(); void this.#submitMove(form); return;
       case 'goto': { e.preventDefault(); const input = form.querySelector<HTMLInputElement>('input[name="eureka__goto"]'); void this.#goTo(input?.value ?? ''); return; }
       default: e.preventDefault(); // filter, browsing, sort, view, upload: handled on input/change

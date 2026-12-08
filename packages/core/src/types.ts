@@ -1,5 +1,6 @@
 // Core types. Shapes follow spec/schema/*.json; keep them in sync.
 import type { HostAction } from './host-actions.js';
+import type { AltAcceptDetail, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, AltTextOptions } from './alt/types.js';
 
 export type SourceId = number | string;
 
@@ -84,7 +85,7 @@ export interface DisplayRecord {
   haystack: string;
 }
 
-export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy';
+export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy' | 'altText';
 
 export interface Intervals { fetchDirectoryContents: false | number; updateSourceTree: false | number; searchBarPlaceholder: false | number }
 
@@ -138,11 +139,22 @@ export interface Config {
   assetsBasePath: string;
   iconSVG: string;
   intervals: Intervals;
-  callbacks: { choose?: (items: FileEntry | FileEntry[]) => void; close?: () => void };
+  callbacks: {
+    choose?: (items: FileEntry | FileEntry[]) => void;
+    close?: () => void;
+    /** Save accepted alt text (07 STATE-50b). Its promise holds the dialog open; Save is offered only when this is set. */
+    altAccept?: (entry: FileEntry, text: string, detail: Omit<AltAcceptDetail, 'waitUntil'>) => void | Promise<unknown>;
+    altReject?: (entry: FileEntry, detail: AltRejectDetail) => void;
+    altSuggestion?: (entry: FileEntry, text: string, detail: AltSuggestionDetail) => void;
+    altError?: (entry: FileEntry | null, detail: AltErrorDetail) => void;
+    altStatus?: (detail: AltStatusDetail) => void;
+  };
   handlers: { createFile?: (sourceId: SourceId, cd: string) => CreateFileHandlerResult };
   keymap?: Record<string, string[]>;
   /** Host-defined actions on rows and the choose bar (01 CON-12a); Level 1+ only. */
   actions?: HostAction[];
+  /** Alt text suggestions (01 CON-12b), off by default; `true` or an object turns them on. Level 1+ only. */
+  altText: boolean | Partial<AltTextOptions>;
 }
 
 export type PartialConfig = { [K in keyof Config]?: Config[K] extends object ? Partial<Config[K]> : Config[K] } & Record<string, unknown>;
@@ -187,7 +199,8 @@ export const defaultConfig: Config = Object.freeze({
   iconSVG: './img/icons.svg',
   intervals: { fetchDirectoryContents: false, updateSourceTree: false, searchBarPlaceholder: false },
   callbacks: {},
-  handlers: {}
+  handlers: {},
+  altText: false
 }) as Config;
 
 /** Merge host options over the defaults. Unknown keys are kept (01 CON-10). */

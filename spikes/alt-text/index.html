@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alt text spike: on-device drafting</title>
+<style>
+  :root { color-scheme: light dark; font: 15px/1.45 system-ui, sans-serif; }
+  body { margin: 0 auto; padding: 1.5rem; max-width: 76rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+  p.lede { margin: 0 0 1.25rem; color: GrayText; }
+  fieldset { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: 8px; padding: .75rem 1rem 1rem; margin: 0 0 1rem; }
+  legend { font-weight: 600; padding: 0 .3rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+  button, select { font: inherit; padding: .4rem .8rem; min-height: 2.25rem; }
+  progress { width: 18rem; }
+  pre { margin: 0; font-size: .82rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { border-bottom: 1px solid color-mix(in srgb, CanvasText 15%, transparent); padding: .4rem .5rem; text-align: start; vertical-align: top; }
+  td img { width: 72px; height: 72px; object-fit: contain; background: color-mix(in srgb, CanvasText 6%, transparent); }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bad { color: #b42318; } .ok { color: #067647; }
+  @media (prefers-color-scheme: dark) { .bad { color: #f97066; } .ok { color: #47cd89; } }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Alt text spike: on-device drafting</h1>
+<p class="lede">Measures each backend from <code>docs/alt-text-suggestions.md</code> on this machine: download, load, latency, cancellation and draft quality on 30 fixtures. Images never leave the browser; model weights come from Chrome (Prompt API) or huggingface.co (Transformers.js).</p>
+
+<fieldset>
+  <legend>This machine</legend>
+  <pre id="env">Probing…</pre>
+</fieldset>
+
+<fieldset>
+  <legend>Run</legend>
+  <div class="row">
+    <label for="runner">Backend</label>
+    <select id="runner">
+      <option value="mock">Mock (checks the harness)</option>
+      <option value="prompt-api">Chrome Prompt API (Gemini Nano)</option>
+      <option value="smolvlm-256m">Transformers.js: SmolVLM-256M (~190 MB)</option>
+      <option value="florence-2-base">Transformers.js: Florence-2-base (~345 MB)</option>
+      <option value="lfm2.5-vl-450m">Transformers.js: LFM2.5-VL-450M (~545 MB)</option>
+      <option value="gemma-4-e2b">Transformers.js: Gemma 4 E2B (~3.2–3.4 GB)</option>
+    </select>
+    <label><input type="checkbox" id="filename" checked> Filename as context</label>
+    <label for="limit">Fixtures</label>
+    <select id="limit"><option value="all">All</option><option value="5">First 5</option><option value="synthetic">Synthetic only</option></select>
+  </div>
+  <div class="row" style="margin-top:.75rem">
+    <button type="button" id="prepare">1. Download / load model</button>
+    <button type="button" id="run" disabled>2. Run fixtures</button>
+    <button type="button" id="abort-test" disabled>3. Cancellation test</button>
+    <button type="button" id="activation-test" disabled>Prompt API: create() without activation</button>
+    <button type="button" id="save" disabled>Save results</button>
+  </div>
+  <div class="row" style="margin-top:.75rem">
+    <progress id="progress" max="1" value="0" aria-labelledby="status"></progress>
+    <span id="status" role="status">Idle.</span>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Summary</legend>
+  <pre id="summary">No run yet.</pre>
+</fieldset>
+
+<table>
+  <caption class="visually-hidden">Drafts per fixture</caption>
+  <thead><tr><th scope="col">Image</th><th scope="col">Fixture</th><th scope="col">Draft (cleaned)</th><th scope="col">Time</th><th scope="col">Checks</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script type="module" src="src/harness.js"></script>
+</body>
+</html>

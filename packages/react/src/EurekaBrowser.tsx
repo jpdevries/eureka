@@ -1,12 +1,12 @@
-import { createElement, useEffect, useImperativeHandle, useRef } from 'react';
-import type { HostAction, PartialConfig } from '@mrktps/eureka-core';
+import { createElement, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import type { AltAcceptDetail, HostAction, PartialConfig } from '@mrktps/eureka-core';
 import { defineEurekaBrowser, type EurekaBrowserElement } from './define.js';
 import type { EurekaBrowserAttributes, EurekaBrowserProps } from './types.js';
 
 /** React prop → element attribute. Strings are written as given; `true` writes an empty attribute; `false`/undefined write nothing. */
 const ATTRIBUTE_OF: Record<keyof EurekaBrowserAttributes, string> = {
   api: 'api', assets: 'assets', lang: 'lang', source: 'source', path: 'path', mode: 'mode', storagePrefix: 'storage-prefix', uid: 'uid', basePath: 'base-path', worker: 'worker', i18n: 'i18n', learnMore: 'learn-more',
-  treeOpen: 'tree-open', history: 'history', noStorage: 'no-storage', noUploads: 'no-uploads', noDnd: 'no-dnd', noRename: 'no-rename', noDelete: 'no-delete', noMove: 'no-move', noDownload: 'no-download', noCrop: 'no-crop', noMasonry: 'no-masonry', noFullscreen: 'no-fullscreen', noWelcome: 'no-welcome', noChoose: 'no-choose', noChooseMultiple: 'no-choose-multiple', confirmDelete: 'confirm-delete', alwaysWelcome: 'always-welcome', thumbnails: 'thumbnails', treeDepth: 'tree-depth', noListFolders: 'no-list-folders', hideCaptionFiles: 'hide-caption-files', windowing: 'windowing', noWindowing: 'no-windowing'
+  treeOpen: 'tree-open', history: 'history', noStorage: 'no-storage', noUploads: 'no-uploads', noDnd: 'no-dnd', noRename: 'no-rename', noDelete: 'no-delete', noMove: 'no-move', noDownload: 'no-download', noCrop: 'no-crop', noMasonry: 'no-masonry', noFullscreen: 'no-fullscreen', noWelcome: 'no-welcome', noChoose: 'no-choose', noChooseMultiple: 'no-choose-multiple', confirmDelete: 'confirm-delete', alwaysWelcome: 'always-welcome', thumbnails: 'thumbnails', treeDepth: 'tree-depth', noListFolders: 'no-list-folders', hideCaptionFiles: 'hide-caption-files', windowing: 'windowing', noWindowing: 'no-windowing', altText: 'alt-text'
 };
 
 export function attributesFromProps(props: EurekaBrowserAttributes): Record<string, string> {
@@ -30,13 +30,13 @@ type Listener = (e: Event) => void;
  * handling never has to guess between a property and an attribute.
  */
 export function EurekaBrowser(props: EurekaBrowserProps) {
-  const { config, actions, onAction, onChoose, onClose, onNavigate, onError, onStateChange, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
+  const { config, actions, onAction, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
   const elementRef = useRef<EurekaBrowserElement | null>(null);
   useImperativeHandle(ref, () => elementRef.current as EurekaBrowserElement, []);
 
   // Handlers are read through a ref so that a new arrow function per render does not re-bind listeners.
-  const handlers = useRef({ onAction, onChoose, onClose, onNavigate, onError, onStateChange });
-  handlers.current = { onAction, onChoose, onClose, onNavigate, onError, onStateChange };
+  const handlers = useRef({ onAction, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError });
+  handlers.current = { onAction, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError };
 
   useEffect(() => { if (define) void defineEurekaBrowser(tag); }, [define, tag]);
 
@@ -50,18 +50,29 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
       on('eureka-close', (e) => handlers.current.onClose?.(e)),
       on('eureka-navigate', (e) => handlers.current.onNavigate?.(e.detail, e)),
       on('eureka-error', (e) => handlers.current.onError?.(e.detail, e)),
-      on('eureka-statechange', (e) => handlers.current.onStateChange?.(e.detail.state, e))
+      on('eureka-statechange', (e) => handlers.current.onStateChange?.(e.detail.state, e)),
+      on('eureka-alt-status', (e) => handlers.current.onAltStatus?.(e.detail, e)),
+      on('eureka-alt-suggestion', (e) => handlers.current.onAltSuggestion?.(e.detail, e)),
+      on('eureka-alt-reject', (e) => handlers.current.onAltReject?.(e.detail, e)),
+      on('eureka-alt-error', (e) => handlers.current.onAltError?.(e.detail, e))
     ];
     for (const [name, fn] of bindings) el.addEventListener(name, fn);
     return () => { for (const [name, fn] of bindings) el.removeEventListener(name, fn); };
   }, []);
 
+  // onAltAccept is the save (07 STATE-50b): it becomes `callbacks.altAccept`, which is what makes the dialog offer Save.
+  // Read through the handlers ref, so only adding or removing it restarts the instance, never a new arrow function.
+  const saves = !!onAltAccept && !config?.callbacks?.altAccept;
+  const effective = useMemo<PartialConfig | undefined>(() => (saves
+    ? { ...(config ?? {}), callbacks: { ...(config?.callbacks ?? {}), altAccept: (_entry, _text, detail) => handlers.current.onAltAccept?.(detail as Omit<AltAcceptDetail, 'waitUntil'>) } }
+    : config), [config, saves]);
+
   // `config` is a property (it carries functions); set it before the element upgrades too, the element lifts it.
   useEffect(() => {
     const el = elementRef.current as (EurekaBrowserElement & { config?: PartialConfig }) | null;
     if (!el) return;
-    if (el.config !== config) el.config = config;
-  }, [config]);
+    if (el.config !== effective) el.config = effective;
+  }, [effective]);
 
   // `actions` is a property too (01 CON-12a): it may hold functions, and setting it re-renders without a restart.
   useEffect(() => {

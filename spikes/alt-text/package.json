@@ -1,0 +1,13 @@
+{
+  "name": "eureka-spike-alt-text",
+  "private": true,
+  "description": "Spike: measure on-device alt text drafting (Chrome Prompt API, Transformers.js + WebGPU) for docs/alt-text-suggestions.md",
+  "type": "module",
+  "scripts": {
+    "fixtures": "node make-fixtures.mjs",
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2"
+  }
+}
