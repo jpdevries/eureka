@@ -202,7 +202,8 @@ that cannot be a no-JS table and whose virtualisation its own docs tell you to t
 - The grid's PageUp/PageDown could move pages when at the edge of the DOM page; APG leaves the number of rows to the
   author, and the current ten rows within the page is the safe reading.
 - Column widths for the grid-row layout come from a hard-coded `grid-template-columns`; Eureka measures them.
-- A changeset, the Eureka demo wiring (a CSV preview pane), and the two screen reader passes.
+- A changeset, the Eureka demo wiring (a CSV preview pane; the shape is drafted in
+  [PROPOSAL-csvw-sheets.md](PROPOSAL-csvw-sheets.md)), and the two screen reader passes.
 - Group keys are `column:value>column:value` with the values URI-encoded; a row id could in principle collide with one.
   A prefix on group ids would close that.
 

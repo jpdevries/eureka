@@ -3,6 +3,8 @@
 An accessible, progressively enhanced data grid: a server-rendered `<table>` that works without JavaScript, enhanced
 in place by `<a11y-table>`. Sort, filter, facets, grouping and pagination come from a swappable engine: one written
 here, one on `@tanstack/table-core` 9. The spike exists to decide between them; see [FINDINGS.md](FINDINGS.md).
+How Eureka could open a CSV in this grid, described by CSV on the Web metadata, is drafted in
+[PROPOSAL-csvw-sheets.md](PROPOSAL-csvw-sheets.md).
 
 This package is private and outside the Eureka release group. Nothing here is published.
 
