@@ -39,7 +39,12 @@ body { font-family: var(--a11y-table-font); margin: 1rem 2rem; line-height: 1.4;
 :is(a11y-table[frame], .a11y-table--frame) { display: flex; flex-direction: column; flex: 1 1 auto; min-block-size: 0; min-inline-size: 0; }
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__head, :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { flex: 0 0 auto; }
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll { flex: 1 1 auto; min-block-size: 0; overflow: auto; scrollbar-gutter: stable; overscroll-behavior: contain; scroll-padding-block-start: var(--a11y-table-head-size, 3rem); }
-:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll thead th { position: sticky; inset-block-start: 0; z-index: 1; box-shadow: 0 1px 0 var(--a11y-table-border); }
+/* Collapsed borders are drawn half outside the cell box and only the box sticks, so rows showed
+   through a 1px strip above the stuck header. In the frame the cells draw their own borders instead. */
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table { border-collapse: separate; border-spacing: 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table :is(th, td) { border-width: 0 1px 1px 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table :is(th, td):first-child { border-inline-start-width: 1px; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll thead th { position: sticky; inset-block-start: 0; z-index: 1; border-block-start-width: 1px; }
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { border-block-start: 1px solid var(--a11y-table-border); padding-block-start: .25rem; }
 /* demo page in the frame layout: fixed header, main fills the rest */
 .demo--frame { block-size: 100dvh; box-sizing: border-box; margin: 0; padding: 1rem 2rem; display: flex; flex-direction: column; }
