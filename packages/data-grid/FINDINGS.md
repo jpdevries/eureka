@@ -1,8 +1,9 @@
 # Findings: an accessible, progressively enhanced data grid, with or without TanStack
 
-Spike run 2026-12-06 on one machine (Apple Silicon, Chromium 156 headless through Playwright 1.64.1). Branch
-`spike/data-grid`, package `packages/data-grid`. Everything below was measured here; nothing is a screen reader result
-(see [MANUAL-TESTING.md](MANUAL-TESTING.md)).
+Spike run 2026-12-06 on one machine (Apple Silicon, Chromium 156 headless through Playwright 1.64.1), round two
+(grouping, aggregates, facets) on 2026-12-07. Branch `spike/data-grid`, package `packages/data-grid`. Everything
+below was measured here; nothing is a screen reader result (see [MANUAL-TESTING.md](MANUAL-TESTING.md)).
+Sections 1 to 7 are round one as written; section 8 is the second round and revisits the verdict.
 
 ## The short version
 
@@ -22,6 +23,10 @@ Spike run 2026-12-06 on one machine (Apple Silicon, Chromium 156 headless throug
   grid ever needs grouping, column resizing or cell ranges; those are where table-core's remaining 15 kB would start
   to earn its place. Neither lekoala's `data-grid-component` nor AG Grid Community fits a no-JS-first, native-table
   design.
+- **Round two reopened the question with grouping and facets, the features with real logic in them, and the
+  verdict held** (section 8). Grouping with aggregates, nested levels, expansion, per-column filters and facets
+  cost the vanilla engine 171 lines; the TanStack engine needed 100 lines of its own around four more features and
+  5 kB more of library, and still had to bring its own min/max for dates. Both agree on 419 parity queries.
 
 ## 1. What was built
 
@@ -36,7 +41,7 @@ Spike run 2026-12-06 on one machine (Apple Silicon, Chromium 156 headless throug
 
 Bundle (esbuild, minified, gzip): element with the vanilla engine and grid mode **5.3 kB**; the TanStack engine
 chunk **13.1 kB** more, loaded only when `engine="tanstack"`. The whole of table-core 9.3.1 is 29 kB gzip; the spike's
-feature set with the mandatory store binding is 14.5 kB.
+feature set with the mandatory store binding is 14.5 kB. (Round two sizes are in section 8.1.)
 
 Tests: 69 vitest cases (the two engines agree on every column, direction, filter, page and size, on unknown values
 and after edits; the protocol round-trips; the renderer) and 36 Playwright cases (axe on the baseline and on the
@@ -198,3 +203,110 @@ that cannot be a no-JS table and whose virtualisation its own docs tell you to t
   author, and the current ten rows within the page is the safe reading.
 - Column widths for the grid-row layout come from a hard-coded `grid-template-columns`; Eureka measures them.
 - A changeset, the Eureka demo wiring (a CSV preview pane), and the two screen reader passes.
+- Facets are computed on every query in both engines (section 8.3); a host that renders no facet controls should be
+  able to say so in the `Query` and skip them, which would give back the round-one hydrate and keystroke numbers.
+- Group keys are `column:value>column:value` with the values URI-encoded; a row id could in principle collide with one.
+  A prefix on group ids would close that.
+
+## 8. Round two: grouping, aggregates, facets and field filters (2026-12-07)
+
+Round one measured table-core on three features it barely took part in. The follow-up question was whether the
+verdict survives the features with real logic in them: grouping with aggregates and nested levels, expansion,
+per-column filters, and facets (distinct values with counts, or min and max, computed against the rows passing every
+*other* filter). Both engines got them behind the same seam, the parity matrix grew from 69 to 419 queries, and the
+benchmark gained a grouped block. Everything else in sections 1 to 7 is unchanged.
+
+### 8.1 What was added
+
+| Piece | Round one | Now | Added for |
+|---|---|---|---|
+| `src/types.ts` | 42 | 84 | `groupBy`, `expanded`, `filters` on the query; `visible`, `groupKeys`, `facets` on the view; `group` and `tree` on a row |
+| `src/data.ts` | 90 | 147 | the `g`, `x` and `f.<column>` params, group keys, `toggleExpanded`, column metadata (`groupable`, `aggregate`, `facet`) |
+| `src/engine-vanilla.ts` | 78 | 249 | field filters, facets (one pass per distinct exclusion), the group tree, aggregates, per-level sort, flattening, memos for each stage |
+| `src/engine-tanstack.ts` | 61 | 161 | four more features, two custom aggregates (min/max over ISO dates), a custom column filter, translation of group ids and tree positions, date facets from unique values |
+| `src/render.ts` | 79 | 209 | group rows, the tree attributes, the group-by and facet controls, status text |
+| `src/element.ts` | 361 | 539 | group row nodes with a redraw signature, the treegrid role and keys, toggles that keep focus, controls redrawn around the focus |
+| Bundle, element with vanilla engine | 5.3 kB | 7.5 kB gzip | |
+| Bundle, TanStack chunk | 13.1 kB | 18.3 kB gzip | `columnGroupingFeature`, `rowAggregationFeature`, `rowExpandingFeature`, `columnFacetingFeature` and their row models |
+
+So the feature set cost the vanilla engine 171 lines and the TanStack engine 100 lines plus 5.2 kB of library. The
+difference between them, 71 lines, is the group tree, the aggregates and the flattening; that is what table-core
+contributed in logic.
+
+### 8.2 Where table-core helped and where it got in the way, again
+
+**Helped.** The row-model chain (filter, group, sort, expand, paginate) is the right order and came for free, as did
+the rule that a group row's `getValue` is its aggregate so the sort comparator needs no special case, the
+"facets exclude their own column's filter" rule, and `expanded: true` for expand-all. Reading its grouped row model
+settled two design points the vanilla engine then copied: group from the filtered rows in data order so ties fall
+back to data order, and merge a nested sum from its children's sums.
+
+**Got in the way.**
+
+1. *Its aggregates and facets are typed for numbers and `Date` instances.* `aggregationFn_min`, `_max`, `_extent` and
+   `getFacetedMinMaxValues` ignore ISO date strings, which is how dates travel through HTML and JSON. The engine
+   registers its own `min` and `max` and reduces date facets from the unique-values map instead.
+2. *`groupingValue` is the map key, not the value.* It is always a string, and `"undefined"` for a blank, so the
+   group's value has to be read back through `getValue`. A blank group is therefore the id `country:undefined` on
+   table-core's side and `country:` on ours; the engine translates expansion state both ways.
+3. *Sorting clones group rows and recomputes merged sums in sorted order*, so a nested sum differs in its last digit
+   between the comparison and the display (`2046.55` against `2046.5499999999997`). Harmless, but the parity suite
+   has to round. The vanilla engine sums children once.
+4. *Tree positions are not in the model.* `aria-setsize` and `aria-posinset` need a walk over the expanded rows
+   with a parent lookup; table-core gives `depth` and `parentId` and nothing else. The vanilla engine has them from
+   its own flattening.
+5. *Four more features, four more state atoms, 5 kB more*, and the autoreset of expansion on a grouping change had
+   to be turned off (`autoResetExpanded: false`) because the engine sets every state slice on every query.
+
+The accessibility side, as in round one, was entirely ours: the treegrid role and its key map, the conditional ARIA
+on rows (allowed only in a treegrid, which axe enforces), the toggle as a link without script and a button with
+it, the live region sentences, keeping focus across a redraw of a group row or a control.
+
+### 8.3 Benchmarks
+
+Same method as section 4, same machine, `bench-results.json` replaced by this run. The paged set was rerun because
+every query now computes facets (six columns over every row) whether or not the host shows them.
+
+**Paged, round one against round two** (engine time; "to frame" where it moved):
+
+| Rows | Engine | Hydrate | Keystroke `a` | Heap after hydrate |
+|---|---|---|---|---|
+| 10k | vanilla | 6.8 → 17 ms | 5.4 → 12 ms | 3.4 → 3.4 MB |
+| 10k | tanstack | 16 → 33 ms | 21 → 29 ms | 8.2 → 12.3 MB |
+| 50k | vanilla | 25 → 58 ms | 37 → 54 ms (to frame 39 → 56) | 11.4 → 11.1 MB |
+| 50k | tanstack | 53 → 127 ms | 105 → 159 ms (to frame 106 → 161) | 35.2 → 54.3 MB |
+
+Facets cost both engines about the same absolute time per query (a pass over the rows per facet column) and
+table-core's faceting state another 19 MB at 50k. The sorts did not move.
+
+**Grouped** (engine / to frame, ms; the default page of 50 rows, so the DOM never holds more than 50 group or
+leaf rows):
+
+| Rows | Engine | Group by Country | Expand all | Add Status level | Sort Amount, grouped | Pick a status facet | Keystroke, grouped | Range filter | Heap, grouped |
+|---|---|---|---|---|---|---|---|---|---|
+| 1k | vanilla | 1.0 / 19 | 0.1 / 31 | 1.7 / 34 | 2.2 / 33 | 1.3 / 32 | 2.0 / 33 | 2.2 / 33 | 2.2 MB |
+| 1k | tanstack | 2.5 / 14 | 1.3 / 33 | 2.2 / 33 | 2.4 / 33 | 2.1 / 32 | 2.0 / 33 | 2.1 / 32 | 3.5 MB |
+| 10k | vanilla | 4.6 / 33 | 0.5 / 32 | 8.2 / 33 | 13 / 33 | 5.9 / 33 | 11 / 33 | 11 / 33 | 5.0 MB |
+| 10k | tanstack | 12 / 16 | 3.6 / 29 | 10 / 33 | 12 / 32 | 11 / 33 | 11 / 32 | 11 / 33 | 13.5 MB |
+| 50k | vanilla | 20 / 25 | 3.2 / 32 | 32 / 35 | 46 / 66 | 21 / 33 | 44 / 45 | 35 / 40 | 17.4 MB |
+| 50k | tanstack | 48 / 53 | 10 / 22 | 47 / 50 | 63 / 83 | 44 / 50 | 51 / 53 | 58 / 63 | 58.8 MB |
+
+Reading it: at 1k rows nothing is measurable on either engine. At 10k the engines are close on most operations
+(both inside a frame) and the vanilla engine is ahead on grouping itself (4.6 against 12 ms) and on expansion. At 50k
+the vanilla engine is 1.5 to 3× faster on every operation but the keystroke, where both are around 50 ms because
+the time is the facet recount, and holds under a third of the heap. The one operation that costs a user-visible
+frame on either engine is sorting by an aggregate at 50k (46 and 63 ms): both re-aggregate every group to compare
+them. Rendering is again never the cost: a redraw of 50 group rows is 1 to 2.5 ms.
+
+### 8.4 Verdict after round two
+
+**Build from scratch stands, and the reasons are now measured on the features that were supposed to favour the
+library.** Grouping with aggregates, nested levels, expansion, field filters and facets were 171 lines in the vanilla
+engine, with the same memo pattern as before, and the two engines agree on 419 queries. table-core supplied the
+pipeline order and the aggregate-as-value convention, both of which fit in a comment, and otherwise added a second
+set of ids to translate, two type gaps to work around, 5 kB and three times the heap. The accessibility work, which
+is the point of the grid, was identical for both.
+
+What would still reopen it: a spreadsheet editor needing cell ranges with fill and copy semantics, or column
+resizing and reordering with persisted layouts, where table-core's remaining features are state machines that are
+tedious rather than hard to write. Even then, the seam makes that a measured decision rather than a bet.

@@ -70,6 +70,36 @@ for (const engine of ENGINES) {
   }
 }
 
+// Grouping and facets, both engines, the default page of 50 rows: group by one column, expand everything, add a second
+// level, sort by an aggregate while grouped, pick a facet, type into the filter while grouped (groups and facets
+// recompute), collapse, ungroup. Engine time is the query measure; the frame time includes drawing the group rows.
+const change = (selector, value) => `() => { const s = document.querySelector(${JSON.stringify(selector)}); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); }`;
+const click = (selector) => `() => document.querySelector(${JSON.stringify(selector)}).click()`;
+for (const engine of ENGINES) {
+  for (const n of [1000, 10000, 50000]) {
+    test(`${engine} ${n} rows, grouped`, async ({ page }) => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Performance.enable');
+      await page.goto(`/table/?n=${n}&engine=${engine}`);
+      await ready(page, engine);
+      const heapStart = await heapMB(page, cdp);
+      const groupCountry = await act(page, change('select[name=g][data-level="0"]', 'country'));
+      const expandAll = await act(page, click('button[data-expand="all"]'));
+      const groupStatus = await act(page, change('select[name=g][data-level="1"]', 'status'));
+      const expandAll2 = await act(page, click('button[data-expand="all"]'));
+      const sortAmount = await act(page, click('th button[data-sort="amount"]'));
+      const facetStatus = await act(page, change('select[name="f.status"]', 'closed'));
+      const keystroke = await act(page, `() => { const i = document.querySelector('input[name=q]'); i.value += 'a'; i.dispatchEvent(new Event('input', { bubbles: true })); }`);
+      const rangeAmount = await act(page, change('input[name="f.amount.min"]', '100'));
+      const collapseAll = await act(page, click('button[data-expand="none"]'));
+      const heapGrouped = await heapMB(page, cdp);
+      const ungroup = await act(page, change('select[name=g][data-level="0"]', ''));
+      const groups = await page.evaluate(() => document.querySelectorAll('tbody tr[data-group]').length);
+      record(`${engine}/${n}/grouped`, { heapStartMB: heapStart, heapGroupedMB: heapGrouped, groupCountry, expandAll, groupStatus, expandAll2, sortAmountGrouped: sortAmount, facetStatus, keystrokeGrouped: keystroke, rangeAmount, collapseAll, ungroup, groupRowsAfterUngroup: groups });
+    });
+  }
+}
+
 // content-visibility: every row in the DOM, vanilla engine. cv=1 puts content-visibility on the <tr>s, cv=2 first
 // makes the rows CSS grids so containment can apply (table rows cannot be size-contained).
 const CV = { 0: 'off', 1: 'on', 2: 'on grid rows' };
