@@ -4,12 +4,12 @@ import type { Cell, Column, Query, Row, Sort, SortDir } from './types.js';
 export const COLUMNS: readonly Column[] = [
   { id: 'name', label: 'Name', type: 'text', sortable: true, editable: true },
   { id: 'email', label: 'Email', type: 'text', sortable: true, editable: true },
-  { id: 'city', label: 'City', type: 'text', sortable: true, editable: true },
-  { id: 'country', label: 'Country', type: 'text', sortable: true, editable: true },
-  { id: 'amount', label: 'Amount', type: 'number', sortable: true, editable: true },
-  { id: 'orders', label: 'Orders', type: 'number', sortable: true, editable: true },
-  { id: 'joined', label: 'Joined', type: 'date', sortable: true, editable: true },
-  { id: 'status', label: 'Status', type: 'text', sortable: true, editable: true }
+  { id: 'city', label: 'City', type: 'text', sortable: true, editable: true, groupable: true, aggregate: 'uniqueCount', facet: 'values' },
+  { id: 'country', label: 'Country', type: 'text', sortable: true, editable: true, groupable: true, aggregate: 'uniqueCount', facet: 'values' },
+  { id: 'amount', label: 'Amount', type: 'number', sortable: true, editable: true, aggregate: 'sum', facet: 'range' },
+  { id: 'orders', label: 'Orders', type: 'number', sortable: true, editable: true, aggregate: 'sum', facet: 'range' },
+  { id: 'joined', label: 'Joined', type: 'date', sortable: true, editable: true, aggregate: 'min', facet: 'range' },
+  { id: 'status', label: 'Status', type: 'text', sortable: true, editable: true, groupable: true, aggregate: 'uniqueCount', facet: 'values' }
 ];
 
 const FIRST = ['Ada', 'Grace', 'Linus', 'Margaret', 'Alan', 'Barbara', 'Dennis', 'Radia', 'Ken', 'Hedy', 'Tim', 'Annie', 'Guido', 'Frances', 'Bjarne', 'Katherine', 'Niklaus', 'Sophie', 'Edsger', 'Mary'];
@@ -50,7 +50,30 @@ export function generateRows(count: number, seed = 1): Row[] {
 export const PAGE_SIZES = [25, 50, 100, 250, 0] as const;
 export const DEFAULT_PAGE_SIZE = 50;
 
-/** Read a query from URL search params: `?sort=name&dir=ascending&q=ada&page=2&size=50` (`size=all` for one page). */
+export const MAX_GROUP_DEPTH = 3;
+/** Is this search param part of the query protocol (as opposed to a host's own knob)? */
+export const isQueryParam = (key: string): boolean => ['sort', 'dir', 'q', 'page', 'size', 'g', 'x'].includes(key) || key.startsWith('f.');
+
+/** A group key: `country:France>status:active`; values are URI-encoded so `>` and `:` in data cannot split a key. */
+export const groupKey = (parent: string | null, columnId: string, value: Cell): string =>
+  `${parent ? parent + '>' : ''}${columnId}:${encodeURIComponent(String(value ?? ''))}`;
+export const parseGroupKey = (key: string): Array<{ columnId: string; value: string }> =>
+  key.split('>').map((seg) => { const i = seg.indexOf(':'); return { columnId: seg.slice(0, i), value: decodeURIComponent(seg.slice(i + 1)) }; });
+
+/** The expanded set after toggling one group. With everything expanded, collapsing one needs the full key list. */
+export function toggleExpanded(expanded: string[] | 'all', key: string, allKeys: readonly string[] = []): string[] | 'all' {
+  if (expanded === 'all') return allKeys.filter((k) => k !== key);
+  return expanded.includes(key) ? expanded.filter((k) => k !== key) : [...expanded, key];
+}
+
+/** A range filter `min..max`; either side may be empty. */
+export const parseRange = (text: string): [string, string] => { const i = text.indexOf('..'); return i < 0 ? [text, ''] : [text.slice(0, i), text.slice(i + 2)]; };
+
+/**
+ * Read a query from URL search params: `?sort=name&dir=ascending&q=ada&page=2&size=50` (`size=all` for one page),
+ * `g=country&g=status` to group, `x=<key>` for each expanded group (`x=*` for all), `f.status=active` and
+ * `f.amount=10..500` (or `f.amount.min` / `f.amount.max`, as a form sends them) for column filters.
+ */
 export function parseQuery(params: URLSearchParams, columns: readonly Column[], defaults: Partial<Query> = {}): Query {
   const sortId = params.get('sort');
   const dir = params.get('dir');
@@ -61,15 +84,33 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
   if (sizeParam === 'all' || sizeParam === '0') pageSize = 0;
   else if (sizeParam && /^\d+$/.test(sizeParam)) pageSize = Math.min(Math.max(Number(sizeParam), 1), 10000);
   const page = Math.max(1, Number(params.get('page')) || defaults.page || 1);
-  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), page, pageSize };
+  const groupBy: string[] = [];
+  for (const g of params.getAll('g')) if (g && columns.some((c) => c.id === g) && !groupBy.includes(g) && groupBy.length < MAX_GROUP_DEPTH) groupBy.push(g);
+  const xs = params.getAll('x').filter(Boolean);
+  const expanded: string[] | 'all' = xs.includes('*') ? 'all' : [...new Set(xs)];
+  const filters: Record<string, string> = {};
+  for (const c of columns) {
+    if (!c.facet) continue;
+    let v = (params.get(`f.${c.id}`) ?? '').trim();
+    if (c.facet === 'range') {
+      const min = (params.get(`f.${c.id}.min`) ?? '').trim(), max = (params.get(`f.${c.id}.max`) ?? '').trim();
+      if (params.has(`f.${c.id}.min`) || params.has(`f.${c.id}.max`)) v = min || max ? `${min}..${max}` : '';
+      else if (v && !v.includes('..')) v = `${v}..${v}`;
+    }
+    if (v) filters[c.id] = v;
+  }
+  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, page, pageSize };
 }
 
 /** Write a query to search params, leaving out defaults so the clean URL stays clean. Other params are kept. */
 export function queryParams(q: Query, base: URLSearchParams = new URLSearchParams()): URLSearchParams {
   const p = new URLSearchParams(base);
-  for (const k of ['sort', 'dir', 'q', 'page', 'size']) p.delete(k);
+  for (const k of [...p.keys()]) if (isQueryParam(k)) p.delete(k);
   if (q.sort) { p.set('sort', q.sort.id); p.set('dir', q.sort.dir); }
   if (q.filter) p.set('q', q.filter);
+  for (const [id, v] of Object.entries(q.filters)) if (v) p.set(`f.${id}`, v);
+  for (const g of q.groupBy) p.append('g', g);
+  if (q.groupBy.length) { if (q.expanded === 'all') p.set('x', '*'); else for (const x of q.expanded) p.append('x', x); }
   if (q.page > 1) p.set('page', String(q.page));
   if (q.pageSize !== DEFAULT_PAGE_SIZE) p.set('size', q.pageSize === 0 ? 'all' : String(q.pageSize));
   return p;

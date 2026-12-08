@@ -1,6 +1,8 @@
 // Shared types: what a grid is made of, what the host asks the engine, what the engine answers.
 
 export type ColumnType = 'text' | 'number' | 'date';
+/** How a column rolls up on a group row. `count` and `uniqueCount` count leaf rows; the rest read the leaf values. */
+export type Aggregate = 'count' | 'sum' | 'min' | 'max' | 'uniqueCount';
 export interface Column {
   id: string;
   label: string;
@@ -8,26 +10,64 @@ export interface Column {
   sortable: boolean;
   /** Grid mode may edit this column's cells. */
   editable?: boolean;
+  /** The column may be a group key. */
+  groupable?: boolean;
+  /** What a group row shows in this column. */
+  aggregate?: Aggregate;
+  /** Facet kind: distinct values with counts (a select), or the min and max (a range). */
+  facet?: 'values' | 'range';
 }
 export type Cell = string | number | null;
-export interface Row { id: string; cells: Record<string, Cell> }
+
+/** A group row's identity: the group key path, the column grouped on and its value. */
+export interface GroupInfo { key: string; columnId: string; value: Cell; count: number; expanded: boolean }
+/** Where a row sits in the group tree: depth 0 is top level; set size and position are within its parent. */
+export interface TreeInfo { depth: number; setSize: number; posInSet: number }
+export interface Row {
+  id: string;
+  cells: Record<string, Cell>;
+  /** Present on a group row; its cells are the aggregates (and the group value in the grouping column). */
+  group?: GroupInfo;
+  /** Present on every row when the view is grouped. */
+  tree?: TreeInfo;
+}
 
 export type SortDir = 'ascending' | 'descending';
 export interface Sort { id: string; dir: SortDir }
 
-/** What the host asks for. `page` is 1-based; `pageSize` 0 means every row on one page. */
-export interface Query { sort: Sort | null; filter: string; page: number; pageSize: number }
+/**
+ * What the host asks for. `page` is 1-based; `pageSize` 0 means every row on one page. `filters` are per-column:
+ * the exact value for a `values` facet, `min..max` (either side may be empty) for a `range` facet. `expanded`
+ * lists group keys, or is `'all'`.
+ */
+export interface Query {
+  sort: Sort | null;
+  filter: string;
+  filters: Record<string, string>;
+  groupBy: string[];
+  expanded: string[] | 'all';
+  page: number;
+  pageSize: number;
+}
 
-/** What an engine answers: the rows to draw and where they sit in the whole sorted, filtered set. */
+export type Facet = { kind: 'values'; values: Array<[value: string, count: number]> } | { kind: 'range'; min: Cell; max: Cell };
+
+/** What an engine answers: the rows to draw and where they sit in the whole sorted, filtered (and grouped) set. */
 export interface View {
   rows: Row[];
-  /** Rows after filtering, across every page. */
+  /** Leaf rows after filtering, across every page. */
   total: number;
+  /** Rows the table could show across every page: leaves, or group rows plus the leaves of expanded groups. */
+  visible: number;
   pageCount: number;
   /** The page actually shown (clamped). */
   page: number;
-  /** 0-based position of `rows[0]` in the filtered, sorted set. */
+  /** 0-based position of `rows[0]` among the visible rows. */
   start: number;
+  /** Every group key in order, across pages, when grouped. */
+  groupKeys?: string[];
+  /** Per faceted column: the distinct values and counts, or the min and max, among rows passing every other filter. */
+  facets?: Record<string, Facet>;
 }
 
 /**
