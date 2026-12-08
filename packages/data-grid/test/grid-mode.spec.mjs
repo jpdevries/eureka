@@ -18,7 +18,7 @@ for (const engine of ENGINES) {
       await expect(grid).toHaveAttribute('aria-multiselectable', 'true');
       await expect(grid).toHaveAccessibleDescription(/arrow keys/);
       expect(await page.locator('[tabindex="0"]').count()).toBe(1);
-      await page.getByLabel('Filter rows').focus(); expect(await focused(page)).toBe('input[q]:');
+      await page.getByLabel('Status').focus(); expect(await focused(page)).toMatch(/^select\[f\.status\]/); // the last form control before the grid
       await page.keyboard.press('Tab'); expect(await cell(page)).toBe('th r0 c0');
       await page.keyboard.press('Tab'); expect(await focused(page)).toBe('button:Previous page');
       await page.keyboard.press('Shift+Tab'); expect(await cell(page)).toBe('th r0 c0');
@@ -108,7 +108,7 @@ for (const engine of ENGINES) {
       expect(await page.locator('[tabindex="0"]').count()).toBe(1);
       const n = await page.locator('tbody tr').count();
       expect(n).toBeGreaterThan(0);
-      await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab'); // leave to the filter and come back
+      await page.getByLabel('Status').focus(); // the last control before the grid
       await page.keyboard.press('Tab');
       expect(await cell(page)).toMatch(/^(td|th) r\d+ c0$/);
     });

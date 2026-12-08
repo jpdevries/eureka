@@ -9,11 +9,14 @@ for (const engine of ENGINES) {
       expect(await page.locator('table').getAttribute('role')).toBeNull();
       expect(await page.getByRole('grid').count()).toBe(0);
       await expect(page.getByRole('table', { name: /Customers/ })).toBeVisible();
+      // the form's controls come first (the date inputs take one Tab per segment), then the sort buttons, then the pagination
       const order = [];
       await page.getByLabel('Filter rows').focus();
-      for (let i = 0; i < 12; i++) { order.push(await focused(page)); await page.keyboard.press('Tab'); }
+      for (let i = 0; i < 40 && !order.includes('select[size]:2550100250All'); i++) { const f = await focused(page); if (f !== order.at(-1)) order.push(f); await page.keyboard.press('Tab'); }
       expect(order).toEqual([
-        'input[q]:', 'button:Name', 'button:Email', 'button:City', 'button:Country', 'button:Amount', 'button:Orders', 'button:Joined', 'button:Status',
+        'input[q]:', 'select[g]:NoneCityCountryStatus', 'select[f.city]:Any cityAmsterdam (17)Be', 'select[f.country]:Any countryAustralia (22', 'input[f.amount.min]:', 'input[f.amount.max]:',
+        'input[f.orders.min]:', 'input[f.orders.max]:', 'input[f.joined.min]:', 'input[f.joined.max]:', 'select[f.status]:Any statusactive (185)cl',
+        'button:Name', 'button:Email', 'button:City', 'button:Country', 'button:Amount', 'button:Orders', 'button:Joined', 'button:Status',
         'button:Previous page', 'button:Next page', 'select[size]:2550100250All'
       ]);
       expect(await page.locator('td[tabindex], tr[tabindex]').count()).toBe(0);

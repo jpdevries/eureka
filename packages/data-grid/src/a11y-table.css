@@ -24,14 +24,30 @@ body { font-family: var(--a11y-table-font); margin: 1rem 2rem; line-height: 1.4;
 .a11y-table__table tbody tr:nth-child(even) { background: var(--a11y-table-stripe); }
 .a11y-table__table td[data-value] { text-align: end; font-variant-numeric: tabular-nums; }
 .a11y-table__table th button { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
+/* grouping: group rows carry the toggle in the first cell; rows inside a group are indented by depth */
+.a11y-table__groupby, .a11y-table__facets { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-block: .5rem; padding: .35rem .75rem; border: 1px solid var(--a11y-table-border); }
+.a11y-table__facet { display: inline-flex; gap: .35rem; align-items: center; }
+.a11y-table__range input { inline-size: 7.5em; }
+.a11y-table__search { margin: 0; display: inline-flex; gap: .5rem; align-items: center; }
+.a11y-table__group { background: var(--a11y-table-head); font-weight: 600; }
+.a11y-table__table tbody tr.a11y-table__group:nth-child(even) { background: var(--a11y-table-head); }
+.a11y-table__groupcell { text-align: start; }
+.a11y-table__groupcell [aria-expanded] { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
+.a11y-table__groupcell [aria-expanded]::before { content: "▸"; display: inline-block; inline-size: 1.1em; transition: rotate .12s; }
+.a11y-table__groupcell [aria-expanded="true"]::before { rotate: 90deg; }
+.a11y-table__groupcell a[aria-expanded] { text-decoration: underline; color: inherit; }
+.a11y-table__count { font-weight: 400; opacity: .8; }
+.a11y-table__table tr[data-depth="1"] > :first-child { padding-inline-start: calc(.6rem + 1.4rem); }
+.a11y-table__table tr[data-depth="2"] > :first-child { padding-inline-start: calc(.6rem + 2.8rem); }
+.a11y-table__table tr[data-depth="3"] > :first-child { padding-inline-start: calc(.6rem + 4.2rem); }
 .a11y-table__table th button:focus-visible, .a11y-table__table th a:focus-visible { outline: 2px solid var(--a11y-table-focus); outline-offset: 2px; }
 .a11y-table__table th[aria-sort="ascending"] button::after, .a11y-table__table th[aria-sort="ascending"] a::after { content: " ▲"; }
 .a11y-table__table th[aria-sort="descending"] button::after, .a11y-table__table th[aria-sort="descending"] a::after { content: " ▼"; }
 /* grid mode */
-[role="grid"] td:focus, [role="grid"] th:focus { outline: 2px solid var(--a11y-table-focus); outline-offset: -2px; }
-[role="grid"] tr[aria-selected="true"] { background: var(--a11y-table-selected) !important; }
-[role="grid"] td.a11y-table__editing { padding: 0; }
-[role="grid"] td.a11y-table__editing input { box-sizing: border-box; width: 100%; height: 100%; font: inherit; padding: .35rem .6rem; border: 2px solid var(--a11y-table-focus); }
+:is([role="grid"], [role="treegrid"]) td:focus, :is([role="grid"], [role="treegrid"]) th:focus { outline: 2px solid var(--a11y-table-focus); outline-offset: -2px; }
+:is([role="grid"], [role="treegrid"]) tr[aria-selected="true"] { background: var(--a11y-table-selected) !important; }
+:is([role="grid"], [role="treegrid"]) td.a11y-table__editing { padding: 0; }
+:is([role="grid"], [role="treegrid"]) td.a11y-table__editing input { box-sizing: border-box; width: 100%; height: 100%; font: inherit; padding: .35rem .6rem; border: 2px solid var(--a11y-table-focus); }
 /* The frame: Eureka's "holy grail" (spec 04 LAY-10..12). The host gives the element a bounded block size (a flex column
    page, a fixed-height panel); the head (filter, status) and the foot (pagination, page size) stay on screen and the
    table scrolls between them with its header row stuck to the top. The table itself is untouched, so column alignment
@@ -61,4 +77,4 @@ body { font-family: var(--a11y-table-font); margin: 1rem 2rem; line-height: 1.4;
 .a11y-table--cv2 tr { display: grid; grid-template-columns: 1.4fr 2fr 1fr 1.2fr .8fr .6fr 1fr .7fr; }
 .a11y-table--cv2 tbody tr { content-visibility: auto; contain-intrinsic-size: auto 2.1rem; }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
-@media (forced-colors: active) { [role="grid"] tr[aria-selected="true"] { outline: 2px solid Highlight; } }
+@media (forced-colors: active) { :is([role="grid"], [role="treegrid"]) tr[aria-selected="true"] { outline: 2px solid Highlight; } }

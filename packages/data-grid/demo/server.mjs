@@ -40,7 +40,7 @@ function page({ pathname, params, variant }) {
   const table = renderTable({ title: 'Customers', columns: COLUMNS, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '' });
   const frame = params.get('frame') === '1';
   // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
-  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep)}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep)}</div>`;
+  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns: COLUMNS, view, href })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep)}</div>`;
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
@@ -84,6 +84,8 @@ function index() {
 <li><a href="/table/">Table mode</a> (<a href="/table/?engine=tanstack">TanStack engine</a>, <a href="/table/?source=server">server-side pages</a>)</li>
 <li><a href="/grid/">Grid mode</a> (<a href="/grid/?engine=tanstack">TanStack engine</a>)</li>
 <li>Frame layout (header and pagination always on screen, the table scrolls between them): <a href="/baseline/?frame=1&size=250">baseline</a>, <a href="/table/?frame=1&size=250">table</a>, <a href="/grid/?frame=1&size=250">grid</a></li>
+<li>Grouped by country, then status, sorted by the amount total: <a href="/baseline/?g=country&g=status&sort=amount&dir=descending">baseline</a>, <a href="/table/?g=country&g=status&sort=amount&dir=descending">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending">grid (a treegrid)</a>; with the TanStack engine: <a href="/table/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">grid</a></li>
+<li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
 </ul></main></body></html>`;
 }

@@ -73,8 +73,8 @@ need VO+Shift+Down to interact with the grid; NVDA switches to focus mode on its
 
 ## 4. Both engines
 
-Repeat 2.2 to 2.7 and 3.4 to 3.9 on `/table/?engine=tanstack` and `/grid/?engine=tanstack`. Nothing should
-differ: the engine is behind the DOM.
+Repeat 2.2 to 2.7, 3.4 to 3.9 and 7.1 to 8.8 on `/table/?engine=tanstack` and `/grid/?engine=tanstack`. Nothing
+should differ: the engine is behind the DOM.
 
 ## 5. Server-side pages
 
@@ -87,3 +87,42 @@ Repeat 2.2, 2.5 and 2.7. The announcements are the same; the row count attribute
 the table and jump to the end (VO+End, NVDA Control+End). Every row should still be reachable and counted; if the
 screen reader reports fewer rows than 10,000 or skips, note it: that would contradict what Chromium's accessibility
 tree reports in the benchmark.
+
+## 7. Grouping and facets without and with script: `/baseline/?g=country` and `/table/`
+
+Group rows are rows of the same table: the first cell is a row header holding the toggle and the count, the grouped
+column shows its value, the other columns show totals ("1 unique", "70,129.83"). Outside grid mode the table stays a
+plain table, so the hierarchy is carried by the toggle's expanded state, the indentation and the count, not by row
+levels (ARIA allows `aria-level` on rows only in a treegrid).
+
+| # | Do | Expect to hear | VoiceOver | NVDA |
+|---|---|---|---|---|
+| 7.1 | `/baseline/?g=country`: read the first body row | "United States, collapsed, link, 139 rows", then the column totals: "2 unique", "United States", "70,129.83" … | | |
+| 7.2 | Activate that link (JavaScript off) | The page reloads; the same row reads "expanded"; the next rows are the 139 customers, indented, with "United States" in the Country column | | |
+| 7.3 | Activate "Collapse all" / "Expand all" | Every group closes / opens; the URL carries `x` | | |
+| 7.4 | In the form, set "Group by" to Country and "then by" to Status, press Filter | Country rows, each opening onto Active / Paused / Closed rows, which open onto customers | | |
+| 7.5 | Set "Status" to "closed (…)", press Filter | The caption says "N of 1,000 rows match the field filters"; the Status select still offers active and paused, with counts; the Country select's counts shrank | | |
+| 7.6 | `/table/`: Tab to "Group by", choose Country | "Grouped by Country: 13 groups. 1,000 rows." from the live region; focus stays on the select; a "then by" select appears after it | | |
+| 7.7 | Tab into the table to a group's button, press it | "United States expanded, 139 rows." then the button reads "expanded"; focus stays on the button | | |
+| 7.8 | Press it again | "United States collapsed, 139 rows." | | |
+| 7.9 | Choose "closed" in the Status select | The count announcement; the Status select keeps all its options; focus stays on the select | | |
+| 7.10 | In "Amount from", type 40000 and press Enter | The count announcement; rows under open groups all have amounts of 40,000 or more; focus stays in the field | | |
+| 7.11 | Press "Expand all", then read the table | Group rows and their customers in order; the Status column on a country row reads the number of distinct statuses ("3 unique"), on a status row the status itself | | |
+
+## 8. The treegrid: `/grid/?g=country&g=status`
+
+Grouped, grid mode is a `treegrid`: rows carry level, position in set and expanded state, and the arrow keys open and
+close groups as in the APG treegrid pattern.
+
+| # | Do | Expect to hear | VoiceOver | NVDA |
+|---|---|---|---|---|
+| 8.1 | Tab into the table | "Customers, tree grid" (VoiceOver: "table"), the key description now ending "…Left Arrow on a row inside a group moves to its group", focus on the Name header | | |
+| 8.2 | Down Arrow to the first body row | "United States, collapsed, button, 139 rows, level 1, 1 of 13" (wording varies; the level and position should be there) | | |
+| 8.3 | Right Arrow | The row reads "expanded"; focus stays on the same cell | | |
+| 8.4 | Down Arrow | "active, collapsed, 44 rows, level 2, 1 of 3" | | |
+| 8.5 | Left Arrow | Focus climbs to "United States", level 1 | | |
+| 8.6 | Left Arrow again | "United States collapsed"; the status rows are gone | | |
+| 8.7 | Space, then Down, then Enter | Space opens United States; Enter on "active" opens it; the next row is a customer at level 3, "1 of 44" | | |
+| 8.8 | Down Arrow onto a customer, then Space | "selected"; group rows never report a selection state | | |
+| 8.9 | Right Arrow along a group row, press F2 or type a letter | Nothing: aggregate cells do not edit | | |
+| 8.10 | Change "Group by" to None | "grid" again, no levels, the key description without the group sentence | | |
