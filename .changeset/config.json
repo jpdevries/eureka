@@ -23,7 +23,8 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "@mrktps/eureka-demo",
-    "@mrktps/eureka-spec-conformance"
+    "@mrktps/eureka-spec-conformance",
+    "@mrktps/data-grid"
   ],
   "privatePackages": {
     "version": false,

@@ -1,0 +1,211 @@
+// Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
+// header cells with the same functions, so there is one definition of the table's HTML.
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, formatCell, nextDir, parseRange, queryParams, toggleExpanded } from './data.js';
+import type { Column, Facet, Query, Row, View } from './types.js';
+
+export function esc(s: unknown): string {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+const nf = new Intl.NumberFormat('en-US');
+export const num = (n: number): string => nf.format(n);
+
+/** A link to the same page with part of the query changed. Params outside the query protocol are kept. */
+export function linkTo(path: string, query: Query, patch: Partial<Query>, keep: URLSearchParams = new URLSearchParams()): string {
+  const p = queryParams({ ...query, ...patch }, keep);
+  const s = p.toString();
+  return s ? `${path}?${s}` : path;
+}
+
+export interface TableOptions {
+  title: string;
+  columns: readonly Column[];
+  view: View;
+  query: Query;
+  /** Size of the whole dataset, for the caption. */
+  count: number;
+  /** Builds the no-JS href for a query change. */
+  href: (patch: Partial<Query>) => string;
+  /** Row offset in the whole set is announced as aria-rowindex when the table shows a page of a larger set. */
+  locale?: string;
+  /** Extra class on the table (the content-visibility experiment). */
+  tableClass?: string;
+}
+
+export function countText(view: View, query: Query, count: number): string {
+  const fielded = Object.values(query.filters).some(Boolean);
+  if (!query.filter && !fielded) return `${num(count)} rows`;
+  const what = query.filter ? `“${query.filter}”${fielded ? ' and the field filters' : ''}` : 'the field filters';
+  return `${num(view.total)} of ${num(count)} rows match ${what}`;
+}
+
+const labels = (ids: readonly string[], columns: readonly Column[]): string => ids.map((id) => columns.find((c) => c.id === id)?.label ?? id).join(', then ');
+
+/** What the live region says after a change (table mode) and what the caption summary shows. */
+export function statusText(view: View, query: Query, columns: readonly Column[], count: number): string {
+  const parts: string[] = [];
+  if (query.sort) { const c = columns.find((x) => x.id === query.sort!.id); if (c) parts.push(`Sorted by ${c.label}, ${query.sort.dir}.`); }
+  if (query.groupBy.length) parts.push(`Grouped by ${labels(query.groupBy, columns)}: ${num(view.groupKeys?.filter((k) => !k.includes('>')).length ?? 0)} groups.`);
+  parts.push(countText(view, query, count) + '.');
+  if (view.pageCount > 1) parts.push(`Page ${num(view.page)} of ${num(view.pageCount)}.`);
+  return parts.join(' ');
+}
+
+export function renderHeaderCell(column: Column, query: Query, href: (patch: Partial<Query>) => string, control: 'link' | 'button' = 'link'): string {
+  const sorted = query.sort?.id === column.id;
+  const ariaSort = sorted ? ` aria-sort="${query.sort!.dir}"` : '';
+  let content = esc(column.label);
+  if (column.sortable) {
+    const dir = nextDir(query.sort, column.id);
+    content = control === 'link'
+      ? `<a href="${esc(href({ sort: { id: column.id, dir }, page: 1 }))}" rel="nofollow">${esc(column.label)}</a>`
+      : `<button type="button" data-sort="${esc(column.id)}">${esc(column.label)}</button>`;
+  }
+  const meta = `${column.sortable ? ' data-sortable' : ''}${column.editable ? ' data-editable' : ''}${column.groupable ? ' data-groupable' : ''}${column.aggregate ? ` data-aggregate="${column.aggregate}"` : ''}${column.facet ? ` data-facet="${column.facet}"` : ''}`;
+  return `<th scope="col" data-column="${esc(column.id)}" data-type="${column.type}"${meta}${ariaSort}>${content}</th>`;
+}
+
+export function renderCell(row: Row, column: Column, locale = 'en-US'): string {
+  const v = row.cells[column.id] ?? null;
+  const raw = column.type !== 'text' && v !== null ? ` data-value="${esc(v)}"` : '';
+  return `<td data-column="${esc(column.id)}"${raw}>${esc(formatCell(column, v, locale))}</td>`;
+}
+
+/** How group rows draw their toggle: a link to the toggled query (no JS) or a button the element handles. */
+export interface GroupRender {
+  control: 'link' | 'button';
+  query: Query;
+  groupKeys: readonly string[];
+  href?: (patch: Partial<Query>) => string;
+  /** The table is a treegrid: rows carry aria-level, aria-setsize, aria-posinset and aria-expanded (ARIA allows them on rows only there). */
+  treegrid?: boolean;
+}
+
+/** `data-depth` always (it drives the indentation); the ARIA tree attributes only inside a treegrid. */
+export const treeAttrs = (row: Row, treegrid = false): string => row.tree ? ` data-depth="${row.tree.depth}"${treegrid ? ` aria-level="${row.tree.depth + 1}" aria-setsize="${row.tree.setSize}" aria-posinset="${row.tree.posInSet}"` : ''}` : '';
+
+/** The text of an aggregate cell on a group row. */
+export function formatAggregate(column: Column, value: Row['cells'][string], locale = 'en-US'): string {
+  if (value === null || value === undefined) return '';
+  if (column.aggregate === 'uniqueCount') return `${num(Number(value))} unique`;
+  if (column.aggregate === 'count') return num(Number(value));
+  return formatCell(column, value, locale);
+}
+
+/** A group row: the first cell holds the toggle and the count, the grouping columns their value, the rest their aggregate. */
+export function renderGroupRow(row: Row, columns: readonly Column[], index: number | null, locale: string, g: GroupRender): string {
+  const { group } = row;
+  if (!group) return '';
+  const ai = index === null ? '' : ` aria-rowindex="${index + 2}"`;
+  const label = group.value === null ? '(blank)' : formatCell(columns.find((c) => c.id === group.columnId)!, group.value, locale);
+  const toggle = g.control === 'link'
+    ? `<a href="${esc(g.href!({ expanded: toggleExpanded(g.query.expanded, group.key, g.groupKeys) }))}" rel="nofollow" aria-expanded="${group.expanded}">${esc(label)}</a>`
+    : `<button type="button" data-toggle="${esc(group.key)}" aria-expanded="${group.expanded}">${esc(label)}</button>`;
+  const cells = columns.map((c, i) => {
+    if (i === 0) return `<th scope="row" data-column="${esc(c.id)}" class="a11y-table__groupcell">${toggle} <span class="a11y-table__count">${num(group.count)} rows</span></th>`;
+    const v = row.cells[c.id];
+    const level = g.query.groupBy.indexOf(c.id); // a grouping column shows its value down to its own level, its aggregate above it
+    if (level !== -1 && level <= (row.tree?.depth ?? 0)) return `<td data-column="${esc(c.id)}">${v === null || v === undefined ? '' : esc(formatCell(c, v, locale))}</td>`;
+    if (!c.aggregate || v === null || v === undefined) return `<td data-column="${esc(c.id)}"></td>`;
+    const raw = c.type !== 'text' ? ` data-value="${esc(v)}"` : '';
+    return `<td data-column="${esc(c.id)}"${raw}>${esc(formatAggregate(c, v, locale))}</td>`;
+  }).join('');
+  return `<tr data-id="${esc(row.id)}" data-group data-expanded="${group.expanded}"${treeAttrs(row, g.treegrid)}${g.treegrid ? ` aria-expanded="${group.expanded}"` : ''} class="a11y-table__group"${ai}>${cells}</tr>`;
+}
+
+/** `index` is the row's 0-based position in the whole visible set; pass it when the table shows one page of more. */
+export function renderRow(row: Row, columns: readonly Column[], index: number | null, locale = 'en-US', group?: GroupRender): string {
+  if (row.group && group) return renderGroupRow(row, columns, index, locale, group);
+  const ai = index === null ? '' : ` aria-rowindex="${index + 2}"`;
+  return `<tr data-id="${esc(row.id)}"${treeAttrs(row, group?.treegrid)}${ai}>${columns.map((c) => renderCell(row, c, locale)).join('')}</tr>`;
+}
+
+export function renderTable(o: TableOptions): string {
+  const paged = o.view.visible > o.view.rows.length;
+  const rowcount = paged ? ` aria-rowcount="${o.view.visible + 1}"` : '';
+  const head = `<thead><tr>${o.columns.map((c) => renderHeaderCell(c, o.query, o.href)).join('')}</tr></thead>`;
+  const g: GroupRender = { control: 'link', query: o.query, groupKeys: o.view.groupKeys ?? [], href: o.href };
+  const body = `<tbody>${o.view.rows.map((r, i) => renderRow(r, o.columns, paged ? o.view.start + i : null, o.locale, g)).join('\n')}</tbody>`;
+  const cls = ['a11y-table__table', o.tableClass].filter(Boolean).join(' ');
+  return `<table class="${cls}"${rowcount}><caption>${esc(o.title)} <span class="a11y-table__summary">(${esc(countText(o.view, o.query, o.count))})</span></caption>${head}${body}</table>`;
+}
+
+function hidden(query: Query, except: string[]): string {
+  const p = queryParams(query);
+  for (const k of [...p.keys()]) if (except.includes(k) || (except.includes('f.*') && k.startsWith('f.'))) p.delete(k);
+  return [...p.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+}
+
+const option = (value: string, text: string, selected: boolean) => `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(text)}</option>`;
+
+/** The group-by selects: one per level in use plus an empty one, and expand/collapse-all once grouped. */
+export function renderGroupControls(query: Query, columns: readonly Column[], control: 'link' | 'button' = 'link', href?: (patch: Partial<Query>) => string): string {
+  const groupable = columns.filter((c) => c.groupable);
+  if (!groupable.length) return '';
+  const levels = Math.min(MAX_GROUP_DEPTH, query.groupBy.length + 1);
+  const selects: string[] = [];
+  for (let i = 0; i < levels; i++) {
+    const current = query.groupBy[i] ?? '';
+    const options = [option('', i === 0 ? 'None' : 'No further grouping', current === ''), ...groupable.filter((c) => c.id === current || !query.groupBy.includes(c.id)).map((c) => option(c.id, c.label, c.id === current))].join('');
+    selects.push(`<label for="a11y-table-g${i + 1}">${i === 0 ? 'Group by' : 'then by'}</label> <select id="a11y-table-g${i + 1}" name="g" data-level="${i}">${options}</select>`);
+  }
+  let all = '';
+  if (query.groupBy.length) {
+    all = control === 'link'
+      ? ` <a href="${esc(href!({ expanded: 'all' }))}" rel="nofollow">Expand all</a> <a href="${esc(href!({ expanded: [] }))}" rel="nofollow">Collapse all</a>`
+      : ' <button type="button" data-expand="all">Expand all</button> <button type="button" data-expand="none">Collapse all</button>';
+  }
+  return `<fieldset class="a11y-table__groupby"><legend>Grouping</legend>${selects.join(' ')}${all}</fieldset>`;
+}
+
+/** The per-column filters: a select with counts for a `values` facet, two inputs for a `range` facet. */
+export function renderFacetControls(query: Query, columns: readonly Column[], facets: Record<string, Facet> | undefined, locale = 'en-US'): string {
+  const faceted = columns.filter((c) => c.facet);
+  if (!faceted.length) return '';
+  const controls = faceted.map((c) => {
+    const id = `a11y-table-f-${c.id}`;
+    const facet = facets?.[c.id];
+    const current = query.filters[c.id] ?? '';
+    if (c.facet === 'values') {
+      const values = facet?.kind === 'values' ? facet.values : [];
+      const opts = [option('', `Any ${c.label.toLowerCase()}`, current === ''), ...values.map(([v, n]) => option(v, `${v === '' ? '(blank)' : v} (${num(n)})`, v === current))];
+      if (current && !values.some(([v]) => v === current)) opts.push(option(current, `${current} (0)`, true));
+      return `<span class="a11y-table__facet"><label for="${id}">${esc(c.label)}</label> <select id="${id}" name="f.${esc(c.id)}">${opts.join('')}</select></span>`;
+    }
+    const [min, max] = parseRange(current);
+    const range = facet?.kind === 'range' ? facet : null;
+    const type = c.type === 'date' ? 'date' : 'number';
+    const ph = (v: Row['cells'][string] | undefined) => (v === null || v === undefined ? '' : ` placeholder="${esc(v)}"`);
+    const step = c.type === 'number' ? ' step="any"' : '';
+    return `<span class="a11y-table__facet a11y-table__range"><span class="a11y-table__facetlabel" id="${id}-label">${esc(c.label)}</span> <label for="${id}-min"><span class="visually-hidden">${esc(c.label)} </span>from</label> <input type="${type}"${step} id="${id}-min" name="f.${esc(c.id)}.min" value="${esc(min)}"${ph(range?.min ?? null)}> <label for="${id}-max"><span class="visually-hidden">${esc(c.label)} </span>to</label> <input type="${type}"${step} id="${id}-max" name="f.${esc(c.id)}.max" value="${esc(max)}"${ph(range?.max ?? null)}></span>`;
+  });
+  return `<fieldset class="a11y-table__facets"><legend>Filter by field</legend>${controls.join(' ')}</fieldset>`;
+}
+
+export interface FilterFormOptions {
+  /** With columns, the form also carries the group-by controls, and the facet controls unless `facets` is false. */
+  columns?: readonly Column[];
+  facets?: boolean;
+  view?: View;
+  href?: (patch: Partial<Query>) => string;
+  locale?: string;
+}
+
+/** The filter: a GET form. Submitting it goes back to page 1; sort, size and expansion travel as hidden fields. */
+export function renderFilterForm(query: Query, action: string, keep: URLSearchParams = new URLSearchParams(), o: FilterFormOptions = {}): string {
+  const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+  const facets = o.facets !== false;
+  const controls = o.columns ? renderGroupControls(query, o.columns, 'link', o.href) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale) : '') : '';
+  const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : [])] : ['q', 'page'];
+  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search">${extra}${hidden(query, except)}<p class="a11y-table__search"><label for="a11y-table-filter">Filter rows</label> <input type="search" id="a11y-table-filter" name="q" value="${esc(query.filter)}" autocomplete="off"> <button type="submit">Filter</button></p>${controls}</form>`;
+}
+
+export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams()): string {
+  const prev = view.page > 1 ? `<a href="${esc(href({ page: view.page - 1 }))}" rel="prev nofollow" data-page="${view.page - 1}">Previous page</a>` : `<span aria-disabled="true">Previous page</span>`;
+  const next = view.page < view.pageCount ? `<a href="${esc(href({ page: view.page + 1 }))}" rel="next nofollow" data-page="${view.page + 1}">Next page</a>` : `<span aria-disabled="true">Next page</span>`;
+  const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+  const options = PAGE_SIZES.map((s) => `<option value="${s === 0 ? 'all' : s}"${s === query.pageSize ? ' selected' : ''}>${s === 0 ? 'All' : s}</option>`).join('');
+  const size = `<form method="get" action="${esc(action)}" class="a11y-table__size">${extra}${hidden(query, ['size', 'page'])}<label for="a11y-table-size">Rows per page</label> <select id="a11y-table-size" name="size">${options}</select> <button type="submit">Show</button></form>`;
+  return `<nav class="a11y-table__pagination" aria-label="Pagination">${prev} <span class="a11y-table__page">Page ${num(view.page)} of ${num(view.pageCount)}</span> ${next}</nav>${size}`;
+}
+
+export { DEFAULT_PAGE_SIZE };
