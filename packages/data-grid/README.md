@@ -1,71 +1,193 @@
-# @mrktps/data-grid (spike)
+# @mrktps/eureka-data-grid
 
-An accessible, progressively enhanced data grid: a server-rendered `<table>` that works without JavaScript, enhanced
-in place by `<a11y-table>`. Sort, filter, facets, grouping and pagination come from a swappable engine: one written
-here, one on `@tanstack/table-core` 9. The spike exists to decide between them; see [FINDINGS.md](FINDINGS.md).
-How Eureka could open a CSV in this grid, described by CSV on the Web metadata, is drafted in
-[PROPOSAL-csvw-sheets.md](PROPOSAL-csvw-sheets.md).
+`<a11y-table>`: an accessible, progressively enhanced data grid. A server renders a plain `<table>` with links and
+forms that sort, filter, group and page on their own; the element enhances that table in place with the same
+operations done in the browser, a live region that announces them, per-column facets, grouping with aggregates, a
+WAI-ARIA grid mode with keyboard editing and selection, a treegrid for grouped rows, and display-only redacted columns
+whose values never reach the browser. Part of [Eureka 3](https://github.com/jpdevries/eureka#readme).
 
-This package is private and outside the Eureka release group. Nothing here is published.
+[Try it live](https://jpdevries.github.io/eureka/data-grid/): table mode, grid mode, the frame layout, a redacted
+column and the TanStack engine, over 1,000 generated rows.
 
-## Run it
+## How it works
+
+- **Level 0, no script.** The server renders the table from the current URL with the render functions in this
+  package: sortable headers are links, the filter is a `<form method="get">`, groups toggle through links, pagination
+  is a `<nav>` of links. The URL carries the whole state (the [query protocol](#the-query-protocol)), so every view is
+  a link.
+- **Table mode.** Wrap that markup in `<a11y-table>` and load the bundle. The element reads the columns from the
+  header cells and the rows from an inline JSON block (or fetches pages from `src`), then takes over the links and
+  forms: sorting, filtering, grouping and paging happen without a round trip, the URL is kept in step with
+  `history.replaceState`, and a live region reports what changed. The table stays a native `<table>` with
+  `aria-sort`, `aria-rowcount` and a `<caption>`.
+- **Grid mode.** With `interactive`, the table becomes a `role="grid"` (a `treegrid` when grouped) following the
+  WAI-ARIA Authoring Practices: one tab stop, arrow keys between cells, Enter or F2 to edit when `editable`, Space to
+  select a row when `selectable`.
+
+Everything the element does, the server can do too, through one `Engine` seam. The built-in engine is the default; an
+engine on `@tanstack/table-core` 9 ships as a separately loaded chunk for hosts that want it (see [Engines](#engines)).
+
+## Install
 
 ```bash
-npm install            # at the repository root
-cd packages/data-grid
-npm run build          # tsc, then esbuild (dist/a11y-table.js plus the TanStack chunk)
-npm start              # http://localhost:3177/
+npm install @mrktps/eureka-data-grid
 ```
 
-Pages: `/baseline/` (no script), `/table/` (table mode), `/grid/` (grid mode). Query knobs: `n` (rows, up to
-50,000), `engine=vanilla|tanstack`, `source=client|server`, `size=25|50|100|250|all`, `cv=1` (content-visibility on
-the rows), `step` (rows per PageUp/PageDown), `frame=1` (the frame layout), `facets=0` (no facet controls, so the
-engine computes no facets), `redacted=1` (an account column whose values stay on the server). The query protocol itself is `sort`, `dir`,
-`q`, `page`, `size`, plus `g` (a group column, repeated for nested levels), `x` (an expanded group's key, repeated;
-`x=*` for all) and `f.<column>` (a field filter: the exact value for a text facet, `min..max` for a range). A group key
-is `country:France>status:active`, values URI-encoded.
+The browser needs two files, `a11y-table.js` (an ES module that defines the element, plus the chunks beside it) and
+`a11y-table.css`. Serve them from the package, or copy `dist/` to your assets:
 
-## Tests
-
-```bash
-npm test               # vitest: the two engines agree on every query (parity, grouped too), facets, the protocol, the renderer, redaction
-npm run e2e            # Playwright: axe in every mode, the no-JS links, table-mode tab order, the grid and treegrid key maps, the redaction sentinel
-npm run bench          # the numbers in FINDINGS.md, into results/bench.json
+```js
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const bundle = require.resolve('@mrktps/eureka-data-grid/a11y-table.js');   // …/dist/a11y-table.js; serve dist/ as a folder
+const css = require.resolve('@mrktps/eureka-data-grid/a11y-table.css');
 ```
 
-[MANUAL-TESTING.md](MANUAL-TESTING.md) is the screen reader checklist.
+Node 22 or later for the server side; any browser with ES modules and custom elements for the client.
 
-## Layout
-
-| File | What |
-|---|---|
-| `src/types.ts` | `Column`, `Row`, `Query`, `View`, and `Engine`: the seam |
-| `src/data.ts` | the generated dataset, the query-string protocol, cell formatting and parsing |
-| `src/render.ts` | pure functions from data to markup, used by the server and the element alike |
-| `src/engine-vanilla.ts` | collator sort, substring and field filters, facets, grouping with aggregates, page slice |
-| `src/engine-tanstack.ts` | the same seam on table-core; the only file that imports it |
-| `src/element.ts` | `<a11y-table>`: hydration, controls, the live region, grid mode |
-| `demo/server.mjs` | the no-JS page, the bundle, and `/rows.json` for server-side pages |
-| `test/` | Playwright suites and the benchmark |
-
-## Using `<a11y-table>`
-
-Wrap a table whose header cells carry `data-column`, `data-type` (`text`, `number`, `date`, `redacted`), `data-sortable`,
-`data-editable`, and for grouping and facets `data-groupable`, `data-aggregate` (`count`, `sum`, `min`, `max`,
-`uniqueCount`) and `data-facet` (`values` or `range`); whose body rows carry `data-id`; and whose number and date
-cells carry the raw value in `data-value`. Optional: a `form.a11y-table__filter` with an `input[name=q]` and the
-`.a11y-table__groupby` and `.a11y-table__facets` fieldsets, a `nav.a11y-table__pagination` and a `form.a11y-table__size`
-as the server renders them; the element enhances what it finds and creates the live region.
+## Use
 
 ```html
-<a11y-table engine="vanilla" page-size="50" count="1000" interactive editable selectable multiselect>
-  <table>…</table>
+<link rel="stylesheet" href="/assets/a11y-table.css">
+<a11y-table page-size="50" count="1000">
+  <div class="a11y-table__head"><!-- the filter form --></div>
+  <div class="a11y-table__scroll"><table>…</table></div>
+  <div class="a11y-table__foot"><!-- the pagination --></div>
   <script type="application/json" data-rows>[…]</script>   <!-- or src="/rows.json" for server-side pages -->
 </a11y-table>
-<script type="module" src="a11y-table.js"></script>
+<script type="module" src="/assets/a11y-table.js"></script>
 ```
 
-### Redacted columns
+### Rendering the page on the server
+
+The render functions are pure functions from data to markup and the engine runs in Node as it does in the browser,
+so one module renders the no-JS page and answers the element's requests:
+
+```js
+import { VanillaEngine, parseQuery, linkTo, renderTable, renderFilterForm, renderPagination } from '@mrktps/eureka-data-grid';
+
+const columns = [
+  { id: 'name', label: 'Name', type: 'text', sortable: true, editable: true },
+  { id: 'country', label: 'Country', type: 'text', sortable: true, groupable: true, aggregate: 'uniqueCount', facet: 'values' },
+  { id: 'amount', label: 'Amount', type: 'number', sortable: true, aggregate: 'sum', facet: 'range' },
+  { id: 'joined', label: 'Joined', type: 'date', sortable: true, facet: 'range' }
+];
+const rows = [{ id: 'r1', cells: { name: 'Ada', country: 'France', amount: 120.5, joined: '2024-03-01' } } /* … */];
+const engine = new VanillaEngine('en-US');
+engine.setData(rows, columns);
+
+export function page(url) {                                   // a URL object for the request
+  const query = parseQuery(url.searchParams, columns, { facets: true });
+  const view = engine.query(query);
+  const href = (patch) => linkTo(url.pathname, query, patch);
+  const head = renderFilterForm(query, url.pathname, undefined, { columns, view, href, facets: true });
+  const table = renderTable({ title: 'Customers', columns, view, query, count: rows.length, href });
+  const foot = renderPagination(view, query, href, url.pathname);
+  return `<a11y-table page-size="${query.pageSize || 'all'}" count="${rows.length}">
+<div class="a11y-table__head">${head}</div>
+<div class="a11y-table__scroll">${table}</div>
+<div class="a11y-table__foot">${foot}</div>
+<script type="application/json" data-rows>${JSON.stringify(rows).replace(/</g, '\\u003c')}</script>
+</a11y-table>`;
+}
+```
+
+A `Column` is `{ id, label, type: 'text' | 'number' | 'date' | 'redacted', sortable, editable?, groupable?,
+aggregate?: 'count' | 'sum' | 'min' | 'max' | 'uniqueCount', facet?: 'values' | 'range' }`; a `Row` is `{ id, cells:
+Record<columnId, string | number | null> }`. Dates are ISO strings; numbers are numbers. Every function takes a BCP
+47 locale for collation and formatting (`Intl.Collator`, `Intl.NumberFormat`, `Intl.DateTimeFormat`), defaulting to
+`en-US`; the element uses its `locale` attribute, else the document's `lang`.
+
+### Server-side pages for large tables
+
+For tables too large to send whole, leave out the inline JSON and set `src`. The element then asks the server for
+each view, with the query protocol in the URL, and expects the engine's `View` as JSON:
+
+```js
+// GET /rows.json?sort=amount&dir=descending&q=ada&page=2&size=50&g=country&x=*&facets=1
+const view = engine.query(parseQuery(url.searchParams, columns, { facets: url.searchParams.get('facets') === '1' }));
+res.end(JSON.stringify({ ...view, count: rows.length }));
+// { rows, total, visible, pageCount, page, start, groupKeys?, facets?, count }
+```
+
+`facets=1` is sent only when the page has facet controls, so a server that never renders them never computes them.
+
+## The HTML contract
+
+The element reads its configuration from the table the server rendered; there is no JavaScript options object.
+
+| Where | Attribute | Meaning |
+|---|---|---|
+| `<th>` | `data-column` | The column id, used in the query protocol and rows JSON |
+| `<th>` | `data-type` | `text` (default), `number`, `date`, or `redacted` |
+| `<th>` | `data-sortable` | The header gets a sort control |
+| `<th>` | `data-editable` | Cells can be edited in grid mode when the element has `editable` |
+| `<th>` | `data-groupable` | Offered in the Group by selects |
+| `<th>` | `data-aggregate` | `count`, `sum`, `min`, `max` or `uniqueCount`, shown on group rows |
+| `<th>` | `data-facet` | `values` (a select of the column's values with counts) or `range` (from/to inputs) |
+| `<tr>` | `data-id` | The row's id |
+| `<td>` | `data-value` | The raw value of a number or date cell; the text content is the formatted value |
+
+The header cells' text is the column label. Optional parts the element enhances when present: a
+`form.a11y-table__filter` with `input[name=q]`, the `fieldset.a11y-table__groupby` and `fieldset.a11y-table__facets`,
+the `nav.a11y-table__pagination` and `form.a11y-table__size`, all as the render functions produce them. The element
+creates the live region itself.
+
+### Attributes of `<a11y-table>`
+
+| Attribute | Meaning |
+|---|---|
+| `page-size` | Rows per page (`all` for every row); the default when the URL has no `size` |
+| `count` | The number of rows in the whole table, for the caption and `aria-rowcount` when rows are fetched |
+| `src` | The URL that answers views as JSON (see above); without it the rows come from the inline JSON block |
+| `engine` | `vanilla` (default) or `tanstack` |
+| `locale` | BCP 47 tag for collation and formatting; defaults to the document's `lang` |
+| `interactive` | Grid mode: `role="grid"` and the key map below. Can be toggled at runtime |
+| `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
+| `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`) |
+| `page-step` | Rows moved by Page Up and Page Down in grid mode (default 10) |
+| `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Without the element, the same layout is `.a11y-table--frame` on a wrapper |
+
+### Events and properties
+
+| Event | `detail` |
+|---|---|
+| `a11y-table-view` | after each render: `{ query, total, visible, page, pageCount, rows }` (`rows` is the number drawn) |
+| `a11y-table-change` | after a cell edit: `{ rowId, columnId, value, previous }`. The element updates its engine; persisting the change is the host's job |
+| `a11y-table-select` | when the selection changes: `{ selected }`, the selected row ids |
+
+All three bubble. Properties: `query` (the current `Query`), `view` (the last `View`), `selected` (row ids),
+`engineName`, and `ready` (a promise that resolves once the element has hydrated).
+
+## The query protocol
+
+The URL is the state, on the server and in the browser alike:
+
+| Parameter | Meaning |
+|---|---|
+| `sort`, `dir` | Column id and `ascending` or `descending` |
+| `q` | Text filter, a case-insensitive substring match across every text, number and date column |
+| `f.<column>` | A field filter: the exact value for a `values` facet, `min..max` for a `range` (either end may be blank; forms send `f.<column>.min` and `.max`) |
+| `g` | A column to group by, repeated for nested levels (at most three) |
+| `x` | An expanded group's key, repeated; `x=*` expands all. A key is `country:France>status:active`, values URI-encoded |
+| `page`, `size` | The page number and rows per page (`all`) |
+
+Anything else in the URL is kept as it is on every link and form. `parseQuery(params, columns, defaults)` and
+`queryParams(query)` convert between a `URLSearchParams` and a `Query`.
+
+## Grouping and facets
+
+Group rows are `tr[data-group]` whose first cell holds the toggle (a link without script, a button with it,
+`aria-expanded` on either) and the row count; grouping columns show their value and columns with an aggregate show it
+over the group's rows. Rows inside a group are indented by `data-depth`. In grid mode a grouped table is a `treegrid`
+whose rows carry `aria-level`, `aria-setsize`, `aria-posinset` and `aria-expanded` (ARIA allows those on rows only
+there). Right Arrow opens a group, Left Arrow closes it or climbs to it from a row inside, Space and Enter toggle it.
+
+Facets are counted against the rows that pass every *other* filter, so a select keeps its alternatives after a pick
+and never offers a value that would return nothing. They are computed only when the page asks for them: the server
+when it renders the fieldset, the element when it finds one.
+
+## Redacted columns
 
 `<th data-column="account" data-type="redacted">` marks a display-only column: an account number, a national or tax
 ID, anything the host must not send to the browser for this user. Masking is the host server's job; the grid's job is
@@ -73,38 +195,98 @@ to guarantee it cannot leak a value the server chose not to show. The contract:
 
 - The cell's text is the server's display text (`<td data-column="account">Ending 4821</td>`) and the cell has no
   `data-value`. In rows JSON (inline or from `src`) the column has no key in `cells`; its text travels as
-  `display.account` on the row, so pages the server never drew still show it. The demo's `/rows.json` and inline JSON
-  go through `redactRows(rows, columns)` from `./data`, which removes the key and keeps `display`.
+  `display.account` on the row, so pages the server never drew still show it. `redactRows(rows, columns)` from
+  `@mrktps/eureka-data-grid/data` removes the key and keeps `display`.
 - Never in the data: if rows arrive with the key anyway, the element deletes it at hydration (and from every remote
   view) and warns once on the console. The element never stores it.
 - Never searchable: both engines leave it out of the `q` haystack, so a filter can neither find a hidden value nor
   confirm a guess. The display text is not searchable either; it is not data.
 - Never sortable, facetable, groupable, aggregated or editable, whatever the other `data-*` attributes say. `sort=`,
   `g=` and `f.account=` are ignored by `parseQuery`, by both engines and by the element; the header renders no sort
-  link or button; no group-by or facet control offers it; group rows show an empty cell for it.
+  control; no group-by or facet control offers it; group rows show an empty cell for it.
 - Never in events or properties: `a11y-table-view`, `a11y-table-change` and `a11y-table-select` carry no value for
-  it, nor do `view` and `selected`. The display text may appear there; it is already in the DOM.
+  it, nor do `view` and `selected`.
 - Accessible by its text: screen readers read the cell's display text, so send words ("Ending 4821", "Hidden"), not
-  bullet characters: "••••" is read as "bullet bullet bullet bullet" or not at all. In grid mode the cell is focusable
-  and navigable like any other, and Enter, F2 and typing do nothing on it, as on any non-editable cell.
+  bullet characters, which are read as "bullet bullet bullet" or not at all. In grid mode the cell is focusable and
+  navigable like any other, and Enter, F2 and typing do nothing on it, as on any non-editable cell.
 - No client-side show/hide: anything the browser could reveal is not redacted. A server-backed "Reveal" action is a
-  possible follow-up (FINDINGS §9), not part of the element.
+  possible follow-up ([FINDINGS.md](FINDINGS.md) §9), not part of the element.
 
-The demo's `?redacted=1` adds such a column; `test/redacted.spec.mjs` and `src/redacted.test.ts` plant a sentinel in the
-raw values and check it reaches nowhere.
+The tests plant a sentinel in the raw values and check that it reaches neither the DOM, the JSON, the search, the
+facets nor the events.
 
-`frame` turns on Eureka's "holy grail" layout: the element becomes a flex column, the `.a11y-table__head` (filter,
-status) and `.a11y-table__foot` (pagination, page size) stay on screen, and the `.a11y-table__scroll` wrapper around the
-table scrolls with the header row stuck to its top. The host gives the element a bounded block size. Without the
-element, the same layout is `.a11y-table--frame` on a wrapper. The demo pages take `?frame=1`.
+## Keyboard
 
-Grouping: group rows are `tr[data-group]` whose first cell holds the toggle (a link without script, a button with it,
-`aria-expanded` on either) and the row count, whose grouping columns show their value and whose other columns show the
-aggregate. Rows inside a group are indented by `data-depth`. In grid mode a grouped table is a `treegrid` and its rows
-carry `aria-level`, `aria-setsize`, `aria-posinset` and `aria-expanded` (ARIA allows those on rows only there);
-Right Arrow opens a group, Left Arrow closes it or climbs to it from a row inside, Space and Enter toggle. Facets are
-computed by the engine against the rows passing every *other* filter, so a select keeps its alternatives after a pick,
-and only when the query asks (`facets: true`, which the element sets when the form has a `.a11y-table__facets` fieldset).
+Table mode is ordinary document navigation: the controls are links, buttons, inputs and selects in reading order.
+Grid mode (`interactive`) is one tab stop:
 
-Events: `a11y-table-view` after each render, `a11y-table-change` after a cell edit, `a11y-table-select` when the
-selection changes. Properties: `query`, `view`, `selected`, `engineName`, `ready`.
+| Key | Does |
+|---|---|
+| Arrow keys | Move between cells |
+| Home, End | First or last cell of the row; with Control, of the grid |
+| Page Up, Page Down | Move `page-step` rows |
+| Enter, F2, or typing | Edit the cell (`editable` and a `data-editable` column); Enter in a cell with a control activates it |
+| Escape | Leave the edit (cancelled) and return to the cell; Enter commits, Tab commits and leaves the grid |
+| Space | Select or deselect the row (`selectable`); on a group row, toggle it |
+| Right Arrow, Left Arrow on a group row | Expand, collapse; Left Arrow on a row inside a group moves to its group |
+
+A visually hidden help text, referenced by `aria-describedby`, says the same in words. Clicking a row with Shift,
+Control or Command toggles its selection.
+
+## Accessibility
+
+The table is a `<table>` with a `<caption>` that says what is shown ("1,000 rows", "12 of 1,000 rows match “ada”",
+"Grouped by Country, then Status: 23 groups"), `<th scope="col">` headers with `aria-sort`, `aria-rowcount` for paged
+tables, and a `role="status"` live region that announces the result of every sort, filter, page and group change and
+of each toggle. Sort and toggle controls are real links or buttons; the facet inputs are native `<select>`,
+`<input type="number">` and `<input type="date">`. Every state is a URL, so a screen-reader user can bookmark and
+share a view. axe runs in the test suite over every mode and state; [MANUAL-TESTING.md](MANUAL-TESTING.md) is the
+screen reader checklist.
+
+## Engines
+
+The built-in engine (`VanillaEngine`) sorts with `Intl.Collator`, filters by substring and by field, counts facets,
+groups with aggregates and slices pages, in about 170 lines, with no dependency. The TanStack engine
+(`@mrktps/eureka-data-grid/engine-tanstack`) does the same through `@tanstack/table-core` 9 and is loaded as its own
+chunk only when `engine="tanstack"` asks for it. The two are kept in parity by 429 test cases that run one query table
+through both and compare the views. Measurements, with the reasoning for making the built-in engine the default, are
+in [FINDINGS.md](FINDINGS.md).
+
+Bundle sizes from `npm run build` (gzip): `a11y-table.js` 7.9 kB, the shared chunk 3.7 kB, the TanStack chunk
+18.3 kB. A page using the default engine downloads the first two.
+
+## Development
+
+```bash
+npm install            # at the repository root
+cd packages/data-grid
+npm run build          # tsc, then esbuild (dist/a11y-table.js, the chunks, the stylesheet)
+npm start              # the demo server, http://localhost:3177/
+npm test               # vitest: engine parity (grouped too), facets, the protocol, the renderer, redaction
+npm run e2e            # Playwright: axe in every mode, the no-JS links, table-mode tab order, the grid and treegrid key maps, the redaction sentinel
+npm run bench          # the numbers in FINDINGS.md, into results/bench.json
+npm run build:static   # the demo as static files (dist-static/), what the live demo serves
+```
+
+Demo pages: `/baseline/` (no script), `/table/`, `/grid/`. Knobs: `n` (rows, up to 50,000), `engine`,
+`source=server` (fetch pages from `/rows.json`), `size`, `frame=1`, `facets=0`, `redacted=1`, `step`, `cv=1|2`
+(`content-visibility` on the rows, measured in FINDINGS §4.2).
+
+| File | What |
+|---|---|
+| `src/types.ts` | `Column`, `Row`, `Query`, `View`, and `Engine`: the seam |
+| `src/data.ts` | the query-string protocol, cell formatting and parsing, redaction helpers, the demo dataset |
+| `src/render.ts` | pure functions from data to markup, used by the server and the element alike |
+| `src/engine-vanilla.ts` | the built-in engine |
+| `src/engine-tanstack.ts` | the same seam on table-core; the only file that imports it |
+| `src/element.ts` | `<a11y-table>`: hydration, controls, the live region, grid mode |
+| `demo/server.mjs`, `demo/build-static.mjs` | the demo server and its static build |
+| `test/` | Playwright suites and the benchmark |
+
+[FINDINGS.md](FINDINGS.md) records the spike this package came from: two engines behind one seam, measured on sort,
+filter, grouping and facets at up to 50,000 rows. [PROPOSAL-csvw-sheets.md](PROPOSAL-csvw-sheets.md) drafts how the
+Eureka media browser could open a CSV in this grid, described by W3C CSV on the Web metadata.
+
+## License
+
+BSD-3-Clause, like the rest of Eureka.
