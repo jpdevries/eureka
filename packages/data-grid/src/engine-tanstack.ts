@@ -12,7 +12,7 @@ import {
   type Row as TRow
 } from '@tanstack/table-core';
 import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings';
-import { groupKey, parseGroupKey } from './data.js';
+import { groupKey, isRedacted, normalizeColumn, parseGroupKey, withoutRedacted } from './data.js';
 import { clampPage, compareCells, isUnknown, matchesColumnFilter, sortFacetValues } from './engine-vanilla.js';
 import type { Cell, Column, Engine, Facet, Query, Row, View } from './types.js';
 
@@ -34,6 +34,7 @@ export class TanStackEngine implements Engine {
   constructor(locale = 'en-US') { this.#locale = locale; }
 
   setData(rows: readonly Row[], columns: readonly Column[]): void {
+    columns = columns.map(normalizeColumn);
     this.#rows = [...rows]; this.#columns = columns;
     const byId = new Map(columns.map((c) => [c.id, c]));
     const locale = this.#locale;
@@ -61,9 +62,10 @@ export class TanStackEngine implements Engine {
       rowPaginationFeature, paginatedRowModel: createPaginatedRowModel()
     });
     const helper = createColumnHelper<typeof features, Data>();
-    const defs = helper.columns(columns.map((c) => helper.accessor((r: Data) => { const v = r.cells[c.id]; return v === null || v === undefined || v === '' ? undefined : v; }, {
-      id: c.id, header: c.label, sortFn: `by_${c.id}` as never, enableSorting: c.sortable, enableGlobalFilter: true,
-      filterFn: 'column' as never, enableGrouping: true,
+    // a redacted column has no accessor worth the name: nothing reads its cell, and every feature is off for it
+    const defs = helper.columns(columns.map((c) => helper.accessor(isRedacted(c) ? () => undefined : (r: Data) => { const v = r.cells[c.id]; return v === null || v === undefined || v === '' ? undefined : v; }, {
+      id: c.id, header: c.label, sortFn: `by_${c.id}` as never, enableSorting: c.sortable, enableGlobalFilter: !isRedacted(c),
+      filterFn: 'column' as never, enableGrouping: !isRedacted(c), enableColumnFilter: !isRedacted(c),
       ...(c.aggregate ? { aggregationFn: c.aggregate as never } : {}),
       // table-core applies a descending sort by negating the comparator, which would put unknown values first; its own
       // `sortUndefined` keeps them last in both directions, so the accessor turns null and '' into undefined
@@ -78,6 +80,7 @@ export class TanStackEngine implements Engine {
   }
 
   update(rowId: string, columnId: string, value: Cell): void {
+    if (isRedacted(this.#columns.find((c) => c.id === columnId))) return; // never stored
     const row = this.#rows.find((r) => r.id === rowId);
     if (!row) return;
     row.cells[columnId] = value;
@@ -114,6 +117,7 @@ export class TanStackEngine implements Engine {
   query(q: Query): View {
     const t = this.#table;
     if (!t) return { rows: [], total: 0, visible: 0, pageCount: 1, page: 1, start: 0 };
+    q = withoutRedacted(q, this.#columns);
     t.setSorting(q.sort ? [{ id: q.sort.id, desc: q.sort.dir === 'descending' }] : []);
     t.setGlobalFilter(q.filter.trim().toLowerCase() || undefined);
     t.setColumnFilters(Object.entries(q.filters).filter(([, v]) => v).map(([id, value]) => ({ id, value })));

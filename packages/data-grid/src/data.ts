@@ -57,6 +57,30 @@ export function generateRows(count: number, seed = 1): Row[] {
   return rows;
 }
 
+/** A `redacted` column: display-only, whatever its other flags say. */
+export const isRedacted = (column: Column | undefined): boolean => column?.type === 'redacted';
+/** The column as the grid treats it: a redacted column cannot be sorted, edited, grouped, aggregated or faceted. Other columns come back as they are. */
+export function normalizeColumn(column: Column): Column {
+  if (!isRedacted(column)) return column;
+  const { aggregate: _a, facet: _f, ...rest } = column;
+  return { ...rest, sortable: false, editable: false, groupable: false };
+}
+/** The query with every reference to a redacted column removed: its sort, its group level, its field filter. */
+export function withoutRedacted(q: Query, columns: readonly Column[]): Query {
+  const redacted = new Set(columns.filter(isRedacted).map((c) => c.id));
+  if (!redacted.size) return q;
+  const sort = q.sort && redacted.has(q.sort.id) ? null : q.sort;
+  const groupBy = q.groupBy.filter((id) => !redacted.has(id));
+  const filters = Object.fromEntries(Object.entries(q.filters).filter(([id]) => !redacted.has(id)));
+  return { ...q, sort, groupBy, filters };
+}
+/** Rows as they may leave the server: a redacted column's value removed from `cells`, its `display` text kept. The same array when nothing is redacted. */
+export function redactRows(rows: readonly Row[], columns: readonly Column[]): Row[] {
+  const ids = columns.filter(isRedacted).map((c) => c.id);
+  if (!ids.length) return rows as Row[];
+  return rows.map((r) => { const cells = { ...r.cells }; for (const id of ids) delete cells[id]; return { ...r, cells }; });
+}
+
 export const PAGE_SIZES = [25, 50, 100, 250, 0] as const;
 export const DEFAULT_PAGE_SIZE = 50;
 
@@ -88,7 +112,7 @@ export const parseRange = (text: string): [string, string] => { const i = text.i
 export function parseQuery(params: URLSearchParams, columns: readonly Column[], defaults: Partial<Query> = {}): Query {
   const sortId = params.get('sort');
   const dir = params.get('dir');
-  const col = columns.find((c) => c.id === sortId && c.sortable);
+  const col = columns.find((c) => c.id === sortId && c.sortable && !isRedacted(c));
   const sort: Sort | null = col ? { id: col.id, dir: dir === 'descending' ? 'descending' : 'ascending' } : defaults.sort ?? null;
   const sizeParam = params.get('size');
   let pageSize = defaults.pageSize ?? DEFAULT_PAGE_SIZE;
@@ -96,12 +120,12 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
   else if (sizeParam && /^\d+$/.test(sizeParam)) pageSize = Math.min(Math.max(Number(sizeParam), 1), 10000);
   const page = Math.max(1, Number(params.get('page')) || defaults.page || 1);
   const groupBy: string[] = [];
-  for (const g of params.getAll('g')) if (g && columns.some((c) => c.id === g) && !groupBy.includes(g) && groupBy.length < MAX_GROUP_DEPTH) groupBy.push(g);
+  for (const g of params.getAll('g')) if (g && columns.some((c) => c.id === g && !isRedacted(c)) && !groupBy.includes(g) && groupBy.length < MAX_GROUP_DEPTH) groupBy.push(g);
   const xs = params.getAll('x').filter(Boolean);
   const expanded: string[] | 'all' = xs.includes('*') ? 'all' : [...new Set(xs)];
   const filters: Record<string, string> = {};
   for (const c of columns) {
-    if (!c.facet) continue;
+    if (!c.facet || isRedacted(c)) continue;
     let v = (params.get(`f.${c.id}`) ?? '').trim();
     if (c.facet === 'range') {
       const min = (params.get(`f.${c.id}.min`) ?? '').trim(), max = (params.get(`f.${c.id}.max`) ?? '').trim();
@@ -133,9 +157,9 @@ export function nextDir(current: Sort | null, columnId: string): SortDir {
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
-/** The display text of a cell. Numbers and dates are formatted for the locale; the raw value travels in `data-value`. */
+/** The display text of a cell. Numbers and dates are formatted for the locale; the raw value travels in `data-value`. A redacted column has no value to format: its text is `row.display`. */
 export function formatCell(column: Column, value: Cell, locale = 'en-US'): string {
-  if (value === null || value === undefined || value === '') return '';
+  if (value === null || value === undefined || value === '' || isRedacted(column)) return '';
   if (column.type === 'number' && typeof value === 'number') {
     let f = numberFormats.get(locale); if (!f) { f = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }); numberFormats.set(locale, f); }
     return f.format(value);
