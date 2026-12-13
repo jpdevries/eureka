@@ -1,6 +1,7 @@
 // Shared types: what a grid is made of, what the host asks the engine, what the engine answers.
 
-export type ColumnType = 'text' | 'number' | 'date';
+/** `redacted`: display-only. The cell shows the server's text; the value never reaches the browser (see README). */
+export type ColumnType = 'text' | 'number' | 'date' | 'redacted';
 /** How a column rolls up on a group row. `count` and `uniqueCount` count leaf rows; the rest read the leaf values. */
 export type Aggregate = 'count' | 'sum' | 'min' | 'max' | 'uniqueCount';
 export interface Column {
@@ -26,6 +27,8 @@ export interface TreeInfo { depth: number; setSize: number; posInSet: number }
 export interface Row {
   id: string;
   cells: Record<string, Cell>;
+  /** Display text for columns whose value is not in `cells`: a `redacted` column's server-rendered text, e.g. "Ending 4821". */
+  display?: Record<string, string>;
   /** Present on a group row; its cells are the aggregates (and the group value in the grouping column). */
   group?: GroupInfo;
   /** Present on every row when the view is grouped. */

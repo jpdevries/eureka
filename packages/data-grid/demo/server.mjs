@@ -5,7 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COLUMNS, generateRows, parseQuery, queryParams } from '../dist/data.js';
+import { ACCOUNT_COLUMN, COLUMNS, generateRows, parseQuery, queryParams, withAccounts } from '../dist/data.js';
 import { renderFilterForm, renderPagination, renderTable, linkTo, esc } from '../dist/render.js';
 import { VanillaEngine } from '../dist/engine-vanilla.js';
 
@@ -17,31 +17,41 @@ const DEFAULT_ROWS = Number(arg('rows', 1000));
 const MAX_ROWS = 50000;
 
 const datasets = new Map();
-function dataset(n) {
-  let d = datasets.get(n);
-  if (!d) { const rows = generateRows(n); const engine = new VanillaEngine(); engine.setData(rows, COLUMNS); d = { rows, engine }; datasets.set(n, d); }
+/** The rows and a server-side engine over them; with `redacted`, the account column whose values stay here. */
+function dataset(n, redacted) {
+  const key = `${n}:${redacted ? 'redacted' : ''}`;
+  let d = datasets.get(key);
+  if (!d) {
+    const columns = redacted ? [...COLUMNS, ACCOUNT_COLUMN] : COLUMNS;
+    const rows = redacted ? withAccounts(generateRows(n)) : generateRows(n);
+    const engine = new VanillaEngine(); engine.setData(rows, columns);
+    d = { rows, columns, engine }; datasets.set(key, d);
+  }
   return d;
 }
+const sizeOf = (params) => Math.min(MAX_ROWS, Math.max(1, Number(params.get('n')) || DEFAULT_ROWS));
+const isRedacted = (params) => params.get('redacted') === '1';
 
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 function page({ pathname, params, variant }) {
-  const n = Math.min(MAX_ROWS, Math.max(1, Number(params.get('n')) || DEFAULT_ROWS));
-  const { rows, engine } = dataset(n);
+  const n = sizeOf(params);
+  const redacted = isRedacted(params);
+  const { rows, columns, engine } = dataset(n, redacted);
   const facets = params.get('facets') !== '0';
-  const query = parseQuery(params, COLUMNS, { facets });
+  const query = parseQuery(params, columns, { facets });
   const view = engine.query(query);
   const keep = keepParams(params);
   const href = (patch) => linkTo(pathname, query, patch, keep);
   const engineName = params.get('engine') === 'tanstack' ? 'tanstack' : 'vanilla';
   const source = params.get('source') === 'server' ? 'server' : 'client';
   const cv = params.get('cv') === '2' ? 2 : params.get('cv') === '1' ? 1 : 0;
-  const table = renderTable({ title: 'Customers', columns: COLUMNS, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '' });
+  const table = renderTable({ title: 'Customers', columns, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '' });
   const frame = params.get('frame') === '1';
   // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
-  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns: COLUMNS, view, href, facets })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep)}</div>`;
+  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns, view, href, facets })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep)}</div>`;
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
@@ -49,7 +59,7 @@ function page({ pathname, params, variant }) {
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
-    if (source === 'server') attrs.push(`src="/rows.json?n=${n}"`);
+    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
     if (frame) attrs.push('frame');
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
@@ -57,7 +67,7 @@ function page({ pathname, params, variant }) {
     body = `<a11y-table ${attrs.join(' ')}>\n${inner}${json}\n</a11y-table>\n<script type="module" src="/a11y-table.js"></script>`;
   }
   const nav = ['baseline', 'table', 'grid'].map((v) => { const q = keep.toString(); const h = `/${v}/${q ? '?' + q : ''}`; return v === variant ? `<a href="${h}" aria-current="page">${v}</a>` : `<a href="${h}">${v}</a>`; }).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -86,6 +96,7 @@ function index() {
 <li><a href="/grid/">Grid mode</a> (<a href="/grid/?engine=tanstack">TanStack engine</a>)</li>
 <li>Frame layout (header and pagination always on screen, the table scrolls between them): <a href="/baseline/?frame=1&size=250">baseline</a>, <a href="/table/?frame=1&size=250">table</a>, <a href="/grid/?frame=1&size=250">grid</a></li>
 <li>Grouped by country, then status, sorted by the amount total: <a href="/baseline/?g=country&g=status&sort=amount&dir=descending">baseline</a>, <a href="/table/?g=country&g=status&sort=amount&dir=descending">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending">grid (a treegrid)</a>; with the TanStack engine: <a href="/table/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">grid</a></li>
+<li>A redacted column (the account number stays on the server; the cells show "Ending 1234" and nothing can sort, search, group or edit it): <a href="/baseline/?redacted=1">baseline</a>, <a href="/table/?redacted=1">table</a>, <a href="/grid/?redacted=1">grid</a>, <a href="/table/?redacted=1&source=server">server-side pages</a></li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
 </ul></main></body></html>`;
@@ -109,9 +120,9 @@ const server = http.createServer((req, res) => {
       return;
     }
     if (p === '/rows.json') {
-      const n = Math.min(MAX_ROWS, Math.max(1, Number(url.searchParams.get('n')) || DEFAULT_ROWS));
-      const { engine } = dataset(n);
-      const view = engine.query(parseQuery(url.searchParams, COLUMNS, { facets: url.searchParams.get('facets') === '1' }));
+      const n = sizeOf(url.searchParams);
+      const { columns, engine } = dataset(n, isRedacted(url.searchParams));
+      const view = engine.query(parseQuery(url.searchParams, columns, { facets: url.searchParams.get('facets') === '1' }));
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       res.end(JSON.stringify({ ...view, count: n }));
       return;
