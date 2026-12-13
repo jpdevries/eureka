@@ -3,7 +3,8 @@
 Spike run 2026-12-06 on one machine (Apple Silicon, Chromium 156 headless through Playwright 1.64.1), round two
 (grouping, aggregates, facets) on 2026-12-07. Branch `spike/data-grid`, package `packages/data-grid`. Everything
 below was measured here; nothing is a screen reader result (see [MANUAL-TESTING.md](MANUAL-TESTING.md)).
-Sections 1 to 7 are round one as written; section 8 is the second round and revisits the verdict.
+Sections 1 to 7 are round one as written; section 8 is the second round and revisits the verdict; section 9 adds
+redacted columns (2026-12-12).
 
 ## The short version
 
@@ -313,3 +314,44 @@ is the point of the grid, was identical for both.
 What would still reopen it: a spreadsheet editor needing cell ranges with fill and copy semantics, or column
 resizing and reordering with persisted layouts, where table-core's remaining features are state machines that are
 tedious rather than hard to write. Even then, the seam makes that a measured decision rather than a bet.
+
+## 9. Redacted columns (2026-12-12)
+
+A display-only column type, `data-type="redacted"`, for account numbers, national or tax IDs and anything else the
+host must not send to the browser for a given user. Masking stays the host server's job; the grid guarantees it
+cannot leak a value the server chose not to show. The contract is in the README ("Redacted columns"); this section
+records the shape of the guarantee and what it cost.
+
+**The guarantee is about absence, not appearance.** The server renders the cell's text ("Ending 4821") and the grid
+never holds the value: the column has no key in a row's `cells` (its text travels as `row.display`), the element
+deletes the key from rows that arrive with it anyway and warns once, both engines leave it out of the text filter's
+haystack, and `parseQuery`, both engines and the element ignore `sort=`, `g=` and `f.<col>=` for it, whatever the
+header's other `data-*` flags claim (`normalizeColumn` strips them). Nothing rolls it up on a group row, no control
+offers it, events and properties carry no value for it, and in grid mode its cell is focusable but inert to Enter,
+F2 and typing, exactly as a non-editable column already was. There is no client-side show/hide: anything the browser
+could reveal is not redacted.
+
+**The tests look for a sentinel, not for a mask.** The demo's `?redacted=1` plants `SENTINEL-4000…` in the raw
+values; `src/redacted.test.ts` (10 cases, both engines) and `test/redacted.spec.mjs` (10 tests, no-JS, table and
+grid mode, both engines, server-side pages, a host page that sends the value anyway) assert that the string is
+absent from `document.documentElement.outerHTML`, the inline JSON, every `/rows.json` response, the element's `view`,
+`selected` and `query`, and the payloads of every event fired by a sort, a filter, a selection and an attempted edit.
+Written first, 9 of 10 failed in each suite; after the change all pass, as does axe in every mode and state. The
+filter matching the sentinel 200 times before the change is the leak the type exists to close.
+
+**Cost.** The guards are a few lines in each file; the element grew by the scrub step and its warning.
+
+| Bundle (esbuild, minified, gzip) | Before | After |
+|---|---|---|
+| `a11y-table.js` (element, vanilla engine, grid mode) | 7,616 B | 7,930 B (+314) |
+| shared chunk (data and render, loaded by both) | 3,517 B | 3,727 B (+210) |
+| TanStack engine chunk | 18,290 B | 18,337 B (+47) |
+
+So the vanilla path pays 524 bytes gzip for the type; the engines themselves were unchanged in behaviour for every
+other column, and the 419 parity queries still agree.
+
+**Follow-up: a server-backed Reveal.** Some hosts will want a "Show" action on a redacted cell that asks the server
+for the value under the user's own authorisation (and audit). That belongs to the host, not the element: a button the
+host renders in the cell, a request the host makes, text the host swaps in. If the element ever takes part, the right
+shape is an event (`a11y-table-reveal` with the row and column ids) the host answers by setting the cell's text, so
+the value still never passes through the element's data. Out of scope here.
