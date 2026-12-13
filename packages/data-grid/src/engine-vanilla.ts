@@ -1,7 +1,7 @@
 // The vanilla engine: sort with a collator, filter by substring and per column, facet, group with aggregates, slice a
 // page. The baseline the TanStack engine is measured against; the comparator and aggregate functions are shared with it
 // so the two engines order ties and unknowns alike.
-import { groupKey, parseRange } from './data.js';
+import { groupKey, isRedacted, normalizeColumn, parseRange, withoutRedacted } from './data.js';
 import type { Aggregate, Cell, Column, Engine, Facet, Query, Row, Sort, TreeInfo, View } from './types.js';
 
 const collators = new Map<string, Intl.Collator>();
@@ -76,6 +76,8 @@ export class VanillaEngine implements Engine {
   readonly name = 'vanilla';
   #rows: Row[] = [];
   #columns: readonly Column[] = [];
+  /** The columns the text filter reads: every one but the redacted. */
+  #searchable: readonly Column[] = [];
   #locale: string;
   #haystacks = new Map<string, string>();
   #sortKey = '';
@@ -94,10 +96,12 @@ export class VanillaEngine implements Engine {
   constructor(locale = 'en-US') { this.#locale = locale; }
 
   setData(rows: readonly Row[], columns: readonly Column[]): void {
-    this.#rows = [...rows]; this.#columns = columns; this.#haystacks.clear(); this.#invalidate();
+    this.#rows = [...rows]; this.#columns = columns.map(normalizeColumn); this.#searchable = this.#columns.filter((c) => !isRedacted(c));
+    this.#haystacks.clear(); this.#invalidate();
   }
 
   update(rowId: string, columnId: string, value: Cell): void {
+    if (isRedacted(this.#column(columnId))) return; // never stored
     const row = this.#rows.find((r) => r.id === rowId);
     if (!row) return;
     row.cells[columnId] = value;
@@ -108,7 +112,7 @@ export class VanillaEngine implements Engine {
 
   #haystack(row: Row): string {
     let h = this.#haystacks.get(row.id);
-    if (h === undefined) { h = this.#columns.map((c) => String(row.cells[c.id] ?? '')).join('\u0000').toLowerCase(); this.#haystacks.set(row.id, h); }
+    if (h === undefined) { h = this.#searchable.map((c) => String(row.cells[c.id] ?? '')).join('\u0000').toLowerCase(); this.#haystacks.set(row.id, h); }
     return h;
   }
 
@@ -235,6 +239,7 @@ export class VanillaEngine implements Engine {
   }
 
   query(q: Query): View {
+    q = withoutRedacted(q, this.#columns);
     const facets = q.facets ? this.#facets_(q) : undefined;
     if (q.groupBy.length) {
       const leaves = this.#coreFiltered_(q);

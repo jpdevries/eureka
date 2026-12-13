@@ -1,6 +1,6 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, formatCell, nextDir, parseRange, queryParams, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, formatCell, isRedacted, nextDir, normalizeColumn, parseRange, queryParams, toggleExpanded } from './data.js';
 import type { Column, Facet, Query, Row, View } from './types.js';
 
 export function esc(s: unknown): string {
@@ -51,7 +51,8 @@ export function statusText(view: View, query: Query, columns: readonly Column[],
 }
 
 export function renderHeaderCell(column: Column, query: Query, href: (patch: Partial<Query>) => string, control: 'link' | 'button' = 'link'): string {
-  const sorted = query.sort?.id === column.id;
+  column = normalizeColumn(column); // a redacted header carries its type and nothing else: no sort control, no flags
+  const sorted = query.sort?.id === column.id && !isRedacted(column);
   const ariaSort = sorted ? ` aria-sort="${query.sort!.dir}"` : '';
   let content = esc(column.label);
   if (column.sortable) {
@@ -64,7 +65,9 @@ export function renderHeaderCell(column: Column, query: Query, href: (patch: Par
   return `<th scope="col" data-column="${esc(column.id)}" data-type="${column.type}"${meta}${ariaSort}>${content}</th>`;
 }
 
+/** A redacted cell shows the server's display text and carries no `data-value`; the value, if a row has one, is never read. */
 export function renderCell(row: Row, column: Column, locale = 'en-US'): string {
+  if (isRedacted(column)) return `<td data-column="${esc(column.id)}">${esc(row.display?.[column.id] ?? '')}</td>`;
   const v = row.cells[column.id] ?? null;
   const raw = column.type !== 'text' && v !== null ? ` data-value="${esc(v)}"` : '';
   return `<td data-column="${esc(column.id)}"${raw}>${esc(formatCell(column, v, locale))}</td>`;
@@ -102,6 +105,7 @@ export function renderGroupRow(row: Row, columns: readonly Column[], index: numb
     : `<button type="button" data-toggle="${esc(group.key)}" aria-expanded="${group.expanded}">${esc(label)}</button>`;
   const cells = columns.map((c, i) => {
     if (i === 0) return `<th scope="row" data-column="${esc(c.id)}" class="a11y-table__groupcell">${toggle} <span class="a11y-table__count">${num(group.count)} rows</span></th>`;
+    if (isRedacted(c)) return `<td data-column="${esc(c.id)}"></td>`; // nothing rolls up a redacted column
     const v = row.cells[c.id];
     const level = g.query.groupBy.indexOf(c.id); // a grouping column shows its value down to its own level, its aggregate above it
     if (level !== -1 && level <= (row.tree?.depth ?? 0)) return `<td data-column="${esc(c.id)}">${v === null || v === undefined ? '' : esc(formatCell(c, v, locale))}</td>`;
@@ -139,7 +143,7 @@ const option = (value: string, text: string, selected: boolean) => `<option valu
 
 /** The group-by selects: one per level in use plus an empty one, and expand/collapse-all once grouped. */
 export function renderGroupControls(query: Query, columns: readonly Column[], control: 'link' | 'button' = 'link', href?: (patch: Partial<Query>) => string): string {
-  const groupable = columns.filter((c) => c.groupable);
+  const groupable = columns.filter((c) => c.groupable && !isRedacted(c));
   if (!groupable.length) return '';
   const levels = Math.min(MAX_GROUP_DEPTH, query.groupBy.length + 1);
   const selects: string[] = [];
@@ -159,7 +163,7 @@ export function renderGroupControls(query: Query, columns: readonly Column[], co
 
 /** The per-column filters: a select with counts for a `values` facet, two inputs for a `range` facet. */
 export function renderFacetControls(query: Query, columns: readonly Column[], facets: Record<string, Facet> | undefined, locale = 'en-US'): string {
-  const faceted = columns.filter((c) => c.facet);
+  const faceted = columns.filter((c) => c.facet && !isRedacted(c));
   if (!faceted.length) return '';
   const controls = faceted.map((c) => {
     const id = `a11y-table-f-${c.id}`;
