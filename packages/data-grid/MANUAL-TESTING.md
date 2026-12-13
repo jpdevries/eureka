@@ -126,3 +126,14 @@ close groups as in the APG treegrid pattern.
 | 8.8 | Down Arrow onto a customer, then Space | "selected"; group rows never report a selection state | | |
 | 8.9 | Right Arrow along a group row, press F2 or type a letter | Nothing: aggregate cells do not edit | | |
 | 8.10 | Change "Group by" to None | "grid" again, no levels, the key description without the group sentence | | |
+
+## 9. A redacted column: `/baseline/?redacted=1`, `/table/?redacted=1`, `/grid/?redacted=1`
+
+The Account column is display-only: the server shows "Ending 1234" and keeps the number. Words, not bullets, so the
+cell reads as text.
+
+| # | Do | Expect to hear | VoiceOver | NVDA |
+|---|---|---|---|---|
+| 9.1 | Read across the header row, then down the Account column, on each page | "Account, column header" with no link or button; each cell "Account, Ending 1234": the words, never a number longer than four digits and never "bullet" | | |
+| 9.2 | `/grid/`: arrow onto an Account cell, press Enter, then F2, then type a letter | The cell is announced like any other; nothing opens and nothing changes, as on any cell that cannot be edited (8.9) | | |
+| 9.3 | Type `SENTINEL` into "Filter rows" | "0 of 1,000 rows match “SENTINEL”": the column is not searched | | |

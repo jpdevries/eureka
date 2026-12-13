@@ -102,6 +102,7 @@ the subset below and ignores the rest without complaint (CSVW's own rule for unk
 | `tableSchema.columns[].titles` | The header label; a language map picks the instance locale (09 I18N) |
 | `tableSchema.columns[].datatype` | `string`, `anyAtomicType` and unknown bases → `text`; `integer`, `long`, `int`, `short`, `byte`, their unsigned forms, `decimal`, `double`, `float`, `number` → `number`; `date`, `dateTime`, `datetime`, `dateTimeStamp` → `date`. `datatype.format` with `decimalChar` and `groupChar` is honoured for numbers; a date `format` pattern other than ISO is parsed as text in the first version, with a warning |
 | `tableSchema.columns[].suppressOutput` | Hidden: parsed, not rendered |
+| *(no CSVW property)* | `data-type="redacted"` cannot come from `datatype`: CSVW types the value, not who may see it. It is Eureka's `redacted` flag on the column (§5.2), which wins over the `datatype` mapping above |
 | `tableSchema.columns[].lang` and table `lang` | `lang` on the cell, or the table |
 | `tableSchema.columns[].null`, `default`, `required` | Blank handling: `null` strings become unknown values; `required` columns refuse an empty edit |
 | `tableSchema.primaryKey` | The row's identity for edits and the row header (`<th scope="row">`). One column in the first version; a composite key opens the file in view mode with a notice. Never editable |
@@ -141,6 +142,7 @@ On a column:
 | `groupable` | boolean | `false` | Offered in the Group by selects |
 | `aggregate` | `"count"` \| `"sum"` \| `"min"` \| `"max"` \| `"uniqueCount"` | none | Shown on group rows |
 | `facet` | `"values"` \| `"range"` | none | A select of values, or a min/max pair, in Filter by field |
+| `redacted` | boolean \| `{ "ending": n }` | `false` | Display-only (`data-type="redacted"`, README "Redacted columns"): the server never puts the value in the cells or the rows JSON, renders "Hidden" (or "Ending NNNN" with the last `n` characters when `{ "ending": n }`) as the cell's text and `display` entry, and ignores sort, grouping and field filters on it. The column is never editable, searchable or faceted, whatever the other keys say. Redaction is not a permission: the value is still in the file, so a user who may read the file can fetch it; the flag is for views that must not carry it, and it cannot be the primary key |
 
 Validation is lenient: `sum` on a text column is dropped with a warning; `range` on text becomes `values`.
 
@@ -303,7 +305,9 @@ range), and any use of class names as a vocabulary beyond the existing BEM class
         "https://eureka.mrktps.dev/ns#grid": { "facet": "range" } },
       { "name": "internal_id", "datatype": "string", "suppressOutput": true },
       { "name": "notes", "titles": "Notes", "datatype": "string",
-        "https://eureka.mrktps.dev/ns#grid": { "sortable": false } }
+        "https://eureka.mrktps.dev/ns#grid": { "sortable": false } },
+      { "name": "iban", "titles": "Account", "datatype": "string",
+        "https://eureka.mrktps.dev/ns#grid": { "redacted": { "ending": 4 } } }
     ]
   },
   "https://eureka.mrktps.dev/ns#grid": {
@@ -314,8 +318,9 @@ range), and any use of class names as a vocabulary beyond the existing BEM class
 ```
 
 With `allowEditSheets: true` on the instance and a filesystem source that is not read-only, `country.csv` opens in
-grid mode: ISO is the row header and locked, `internal_id` is parsed but not shown, every other column is editable,
-Region groups and facets, Population sums on group rows, and Save sends one JSON Patch with `If-Match`. Any CSVW
+grid mode: ISO is the row header and locked, `internal_id` is parsed but not shown, Account shows "Ending 1234" and
+nothing more, every other column is editable, Region groups and facets, Population sums on group rows, and Save
+sends one JSON Patch with `If-Match`. Any CSVW
 tool pointed at the raw file finds the same document through the `describedby` header. A `reports/csv-metadata.json`
 TableGroup could describe several files at once with group-level defaults, at the cost of not travelling with them.
 
