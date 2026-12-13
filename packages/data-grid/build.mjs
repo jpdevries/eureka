@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, 'dist');
+// esbuild names chunks by content hash, so clear the previous bundle first or old chunks pile up and ship in the tarball
+if (fs.existsSync(out)) for (const f of fs.readdirSync(out)) if (/^(a11y-table\.js|chunk-.*\.js)(\.map)?$/.test(f)) fs.rmSync(path.join(out, f));
 const result = await build({
   entryPoints: { 'a11y-table': path.join(here, 'src/define.ts') },
   bundle: true, splitting: true, format: 'esm', target: ['es2022'], platform: 'browser',
@@ -23,3 +25,5 @@ for (const f of Object.keys(result.metafile.outputs)) {
   console.log(`wrote ${f} (${buf.length} bytes, ${sizes[name].gzip} gzip)`);
 }
 fs.writeFileSync(path.join(out, 'sizes.json'), JSON.stringify(sizes, null, 2) + '\n');
+// the stylesheet ships beside the bundle, so `@mrktps/eureka-data-grid/a11y-table.css` resolves inside dist like the rest
+fs.copyFileSync(path.join(here, 'src/a11y-table.css'), path.join(out, 'a11y-table.css'));

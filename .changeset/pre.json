@@ -8,6 +8,7 @@
     "@mrktps/eureka-html": "3.0.0-alpha.0",
     "@mrktps/eureka-react": "3.0.0-alpha.0",
     "@mrktps/eureka-server": "3.0.0-alpha.0",
+    "@mrktps/eureka-data-grid": "3.0.0-alpha.0",
     "@mrktps/eureka-demo": "3.0.0-alpha.0",
     "@mrktps/eureka-spec-conformance": "3.0.0-draft.1"
   },

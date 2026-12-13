@@ -14,7 +14,8 @@
       "@mrktps/eureka-html",
       "@mrktps/eureka-css",
       "@mrktps/eureka-react",
-      "@mrktps/eureka-server"
+      "@mrktps/eureka-server",
+      "@mrktps/eureka-data-grid"
     ]
   ],
   "linked": [],
@@ -23,8 +24,7 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "@mrktps/eureka-demo",
-    "@mrktps/eureka-spec-conformance",
-    "@mrktps/data-grid"
+    "@mrktps/eureka-spec-conformance"
   ],
   "privatePackages": {
     "version": false,
