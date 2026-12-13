@@ -5,7 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ACCOUNT_COLUMN, COLUMNS, generateRows, parseQuery, queryParams, withAccounts } from '../dist/data.js';
+import { ACCOUNT_COLUMN, COLUMNS, generateRows, parseQuery, queryParams, redactRows, withAccounts } from '../dist/data.js';
 import { renderFilterForm, renderPagination, renderTable, linkTo, esc } from '../dist/render.js';
 import { VanillaEngine } from '../dist/engine-vanilla.js';
 
@@ -63,7 +63,8 @@ function page({ pathname, params, variant }) {
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
     if (frame) attrs.push('frame');
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
-    const json = source === 'client' ? `\n<script type="application/json" data-rows>${JSON.stringify(rows).replace(/</g, '\\u003c')}</script>` : '';
+    // the rows as the browser may have them: a redacted column's value stays on the server, its display text travels
+    const json = source === 'client' ? `\n<script type="application/json" data-rows>${JSON.stringify(redactRows(rows, columns)).replace(/</g, '\\u003c')}</script>` : '';
     body = `<a11y-table ${attrs.join(' ')}>\n${inner}${json}\n</a11y-table>\n<script type="module" src="/a11y-table.js"></script>`;
   }
   const nav = ['baseline', 'table', 'grid'].map((v) => { const q = keep.toString(); const h = `/${v}/${q ? '?' + q : ''}`; return v === variant ? `<a href="${h}" aria-current="page">${v}</a>` : `<a href="${h}">${v}</a>`; }).join(' · ');
@@ -124,7 +125,7 @@ const server = http.createServer((req, res) => {
       const { columns, engine } = dataset(n, isRedacted(url.searchParams));
       const view = engine.query(parseQuery(url.searchParams, columns, { facets: url.searchParams.get('facets') === '1' }));
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end(JSON.stringify({ ...view, count: n }));
+      res.end(JSON.stringify({ ...view, rows: redactRows(view.rows, columns), count: n }));
       return;
     }
     if (p === '/a11y-table.css') return serveFile(res, path.join(here, '..', 'src', 'a11y-table.css'));

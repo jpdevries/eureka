@@ -2,7 +2,7 @@
 // filtering and paging detach and reattach them, and only rows the server never sent (a later page in server mode)
 // are created, with the same render functions the server used. Table mode keeps the native table; the `interactive`
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
-import { DEFAULT_PAGE_SIZE, formatCell, isQueryParam, nextDir, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, formatCell, isQueryParam, isRedacted, nextDir, normalizeColumn, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { countText, num, renderFacetControls, renderGroupControls, renderRow, statusText, type GroupRender } from './render.js';
 import type { Aggregate, Cell, Column, ColumnType, Engine, Query, Row, View } from './types.js';
@@ -31,6 +31,9 @@ export class A11yTable extends HTMLElement {
   #table!: HTMLTableElement;
   #tbody!: HTMLTableSectionElement;
   #columns: Column[] = [];
+  /** Ids of the redacted columns: their value is never held here, whatever arrives. */
+  #redacted: string[] = [];
+  #warnedRedacted = false;
   #count = 0;
   #query!: Query;
   #view: View | null = null;
@@ -85,11 +88,12 @@ export class A11yTable extends HTMLElement {
     this.#table = table; this.#tbody = table.tBodies[0];
     this.#scroller = table.closest<HTMLElement>('.a11y-table__scroll');
     this.#locale = this.getAttribute('locale') || document.documentElement.lang || 'en-US';
-    this.#columns = [...table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')].map((th) => ({
+    this.#columns = [...table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')].map((th) => normalizeColumn({
       id: th.dataset.column!, label: th.textContent!.trim(), type: (th.dataset.type as ColumnType) || 'text',
       sortable: th.hasAttribute('data-sortable'), editable: th.hasAttribute('data-editable'), groupable: th.hasAttribute('data-groupable'),
       ...(th.dataset.aggregate ? { aggregate: th.dataset.aggregate as Aggregate } : {}), ...(th.dataset.facet ? { facet: th.dataset.facet as 'values' | 'range' } : {})
     }));
+    this.#redacted = this.#columns.filter(isRedacted).map((c) => c.id);
     const url = new URL(location.href);
     this.#keep = new URLSearchParams([...url.searchParams].filter(([k]) => !isQueryParam(k)));
     const sizeAttr = this.getAttribute('page-size');
@@ -100,7 +104,7 @@ export class A11yTable extends HTMLElement {
     const src = this.getAttribute('src');
     const json = this.querySelector<HTMLScriptElement>('script[type="application/json"][data-rows]');
     let rows: Row[];
-    if (json) rows = JSON.parse(json.textContent || '[]') as Row[];
+    if (json) rows = this.#scrub(JSON.parse(json.textContent || '[]') as Row[]);
     else rows = [...this.#tbody.rows].filter((tr) => !tr.hasAttribute('data-group')).map((tr) => this.#rowFromDom(tr));
     this.#count = Number(this.getAttribute('count')) || rows.length;
     if (src && !json) {
@@ -113,7 +117,7 @@ export class A11yTable extends HTMLElement {
     this.#enhanceControls();
     this.#setGridMode(this.hasAttribute('interactive'));
     // The server already drew this query; the first render only reconciles attributes (and, in server mode, nothing moves).
-    this.#view = await this.#source.query(this.#query);
+    this.#view = this.#scrubView(await this.#source.query(this.#query));
     this.#render(this.#view, false);
     measure('hydrate');
     this.setAttribute('data-ready', this.engineName);
@@ -127,20 +131,34 @@ export class A11yTable extends HTMLElement {
 
   #rowFromDom(tr: HTMLTableRowElement): Row {
     const cells: Record<string, Cell> = {};
+    let display: Record<string, string> | undefined;
     for (const c of this.#columns) {
       const td = tr.querySelector<HTMLTableCellElement>(`td[data-column="${c.id}"]`);
+      if (isRedacted(c)) { if (td) (display ??= {})[c.id] = (td.textContent ?? '').trim(); continue; } // the text, never a value
       if (!td) { cells[c.id] = null; continue; }
       const raw = td.dataset.value;
       cells[c.id] = raw !== undefined ? (c.type === 'number' ? Number(raw) : raw) : (td.textContent ?? '').trim() || null;
     }
-    return { id: tr.dataset.id!, cells };
+    return display ? { id: tr.dataset.id!, cells, display } : { id: tr.dataset.id!, cells };
   }
+
+  /** Rows that arrive with a value for a redacted column lose it here, before anything stores or reads them; one warning. */
+  #scrub(rows: Row[]): Row[] {
+    if (!this.#redacted.length) return rows;
+    let leaked = false;
+    for (const r of rows) for (const id of this.#redacted) if (r.cells && id in r.cells) { delete r.cells[id]; leaked = true; }
+    if (leaked && !this.#warnedRedacted) { this.#warnedRedacted = true; console.warn(`a11y-table: rows arrived with a value for a redacted column (${this.#redacted.join(', ')}); dropped. The server should not send it.`); }
+    return rows;
+  }
+  /** A view from a remote source may carry what the server should have left out. */
+  #scrubView(view: View): View { if (this.#redacted.length && !this.#engine) this.#scrub(view.rows); return view; }
 
   // ---- controls ---------------------------------------------------------------
   #enhanceControls(): void {
     // sort links become buttons: same text, no navigation
     for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-sortable]')) {
       const a = th.querySelector('a');
+      if (isRedacted(this.#columnById(th.dataset.column!))) { th.removeAttribute('data-sortable'); if (a) a.replaceWith(...a.childNodes); continue; } // no sort control, whatever the header said
       const btn = document.createElement('button');
       btn.type = 'button'; btn.dataset.sort = th.dataset.column!; btn.textContent = (a ?? th).textContent!.trim();
       if (a) a.replaceWith(btn); else th.replaceChildren(btn);
@@ -150,7 +168,7 @@ export class A11yTable extends HTMLElement {
       if (!btn) return;
       e.preventDefault();
       if (btn.dataset.toggle !== undefined) this.#toggleGroup(btn.dataset.toggle, 'button');
-      else this.#run({ sort: { id: btn.dataset.sort!, dir: nextDir(this.#query.sort, btn.dataset.sort!) }, page: 1 });
+      else if (this.#columnById(btn.dataset.sort!)?.sortable) this.#run({ sort: { id: btn.dataset.sort!, dir: nextDir(this.#query.sort, btn.dataset.sort!) }, page: 1 });
     });
     // the filter form submits in place; keystrokes filter as they come; the group-by and facet controls apply on change
     const form = this.#form = this.querySelector<HTMLFormElement>('form.a11y-table__filter');
@@ -246,7 +264,7 @@ export class A11yTable extends HTMLElement {
     this.#pending = this.#pending.then(async () => {
       this.#query = q;
       mark('query');
-      const view = await this.#source.query(q);
+      const view = this.#scrubView(await this.#source.query(q));
       measure('query');
       if (this.#query !== q) return; // superseded
       this.#view = view;
@@ -490,7 +508,9 @@ export class A11yTable extends HTMLElement {
     this.dispatchEvent(new CustomEvent('a11y-table-select', { bubbles: true, detail: { selected: this.selected } }));
   }
 
-  #column(cell: HTMLTableCellElement): Column | undefined { return this.#columns.find((c) => c.id === cell.dataset.column); }
+  #columnById(id: string): Column | undefined { return this.#columns.find((c) => c.id === id); }
+  #column(cell: HTMLTableCellElement): Column | undefined { return this.#columnById(cell.dataset.column!); }
+  /** Editable columns only: a column without `data-editable`, and a redacted one whatever it says, keep Enter, F2 and typing inert. */
   #canEdit(cell: HTMLTableCellElement): boolean { return this.hasAttribute('editable') && cell.tagName === 'TD' && !cell.parentElement!.hasAttribute('data-group') && !!this.#column(cell)?.editable; }
 
   #startEdit(td: HTMLTableCellElement, initial?: string): void {
