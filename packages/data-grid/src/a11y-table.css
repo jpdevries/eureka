@@ -1,0 +1,80 @@
+/* a11y-table: a basic stylesheet. Theming is custom properties only (out of scope beyond that). */
+:root {
+  --a11y-table-border: #c8c8c8;
+  --a11y-table-head: #f3f3f3;
+  --a11y-table-stripe: #fafafa;
+  --a11y-table-focus: #0b57d0;
+  --a11y-table-selected: #e3ecfb;
+  --a11y-table-font: system-ui, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --a11y-table-border: #555; --a11y-table-head: #2a2a2a; --a11y-table-stripe: #1e1e1e; --a11y-table-focus: #8ab4f8; --a11y-table-selected: #2b3a55; }
+}
+body { font-family: var(--a11y-table-font); margin: 1rem 2rem; line-height: 1.4; }
+.demo-header { display: flex; gap: 1rem; align-items: baseline; margin-block-end: 1rem; }
+.a11y-table__filter, .a11y-table__size, .a11y-table__pagination { margin-block: .75rem; display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.a11y-table__pagination { margin-inline-end: 1.5rem; }
+.a11y-table__status { margin-block: .5rem; min-height: 1.4em; font-size: .9rem; }
+.a11y-table__table { border-collapse: collapse; width: 100%; }
+.a11y-table__table caption { text-align: start; font-weight: 600; padding-block: .5rem; }
+.a11y-table__summary { font-weight: 400; }
+.a11y-table__table th, .a11y-table__table td { border: 1px solid var(--a11y-table-border); padding: .35rem .6rem; text-align: start; }
+.a11y-table__table th { background: var(--a11y-table-head); }
+.a11y-table__table tbody tr:nth-child(even) { background: var(--a11y-table-stripe); }
+.a11y-table__table td[data-value] { text-align: end; font-variant-numeric: tabular-nums; }
+.a11y-table__table th button { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
+/* grouping: group rows carry the toggle in the first cell; rows inside a group are indented by depth */
+.a11y-table__groupby, .a11y-table__facets { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-block: .5rem; padding: .35rem .75rem; border: 1px solid var(--a11y-table-border); }
+.a11y-table__facet { display: inline-flex; gap: .35rem; align-items: center; }
+.a11y-table__range input { inline-size: 7.5em; }
+.a11y-table__search { margin: 0; display: inline-flex; gap: .5rem; align-items: center; }
+.a11y-table__group { background: var(--a11y-table-head); font-weight: 600; }
+.a11y-table__table tbody tr.a11y-table__group:nth-child(even) { background: var(--a11y-table-head); }
+.a11y-table__groupcell { text-align: start; }
+.a11y-table__groupcell [aria-expanded] { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
+.a11y-table__groupcell [aria-expanded]::before { content: "▸"; display: inline-block; inline-size: 1.1em; transition: rotate .12s; }
+.a11y-table__groupcell [aria-expanded="true"]::before { rotate: 90deg; }
+.a11y-table__groupcell a[aria-expanded] { text-decoration: underline; color: inherit; }
+.a11y-table__count { font-weight: 400; opacity: .8; }
+.a11y-table__table tr[data-depth="1"] > :first-child { padding-inline-start: calc(.6rem + 1.4rem); }
+.a11y-table__table tr[data-depth="2"] > :first-child { padding-inline-start: calc(.6rem + 2.8rem); }
+.a11y-table__table tr[data-depth="3"] > :first-child { padding-inline-start: calc(.6rem + 4.2rem); }
+.a11y-table__table th button:focus-visible, .a11y-table__table th a:focus-visible { outline: 2px solid var(--a11y-table-focus); outline-offset: 2px; }
+.a11y-table__table th[aria-sort="ascending"] button::after, .a11y-table__table th[aria-sort="ascending"] a::after { content: " ▲"; }
+.a11y-table__table th[aria-sort="descending"] button::after, .a11y-table__table th[aria-sort="descending"] a::after { content: " ▼"; }
+/* grid mode */
+:is([role="grid"], [role="treegrid"]) td:focus, :is([role="grid"], [role="treegrid"]) th:focus { outline: 2px solid var(--a11y-table-focus); outline-offset: -2px; }
+:is([role="grid"], [role="treegrid"]) tr[aria-selected="true"] { background: var(--a11y-table-selected) !important; }
+:is([role="grid"], [role="treegrid"]) td.a11y-table__editing { padding: 0; }
+:is([role="grid"], [role="treegrid"]) td.a11y-table__editing input { box-sizing: border-box; width: 100%; height: 100%; font: inherit; padding: .35rem .6rem; border: 2px solid var(--a11y-table-focus); }
+/* The frame: Eureka's "holy grail" (spec 04 LAY-10..12). The host gives the element a bounded block size (a flex column
+   page, a fixed-height panel); the head (filter, status) and the foot (pagination, page size) stay on screen and the
+   table scrolls between them with its header row stuck to the top. The table itself is untouched, so column alignment
+   and the table's semantics are what they are in the flow layout. */
+:is(a11y-table[frame], .a11y-table--frame) { display: flex; flex-direction: column; flex: 1 1 auto; min-block-size: 0; min-inline-size: 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__head, :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { flex: 0 0 auto; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll { flex: 1 1 auto; min-block-size: 0; overflow: auto; scrollbar-gutter: stable; overscroll-behavior: contain; scroll-padding-block-start: var(--a11y-table-head-size, 3rem); }
+/* Collapsed borders are drawn half outside the cell box and only the box sticks, so rows showed
+   through a 1px strip above the stuck header. In the frame the cells draw their own borders instead. */
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table { border-collapse: separate; border-spacing: 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table :is(th, td) { border-width: 0 1px 1px 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table :is(th, td):first-child { border-inline-start-width: 1px; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll thead th { position: sticky; inset-block-start: 0; z-index: 1; border-block-start-width: 1px; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { border-block-start: 1px solid var(--a11y-table-border); padding-block-start: .25rem; }
+/* demo page in the frame layout: fixed header, main fills the rest */
+.demo--frame { block-size: 100dvh; box-sizing: border-box; margin: 0; padding: 1rem 2rem; display: flex; flex-direction: column; }
+.demo--frame main { flex: 1 1 auto; min-block-size: 0; display: flex; flex-direction: column; }
+.demo--frame main > :not(a11y-table, .a11y-table--frame) { flex: 0 0 auto; }
+
+/* the content-visibility experiment (spec: measure, confirm the accessibility tree is unaffected) */
+.a11y-table--cv tbody tr { content-visibility: auto; contain-intrinsic-size: auto 2.1rem; }
+/* variant 2: table rows cannot take size containment, so these rows are CSS grids (as Eureka's are, 04 LAY-20) and
+   then content-visibility can skip their layout. Whether the row and cell roles survive the display change is what
+   the benchmark's accessibility-tree count answers. */
+.a11y-table--cv2 { display: block; }
+.a11y-table--cv2 thead, .a11y-table--cv2 tbody { display: block; }
+.a11y-table--cv2 tr { display: grid; grid-template-columns: 1.4fr 2fr 1fr 1.2fr .8fr .6fr 1fr .7fr; }
+.a11y-table--cv2 tbody tr { content-visibility: auto; contain-intrinsic-size: auto 2.1rem; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+@media (forced-colors: active) { :is([role="grid"], [role="treegrid"]) tr[aria-selected="true"] { outline: 2px solid Highlight; } }
