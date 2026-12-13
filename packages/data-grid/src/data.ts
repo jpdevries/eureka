@@ -12,6 +12,16 @@ export const COLUMNS: readonly Column[] = [
   { id: 'status', label: 'Status', type: 'text', sortable: true, editable: true, groupable: true, aggregate: 'uniqueCount', facet: 'values' }
 ];
 
+/** The demo's redacted column: an account number the server holds and never sends; the cells show the server's text. */
+export const ACCOUNT_COLUMN: Column = { id: 'account', label: 'Account', type: 'redacted', sortable: false };
+/**
+ * Adds the demo's account numbers: the raw value only the server may hold (it carries SENTINEL so a leak is easy to
+ * find in a test) and, in `display`, the text the server shows for it.
+ */
+export function withAccounts(rows: readonly Row[]): Row[] {
+  return rows.map((r, i) => { const digits = String(4000_0000_0000_0000 + i * 7919); return { ...r, cells: { ...r.cells, account: `SENTINEL-${digits}` }, display: { ...r.display, account: `Ending ${digits.slice(-4)}` } }; });
+}
+
 const FIRST = ['Ada', 'Grace', 'Linus', 'Margaret', 'Alan', 'Barbara', 'Dennis', 'Radia', 'Ken', 'Hedy', 'Tim', 'Annie', 'Guido', 'Frances', 'Bjarne', 'Katherine', 'Niklaus', 'Sophie', 'Edsger', 'Mary'];
 const LAST = ['Lovelace', 'Hopper', 'Torvalds', 'Hamilton', 'Turing', 'Liskov', 'Ritchie', 'Perlman', 'Thompson', 'Lamarr', 'Berners-Lee', 'Easley', 'van Rossum', 'Allen', 'Stroustrup', 'Johnson', 'Wirth', 'Wilson', 'Dijkstra', 'Jackson'];
 const CITIES: Array<[string, string]> = [['London', 'United Kingdom'], ['New York', 'United States'], ['Helsinki', 'Finland'], ['Boston', 'United States'], ['Manchester', 'United Kingdom'], ['Amsterdam', 'Netherlands'], ['Zürich', 'Switzerland'], ['Tokyo', 'Japan'], ['São Paulo', 'Brazil'], ['Nairobi', 'Kenya'], ['Berlin', 'Germany'], ['Toronto', 'Canada'], ['Sydney', 'Australia'], ['Mumbai', 'India'], ['Paris', 'France'], ['Rotterdam', 'Netherlands']];
