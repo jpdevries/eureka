@@ -35,6 +35,9 @@
       "properties": {
         "label": { "type": "string", "minLength": 1 },
         "action": { "type": "string", "minLength": 1, "description": "The form's URL." },
+        "keys": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Shortcuts that run the action while focus is in its row, as chords such as Alt+Shift+P (GRID-56c)." },
+        "primary": { "type": "boolean", "description": "The row's primary action: Enter on the row in grid mode and a double click run it (GRID-56c)." },
+        "dangerous": { "type": "boolean", "description": "A destructive action: its control carries the class dangerous (GRID-55)." },
         "method": { "enum": ["get", "post"] },
         "fields": { "type": "object", "additionalProperties": { "type": "string" } }
       },

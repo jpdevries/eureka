@@ -63,6 +63,7 @@ the stylesheet declares no colour, padding or focus value outside this registry:
 | `--a11y-table-stripe` | `light-dark(#fafafa, #1e1e1e)` | Every other body row |
 | `--a11y-table-focus` | `light-dark(#0b57d0, #8ab4f8)` | The focus ring and the edit field's border |
 | `--a11y-table-selected` | `light-dark(#e3ecfb, #2b3a55)` | A selected row in grid mode |
+| `--a11y-table-danger` | `light-dark(#b3261e, #f2b8b5)` | A `dangerous` action's control (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
 | `--a11y-table-font` | `inherit` | The grid's font family |
 | `--a11y-table-line-height` | `1.4` | The grid's line height |
 | `--a11y-table-cell-padding-block`, `--a11y-table-cell-padding-inline` | `.35rem`, `.6rem` | Cell padding; the group indentation and the edit field follow. Density is these two and the line height |
@@ -374,14 +375,16 @@ sort, filter and page.
 - **`link`**: the cell's text is its value, in `cells`, and its href is `row.links[columnId]`; the cell is
   `<a href>text</a>`. It sorts, searches, groups and facets by the text; it is never editable, since the href would
   not follow. In grid mode Enter on the cell focuses the link and Enter again follows it.
-- **`actions`**: `row.actions[columnId]` lists `{ label, action, method?, fields? }` and the cell draws one small
-  form per action (`<form method="post" action="…">` with hidden fields and a submit button), so a POST works
-  without script. The button's accessible name is the label plus, visually hidden, the row's name from the
-  `context` column ("Resolve EXC-0004"; the first drawn column by default). The column has no value: nothing sorts,
-  searches, groups, facets or edits it. In grid mode a cell with one button presses it on Enter; with several, Enter
-  focuses the first and the arrow keys move between them, Escape returns to the cell; none of them is a tab stop.
-  Submitting dispatches `a11y-table-action`; a host that would rather `fetch` than navigate calls
-  `preventDefault()` on it and, once the server has answered, calls `updateRow()` or `refresh()`.
+- **`actions`**: `row.actions[columnId]` lists `{ label, action, method?, fields?, keys?, primary?, dangerous? }`
+  and the cell draws one small form per action (`<form method="post" action="…">` with hidden fields and a submit
+  button), so a POST works without script. The button's accessible name is the label plus, visually hidden, the
+  row's name from the `context` column ("Resolve EXC-0004"; the first drawn column by default). The column has no
+  value: nothing sorts, searches, groups, facets or edits it. Enhanced, the forms become a toolbar with a menu,
+  shortcuts and a primary action (see [Row actions](#row-actions-toolbar-menu-shortcuts)). In grid mode a cell with
+  one action presses it on Enter; with several, Enter focuses the first and the arrow keys move between them (the
+  menu button last), Escape returns to the cell; none of them is a tab stop. Submitting dispatches
+  `a11y-table-action`; a host that would rather `fetch` than navigate calls `preventDefault()` on it and, once the
+  server has answered, calls `updateRow()` or `refresh()`.
 
 A host that renders the table by hand, without the rows JSON, gets all three back from the DOM: the element reads
 the href, the instant in `data-value` and each form's fields when it builds its rows (the demo's `source=dom`).
@@ -482,6 +485,38 @@ In grid mode the detail row is part of the keyboard path: Down Arrow on a row wh
 detail cell, Up Arrow returns to the row in the same column, Down goes on to the next row, and Enter focuses the
 first link or button inside the detail (the arrow keys then move between several, Escape returns to the cell).
 
+### Row actions: toolbar, menu, shortcuts
+
+A row's actions work the way the media browser's do. Without script they are the small forms above, visible and
+posting. Enhanced, each actions cell becomes a `role="toolbar"` named "Actions for EXC-0004" with a menu button
+(`aria-haspopup="menu"`) after the actions. The toolbar is shown while the pointer or focus is on its row (and on the
+grid's current row); it keeps its place otherwise, so Tab still reaches it and the column does not jump. In table
+mode each toolbar is one tab stop and Left and Right move between its controls; in grid mode its controls are
+reached from the cell as before.
+
+```js
+actions: {
+  act: [
+    { label: 'Resume', action: '/actions/', fields: { id, do: 'resume' }, keys: ['Alt+Shift+P'], primary: true },
+    { label: 'Close',  action: '/actions/', fields: { id, do: 'close' },  keys: ['Alt+Shift+X'], dangerous: true }
+  ]
+}
+```
+
+- **`keys`**: chords (`Ctrl`, `Alt`, `Shift`, `Meta` and a key) that run the action while focus is in its row and not
+  in a text field; the control shows the first as a hint ("⌥⇧P" on a Mac, "Alt+Shift+P" elsewhere) and declares
+  them all in `aria-keyshortcuts`. A shortcut acts on the focused row only.
+- **`primary`**: the row's main action. In grid mode Enter on a cell without a control that is not editable runs
+  it; a double click on the row (away from its controls) runs it in either mode.
+- **`dangerous`**: the control carries the class `dangerous` and the `--a11y-table-danger` colour, in the toolbar
+  and in the menu.
+
+The menu is one `popover="manual" role="menu"` per grid, filled from the row it opens on: a right click on the row,
+Shift+F10 or the Menu key with focus in it, or the menu button. The first item takes focus, the arrow keys move,
+Escape and Tab close it and return focus to where it came from, and an item runs its action through the same form,
+so `a11y-table-action` fires as it would for a click. On the markup, an action's form carries `data-keys` and
+`data-primary` and its button the class `dangerous`, which is also how rows read from the table get them back.
+
 ## Redacted columns
 
 `<th data-column="account" data-type="redacted">` marks a display-only column: an account number, a national or tax
@@ -525,6 +560,9 @@ Grid mode (`interactive`) is one tab stop:
 | Space | Select or deselect the row (`selectable`, or a selection column, whose checkbox follows); on a group row, toggle it |
 | Down Arrow on a row with its details shown | Into the detail cell; Up Arrow returns; Enter there reaches what is inside |
 | Right Arrow, Left Arrow on a group row | Expand, collapse; Left Arrow on a row inside a group moves to its group |
+| Enter on a cell with no control that is not editable | Run the row's primary action (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
+| Shift+F10, Menu key | Open the row's actions menu (in table mode too, with focus in the row's toolbar) |
+| An action's `keys`, such as Alt+Shift+P | Run that action for the focused row (in table mode too) |
 
 A visually hidden help text, referenced by `aria-describedby`, says the same in words. Clicking a row with Shift,
 Control or Command toggles its selection.

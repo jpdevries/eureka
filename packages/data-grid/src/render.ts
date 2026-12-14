@@ -164,9 +164,13 @@ export function renderDisclose(row: Row, columns: readonly Column[], locale = 'e
 export function renderDetailRow(row: Row, o: CellOptions): string {
   return `<tr class="a11y-table__detail" id="${esc(detailId(row.id, o.name))}" data-detail-of="${esc(row.id)}"${row.tree ? ` data-depth="${row.tree.depth}"` : ''}><td colspan="${o.disclose?.span ?? 1}">${row.detail ?? ''}</td></tr>`;
 }
-/** One action as a small form: hidden fields and a submit button named "Label row" ("Resolve EXC-0004") through visually hidden text. */
-const renderAction = (a: Action, context: string): string =>
-  `<form method="${a.method === 'get' ? 'get' : 'post'}" action="${esc(a.action)}" class="a11y-table__action">${Object.entries(a.fields ?? {}).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}<button type="submit">${esc(a.label)}${context ? `<span class="visually-hidden"> ${esc(context)}</span>` : ''}</button></form>`;
+/**
+ * One action as a small form: hidden fields and a submit button named "Label row" ("Resolve EXC-0004") through visually
+ * hidden text. The form says what the element needs to enhance it (GRID-55): `data-keys` (its chords, space-separated),
+ * `data-primary`, and the class `dangerous` on the button.
+ */
+export const renderAction = (a: Action, context: string): string =>
+  `<form method="${a.method === 'get' ? 'get' : 'post'}" action="${esc(a.action)}" class="a11y-table__action"${a.keys?.length ? ` data-keys="${esc(a.keys.join(' '))}"` : ''}${a.primary ? ' data-primary' : ''}>${Object.entries(a.fields ?? {}).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}<button type="submit"${a.dangerous ? ' class="dangerous"' : ''}>${esc(a.label)}${context ? `<span class="visually-hidden"> ${esc(context)}</span>` : ''}</button></form>`;
 
 /**
  * The content of a body cell: the formatted value, wrapped in `<ruby>` with the ruby column's text as `<rt>` when the

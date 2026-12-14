@@ -9,6 +9,7 @@
   --_a11y-stripe: var(--a11y-table-stripe, light-dark(#fafafa, #1e1e1e));
   --_a11y-focus: var(--a11y-table-focus, light-dark(#0b57d0, #8ab4f8));
   --_a11y-selected: var(--a11y-table-selected, light-dark(#e3ecfb, #2b3a55));
+  --_a11y-danger: var(--a11y-table-danger, light-dark(#b3261e, #f2b8b5));
   --_a11y-pad-b: var(--a11y-table-cell-padding-block, .35rem);
   --_a11y-pad-i: var(--a11y-table-cell-padding-inline, .6rem);
   --_a11y-radius: var(--a11y-table-radius, 0);
@@ -33,6 +34,24 @@
 .a11y-table__actions { white-space: nowrap; }
 .a11y-table__action { display: inline; }
 .a11y-table__action + .a11y-table__action { margin-inline-start: .35rem; }
+/* enhanced (GRID-56a): the forms sit in a toolbar with a menu button after them. The toolbar is shown on the row the
+   pointer or focus is on and on the grid's current row; it fades rather than leaves, so Tab still reaches it, the
+   column keeps its width, and nothing is obscured (WCAG 1.4.13: it stays while the pointer or focus is on the row). */
+.a11y-table__toolbar { display: inline-flex; align-items: center; gap: .35rem; opacity: 0; transition: opacity .12s; }
+@media (prefers-reduced-motion: reduce) { .a11y-table__toolbar { transition: none; } }
+.a11y-table__toolbar .a11y-table__action + .a11y-table__action { margin-inline-start: 0; }
+.a11y-table__toolbar:focus-within, tr:hover > td > .a11y-table__toolbar, tr:has(> [tabindex="0"]) > td > .a11y-table__toolbar { opacity: 1; }
+.a11y-table__action button:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
+.a11y-table__menubutton { all: unset; cursor: pointer; font: inherit; line-height: 1; display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; border-radius: var(--_a11y-radius); }
+.a11y-table__menubutton:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
+/* the shortcut hint (GRID-56c): decorative, the control's name stays the verb */
+.a11y-table__kbd { font: inherit; font-size: .75em; margin-inline-start: .4em; }
+.a11y-table__table button.dangerous, .a11y-table__menu .dangerous { color: var(--_a11y-danger); }
+/* the row actions menu (GRID-56b): one manual popover, placed by the element */
+.a11y-table__menu { position: fixed; inset: auto; margin: 0; padding: .25rem; min-inline-size: 10rem; border: 1px solid var(--_a11y-border); border-radius: var(--_a11y-radius); background: var(--_a11y-head); color: inherit; font-family: var(--a11y-table-font, inherit); line-height: var(--a11y-table-line-height, 1.4); box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+.a11y-table__menu [role="menuitem"] { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; inline-size: 100%; padding: .35rem .75rem; cursor: pointer; border-radius: var(--_a11y-radius); }
+.a11y-table__menu [role="menuitem"]:hover { background: var(--_a11y-selected); }
+.a11y-table__menu [role="menuitem"]:focus-visible { background: var(--_a11y-selected); outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: calc(-1 * var(--_a11y-focus-width)); }
 .a11y-table__table th button { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
 /* a spacer stands in for rows the window has not drawn (GRID-69): it is only height */
 .a11y-table__spacer { visibility: hidden; }

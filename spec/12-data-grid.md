@@ -311,11 +311,61 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   field and a `<button type="submit">` whose accessible name is the
   action's label followed by the row's name from the context column (or
   the first drawn column), the latter visually hidden: "Resolve
-  EXC-0004". A POST action MUST work at Level 0.
+  EXC-0004". A POST action MUST work at Level 0. The form carries what
+  the element needs to enhance it: `data-keys="{chords}"` (the action's
+  shortcuts, space-separated, GRID-56c), `data-primary` on the row's
+  primary action, and the class `dangerous` on the button of a
+  destructive one (coloured with `--a11y-table-danger`).
 - **GRID-56** When the element enhances an actions cell, submitting a
   form dispatches a cancelable `a11y-table-action` event (`{ rowId,
-  columnId, label, action, method, fields }`); the form submits unless
-  the host cancels the event.
+  columnId, label, action, method, fields, keys?, primary?, dangerous?
+  }`); the form submits unless the host cancels the event. A shortcut,
+  a menu item and the primary action run an action the same way, through
+  its form.
+- **GRID-56a** Enhanced, an actions cell's forms sit in a `<div
+  class="a11y-table__toolbar" role="toolbar" aria-label="Actions for
+  {row}">` (the row named as in GRID-55), followed by a menu button
+  `<button type="button" class="a11y-table__menubutton"
+  aria-haspopup="menu" aria-expanded>` named "Actions for {row}" through
+  visually hidden text. In table mode the toolbar is one tab stop
+  (roving `tabindex`: Right and Left Arrow move between its controls and
+  wrap, Home and End go to the ends); in grid mode every control is
+  `tabindex="-1"` and reached from the cell (GRID-71, GRID-72). The
+  toolbar is shown (opacity) while the pointer or focus is on its row and
+  on the grid's current row, and stays in the layout otherwise, so Tab
+  still reaches it and nothing is obscured (WCAG 1.4.13: no timer, it
+  stays while the pointer or focus is on the row; hover is never the only
+  route). Rows the element draws get the same toolbar.
+- **GRID-56b** The element holds one `<div class="a11y-table__menu"
+  id="{prefix}menu" popover="manual" role="menu">` with `aria-label`
+  "Actions for {row}", filled from the row it opens on with one `<button
+  type="button" role="menuitem" tabindex="-1">` per action (its label,
+  `aria-keyshortcuts` and hint, the class `dangerous`). It opens on
+  `contextmenu` over a data row with actions (at the pointer; in grid
+  mode the cell under the pointer becomes current), on Shift+F10 or the
+  Menu key while focus is in such a row (under the row's start), and on
+  the menu button (hanging from its end edge, `aria-expanded="true"`
+  while open); it is kept inside the viewport. The first item takes
+  focus; Down and Up Arrow move and wrap, Home and End go to the ends, a
+  printable key moves to the next item starting with it, Escape and Tab
+  close it and return focus (to the cell in grid mode, to the toolbar's
+  tab stop in table mode, to the menu button when it opened the menu),
+  an item closes it, returns focus and then runs its action, and a
+  pointer down outside, a resize or the row leaving the table closes it.
+  Nothing opens from a text field. Without popover support the menu is
+  not offered; the toolbar still is.
+- **GRID-56c** An action's `keys` are chords ("Alt+Shift+P": `Ctrl`,
+  `Alt`, `Shift`, `Meta` and a key; letters and digits match by physical
+  key). While focus is in a data row and not in a text field, a chord
+  runs that row's action and nothing else's (05 KEY-A3); the action's
+  controls carry `aria-keyshortcuts` with every chord and a `<kbd
+  class="a11y-table__kbd" aria-hidden="true">` hint with the first
+  ("⌥⇧P" on a Mac, "Alt+Shift+P" elsewhere; the name stays the verb). The
+  row's `primary` action runs on Enter on one of its cells in grid mode
+  when the cell has no control and is not editable (GRID-72), and on a
+  double click on the row away from its controls and from an editable
+  cell. At Level 0 none of this exists: the forms are visible and
+  post.
 - **GRID-58** A table MAY have a selection column, first in every row,
   so rows can be chosen and submitted with a host's form at Level 0. Its
   header is `<th scope="col" class="a11y-table__select"
@@ -457,9 +507,12 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   and its checkbox, GRID-58); Down Arrow on a row whose detail is shown
   moves into the detail cell and Up Arrow from it returns (GRID-59); Enter
   on a cell with one button presses it, on a cell with a link or with
-  several controls focuses the first, and inside a cell with several
-  controls Right and Left Arrow move between them and Escape returns to
-  the cell.
+  several controls focuses the first (the menu button, GRID-56a, is not
+  counted: Enter on a cell with one action presses it), and inside a
+  cell with several controls Right and Left Arrow move between them and
+  Escape returns to the cell; Enter on a data row's cell without a
+  control that is not editable runs the row's primary action
+  (GRID-56c).
 - **GRID-73** With `editable`, on a cell of a `data-editable` column
   Enter, F2 or a printable key starts an edit in an `<input>` replacing
   the cell's content (labelled "{column}, editing"; typing starts with
@@ -513,6 +566,7 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 | `--a11y-table-stripe` | `light-dark(#fafafa, #1e1e1e)` |
 | `--a11y-table-focus` | `light-dark(#0b57d0, #8ab4f8)` |
 | `--a11y-table-selected` | `light-dark(#e3ecfb, #2b3a55)` |
+| `--a11y-table-danger` | `light-dark(#b3261e, #f2b8b5)` |
 | `--a11y-table-font` | `inherit` |
 | `--a11y-table-line-height` | `1.4` |
 | `--a11y-table-cell-padding-block` | `.35rem` |

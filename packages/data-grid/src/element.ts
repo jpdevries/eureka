@@ -6,6 +6,7 @@ import { DEFAULT_PAGE_SIZE, formatCell, isActions, isQueryParam, isRedacted, nex
 import { VanillaEngine } from './engine-vanilla.js';
 import { RowWindow, type Anchor } from './window.js';
 import { cellContent, countText, discloseIn, num, renderDetailRow, renderFacetControls, renderGroupControls, renderRow, statusText, type CellOptions, type GroupRender } from './render.js';
+import { chordLabel, keyshortcuts, matchesChord } from './keys.js';
 import type { Action, Aggregate, Cell, Column, ColumnType, Engine, Query, QueryDefaults, Row, Selection, View } from './types.js';
 
 interface Source { query(q: Query): Promise<View> | View }
@@ -24,6 +25,12 @@ class RemoteSource implements Source {
 }
 
 const INTERACTIVE = 'button, a[href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
+/** Where typing belongs to the field: no row shortcut and no menu key fires there (05 KEY-A3). */
+const TEXT_FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]):not([type=reset]), textarea, select, [contenteditable=""], [contenteditable="true"]';
+const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+const chordsOf = (form: HTMLFormElement): string[] => form.dataset.keys?.split(/\s+/).filter(Boolean) ?? [];
+/** The text that names the row in an action's name: the visually hidden part of its button ("EXC-0004"). */
+const actionContext = (form: HTMLFormElement | undefined): string => form?.querySelector('button .visually-hidden')?.textContent?.trim() ?? '';
 /** The text of a node without its visually hidden parts (a link's "(opens in its own tab)"). */
 function visibleText(node: Node): string {
   if (node instanceof Element && node.classList.contains('visually-hidden')) return '';
@@ -39,10 +46,14 @@ function cellText(td: HTMLTableCellElement): string {
 /** An action as its rendered form holds it: the button's label without the row context, the URL, the method and the hidden fields. */
 function actionFromForm(form: HTMLFormElement): Action {
   const button = form.querySelector('button');
-  const label = button ? [...button.childNodes].filter((n) => !(n instanceof Element && n.classList.contains('visually-hidden'))).map((n) => n.textContent ?? '').join('').trim() : '';
+  const label = button ? [...button.childNodes].filter((n) => !(n instanceof Element && (n.classList.contains('visually-hidden') || n.tagName === 'KBD'))).map((n) => n.textContent ?? '').join('').trim() : '';
   const fields: Record<string, string> = {};
   for (const input of form.querySelectorAll<HTMLInputElement>('input[type="hidden"]')) fields[input.name] = input.value;
-  return { label, action: form.getAttribute('action') ?? '', method: form.getAttribute('method')?.toLowerCase() === 'get' ? 'get' : 'post', fields };
+  const a: Action = { label, action: form.getAttribute('action') ?? '', method: form.getAttribute('method')?.toLowerCase() === 'get' ? 'get' : 'post', fields };
+  const keys = chordsOf(form); if (keys.length) a.keys = keys;
+  if (form.dataset.primary !== undefined) a.primary = true;
+  if (button?.classList.contains('dangerous')) a.dangerous = true;
+  return a;
 }
 const mark = (name: string) => performance.mark(`a11y-table:${name}:start`);
 const measure = (name: string) => { performance.mark(`a11y-table:${name}:end`); performance.measure(`a11y-table:${name}`, `a11y-table:${name}:start`, `a11y-table:${name}:end`); };
@@ -104,6 +115,11 @@ export class A11yTable extends HTMLElement {
   // the filter panel (GRID-27): the head the toggle hides and shows; its state is remembered per grid in sessionStorage
   #panelEl: HTMLElement | null = null;
   #panelToggle: HTMLButtonElement | null = null;
+  // the row actions menu (GRID-56b): one popover for the grid, filled from the row it opens on
+  #menu: HTMLElement | null = null;
+  #menuRow: HTMLTableRowElement | null = null;
+  #menuReturn: HTMLElement | null = null;
+  #menuDismiss: AbortController | null = null;
   // grid mode
   #grid = false;
   /** Row 0 is the header row, row k the view's row k-1, drawn or not; `detail` puts the current cell in that row's detail row. */
@@ -163,6 +179,7 @@ export class A11yTable extends HTMLElement {
       if (l) td.setAttribute('lang', l); else td.removeAttribute('lang');
       td.innerHTML = this.#cellHtml(row, c);
     }
+    this.#paintActions(tr);
     const d = this.#detailNodes.get(row.id);
     if (d?.isConnected && row.detail !== undefined && this.#detailSrc.get(d) !== row.detail) { d.cells[0]!.innerHTML = row.detail; this.#detailSrc.set(d, row.detail); if (this.#grid) this.#prepareGridRow(d); }
     if (this.#grid) { this.#prepareGridRow(tr); this.#settleCurrentCell(); }
@@ -328,6 +345,11 @@ export class A11yTable extends HTMLElement {
       this.#panelEl = (id && document.getElementById(id)) || this.querySelector<HTMLElement>('.a11y-table__head');
       btn.addEventListener('click', () => { void this.#togglePanel(!this.#query.panel); });
     }
+    // row actions (GRID-56a): every actions cell gets its toolbar and menu button; the keys, the menu and the primary action are wired once
+    for (const tr of this.#tbody.querySelectorAll<HTMLTableRowElement>('tr[data-id]:not([data-group])')) this.#paintActions(tr);
+    this.#table.addEventListener('keydown', this.#onActionKeys);
+    this.#table.addEventListener('dblclick', this.#onDblclick);
+    this.#table.addEventListener('contextmenu', this.#onContextMenu);
     // an action form submits as it would without script unless the host handles the event and prevents it
     this.#table.addEventListener('submit', (e) => {
       const form = (e.target as Element).closest<HTMLFormElement>('form.a11y-table__action');
@@ -349,6 +371,8 @@ export class A11yTable extends HTMLElement {
       form?.addEventListener('formdata', (e) => { const name = this.#select!.name; const present = new Set(e.formData.getAll(name)); for (const id of this.#selected) if (!present.has(id)) e.formData.append(name, id); });
     }
     this.#table.addEventListener('click', (e) => {
+      const mb = (e.target as Element).closest<HTMLButtonElement>('button.a11y-table__menubutton');
+      if (mb) { const tr = mb.closest('tr'); const r = mb.getBoundingClientRect(); if (tr) this.#openMenu(tr, { x: r.right, y: r.bottom + 4, align: 'end' }, mb); return; }
       const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-sort], button[data-toggle], button[data-detail]');
       if (!btn) return;
       e.preventDefault();
@@ -565,6 +589,7 @@ export class A11yTable extends HTMLElement {
           tpl.innerHTML = renderRow(row, this.#columns, null, this.#locale, undefined, cells);
           tr = tpl.content.firstElementChild as HTMLTableRowElement;
           this.#rowNodes.set(row.id, tr);
+          this.#paintActions(tr);
           if (this.#grid) this.#prepareGridRow(tr);
           if (sig) tr.dataset.sig = sig;
         } else if (sig && tr.dataset.sig !== sig) {
@@ -636,6 +661,7 @@ export class A11yTable extends HTMLElement {
     this.#lastPage = view.page;
     if (this.#grid) this.#settleCurrentCell();
     measure('render');
+    if (this.#menuRow && !this.#menuRow.isConnected) this.#closeMenu(false); // the menu's row left the table
     this.dispatchEvent(new CustomEvent('a11y-table-view', { bubbles: true, detail: { query: q, total: view.total, visible: view.visible, page: view.page, pageCount: view.pageCount, rows: view.rows.length, drawn: drawn.length } }));
   }
 
@@ -666,7 +692,7 @@ export class A11yTable extends HTMLElement {
       let help = this.querySelector<HTMLElement>('.a11y-table__help');
       if (!help) {
         help = document.createElement('p'); help.className = 'a11y-table__help visually-hidden'; help.id = `a11y-table-help-${Math.random().toString(36).slice(2, 8)}`;
-        help.textContent = 'Use the arrow keys to move between cells, Home and End within a row, Control Home and Control End across the grid, Page Up and Page Down by rows.' + (this.hasAttribute('editable') ? ' Press Enter or F2 to edit a cell and Escape to stop editing.' : '') + (this.#selectable() ? ' Press Space to select a row.' : '') + (this.#columns.some((c) => c.groupable) ? ' On a group row, Right Arrow expands it and Left Arrow collapses it; Left Arrow on a row inside a group moves to its group.' : '') + (t.querySelector('.a11y-table__disclose') ? ' Enter on a row\'s details toggle shows its details; Down Arrow moves into them.' : '');
+        help.textContent = 'Use the arrow keys to move between cells, Home and End within a row, Control Home and Control End across the grid, Page Up and Page Down by rows.' + (this.hasAttribute('editable') ? ' Press Enter or F2 to edit a cell and Escape to stop editing.' : '') + (this.#selectable() ? ' Press Space to select a row.' : '') + (this.#columns.some((c) => c.groupable) ? ' On a group row, Right Arrow expands it and Left Arrow collapses it; Left Arrow on a row inside a group moves to its group.' : '') + (t.querySelector('.a11y-table__disclose') ? ' Enter on a row\'s details toggle shows its details; Down Arrow moves into them.' : '') + (t.querySelector('.a11y-table__action') ? ' Enter on a row runs its primary action; Shift F10 opens its actions menu.' : '');
         t.insertAdjacentElement('beforebegin', help);
       }
       t.setAttribute('aria-describedby', help.id);
@@ -682,7 +708,7 @@ export class A11yTable extends HTMLElement {
     } else {
       t.removeAttribute('role'); t.removeAttribute('aria-multiselectable'); t.removeAttribute('aria-describedby');
       for (const th of t.tHead?.rows[0]?.cells ?? []) { th.removeAttribute('tabindex'); th.querySelector('button')?.removeAttribute('tabindex'); }
-      for (const tr of this.#rowNodes.values()) { tr.removeAttribute('aria-selected'); for (const td of tr.cells) td.removeAttribute('tabindex'); for (const w of tr.querySelectorAll('[tabindex="-1"]')) w.removeAttribute('tabindex'); }
+      for (const tr of this.#rowNodes.values()) { tr.removeAttribute('aria-selected'); for (const td of tr.cells) td.removeAttribute('tabindex'); for (const w of tr.querySelectorAll('[tabindex="-1"]')) w.removeAttribute('tabindex'); this.#rove(tr); }
       for (const tr of [...this.#groupNodes.values(), ...this.#detailNodes.values()]) { for (const td of tr.cells) td.removeAttribute('tabindex'); for (const w of tr.querySelectorAll('[tabindex="-1"]')) w.removeAttribute('tabindex'); }
       t.removeEventListener('keydown', this.#onKeydown);
       t.removeEventListener('click', this.#onClick);
@@ -837,9 +863,11 @@ export class A11yTable extends HTMLElement {
       case 'Enter': case 'F2': {
         if (inWidget) { handled = false; break; }
         // one button is pressed; a link, or the first of several controls, is focused (Enter again follows or presses it)
-        const widgets = cell.querySelectorAll<HTMLElement>(INTERACTIVE);
+        const widgets = [...cell.querySelectorAll<HTMLElement>(INTERACTIVE)].filter((w) => !w.classList.contains('a11y-table__menubutton')); // the menu button is reached with the arrows, not counted
+        const primary = e.key === 'Enter' && !group ? this.#primaryOf(tr) : null;
         if (widgets.length) { const w = widgets[0]!; if (e.key === 'Enter' && widgets.length === 1 && w instanceof HTMLButtonElement) w.click(); else w.focus(); }
         else if (this.#canEdit(cell)) this.#startEdit(cell);
+        else if (primary) this.#runAction(primary);
         else handled = false;
         break;
       }
@@ -854,6 +882,180 @@ export class A11yTable extends HTMLElement {
         if (!inWidget && e.key.length === 1 && !ctrl && !e.altKey && this.#canEdit(cell)) this.#startEdit(cell, e.key); else handled = false;
     }
     if (handled) e.preventDefault();
+  };
+
+  // ---- row actions (GRID-56a..c): a toolbar per actions cell, one menu, shortcuts and a primary action ----------
+  /** An enhanced actions cell: its forms in a `role="toolbar"` named for the row, a menu button after them, every shortcut shown and declared. */
+  #paintActions(tr: HTMLTableRowElement): void {
+    for (const td of tr.querySelectorAll<HTMLTableCellElement>('td.a11y-table__actions')) {
+      const forms = [...td.querySelectorAll<HTMLFormElement>('form.a11y-table__action')];
+      let bar = td.querySelector<HTMLElement>(':scope > .a11y-table__toolbar');
+      if (!forms.length) { bar?.remove(); continue; }
+      if (!bar) { bar = document.createElement('div'); bar.className = 'a11y-table__toolbar'; bar.setAttribute('role', 'toolbar'); td.prepend(bar); }
+      const name = `Actions for ${actionContext(forms[0]) || tr.dataset.id}`;
+      bar.setAttribute('aria-label', name);
+      for (const f of forms) {
+        if (f.parentElement !== bar) bar.append(f);
+        const b = f.querySelector('button'); if (!b) continue;
+        const keys = chordsOf(f);
+        b.querySelector('kbd')?.remove();
+        if (keys.length) { b.setAttribute('aria-keyshortcuts', keyshortcuts(keys)); b.append(this.#kbd(keys[0]!)); } else b.removeAttribute('aria-keyshortcuts');
+      }
+      let mb = bar.querySelector<HTMLButtonElement>('button.a11y-table__menubutton');
+      if (!mb) {
+        mb = document.createElement('button'); mb.type = 'button'; mb.className = 'a11y-table__menubutton'; mb.setAttribute('aria-haspopup', 'menu'); mb.setAttribute('aria-expanded', 'false');
+        const glyph = document.createElement('span'); glyph.setAttribute('aria-hidden', 'true'); glyph.textContent = '⋯';
+        const text = document.createElement('span'); text.className = 'visually-hidden';
+        mb.append(glyph, text);
+      }
+      mb.querySelector('.visually-hidden')!.textContent = name;
+      bar.append(mb); // last, after the forms
+      for (const n of [...td.childNodes]) if (n.nodeType === Node.TEXT_NODE && !n.textContent!.trim()) n.remove(); // the renderer's spaces between forms
+    }
+    this.#rove(tr);
+  }
+  #kbd(chord: string): HTMLElement { const k = document.createElement('kbd'); k.className = 'a11y-table__kbd'; k.setAttribute('aria-hidden', 'true'); k.textContent = chordLabel(chord, MAC); return k; }
+  /** Table mode: one tab stop per toolbar, on `current` or the first control; grid mode keeps every control at -1 (GRID-71). */
+  #rove(tr: HTMLTableRowElement, current?: HTMLElement): void {
+    if (this.#grid) return;
+    for (const bar of tr.querySelectorAll<HTMLElement>('.a11y-table__toolbar')) {
+      const controls = [...bar.querySelectorAll<HTMLElement>('button, a[href]')];
+      const stop = current && controls.includes(current) ? current : controls[0];
+      for (const c of controls) c.tabIndex = c === stop ? 0 : -1;
+    }
+  }
+  #primaryOf(tr: HTMLTableRowElement): HTMLFormElement | null { return tr.querySelector<HTMLFormElement>('form.a11y-table__action[data-primary]'); }
+  /** Run an action as its form would: the submit event, the `a11y-table-action` event, and the submission unless the host prevents it. */
+  #runAction(form: HTMLFormElement): void { form.requestSubmit(); }
+  /** The data row focus or the pointer is in, when it is this table's. */
+  #actionRow(target: Element): HTMLTableRowElement | null {
+    const tr = target.closest<HTMLTableRowElement>('tr[data-id]:not([data-group])');
+    return tr && tr.parentElement === this.#tbody ? tr : null;
+  }
+  /** Keys in a data row: a shortcut runs its action (GRID-56c), Shift+F10 or the Menu key opens the menu (GRID-56b), and in table mode the toolbar's arrows move its tab stop (GRID-56a). */
+  #onActionKeys = (e: KeyboardEvent): void => {
+    if (this.#editing) return;
+    const target = e.target as HTMLElement;
+    if (target.matches(TEXT_FIELD)) return;
+    const tr = this.#actionRow(target); if (!tr) return;
+    if (e.key !== 'Shift' && (e.altKey || e.ctrlKey || e.metaKey || e.key.length > 1)) {
+      for (const f of tr.querySelectorAll<HTMLFormElement>('form.a11y-table__action[data-keys]')) {
+        if (chordsOf(f).some((k) => matchesChord(e, k))) { e.preventDefault(); e.stopImmediatePropagation(); this.#runAction(f); return; }
+      }
+    }
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      if (tr.querySelector('form.a11y-table__action')) { e.preventDefault(); e.stopImmediatePropagation(); this.#openMenu(tr, null); }
+      return;
+    }
+    const bar = target.closest<HTMLElement>('.a11y-table__toolbar');
+    if (!bar || this.#grid) return;
+    const controls = [...bar.querySelectorAll<HTMLElement>('button, a[href]')];
+    const i = controls.indexOf(target.closest<HTMLElement>('button, a[href]')!);
+    let n: number;
+    switch (e.key) {
+      case 'ArrowRight': n = (i + 1) % controls.length; break;
+      case 'ArrowLeft': n = (i - 1 + controls.length) % controls.length; break;
+      case 'Home': n = 0; break;
+      case 'End': n = controls.length - 1; break;
+      default: return;
+    }
+    e.preventDefault(); controls[n]!.focus(); this.#rove(tr, controls[n]);
+  };
+  /** A double click on a data row, away from its controls and from a cell being edited, runs its primary action (GRID-56c). */
+  #onDblclick = (e: MouseEvent): void => {
+    const target = e.target as HTMLElement;
+    const widget = target.closest<HTMLElement>(INTERACTIVE); // the current cell carries tabindex="0" in grid mode: not a control
+    if (this.#editing || (widget && !widget.matches('td, th')) || target.matches(TEXT_FIELD)) return;
+    const tr = this.#actionRow(target), td = target.closest('td');
+    if (!tr || !td || this.#canEdit(td)) return;
+    const primary = this.#primaryOf(tr);
+    if (primary) { e.preventDefault(); this.#runAction(primary); }
+  };
+  /** The context menu over a data row with actions is the row's actions menu, at the pointer (GRID-56b). */
+  #onContextMenu = (e: MouseEvent): void => {
+    const target = e.target as HTMLElement;
+    if (this.#editing || target.matches(TEXT_FIELD)) return;
+    const tr = this.#actionRow(target);
+    if (!tr || !tr.querySelector('form.a11y-table__action')) return;
+    e.preventDefault();
+    if (this.#grid) { const td = target.closest('td'); const at = this.#indexOfNode(tr); if (td && at > 0) this.#moveTo(at, td.cellIndex); }
+    this.#openMenu(tr, { x: e.clientX, y: e.clientY });
+  };
+  /** Open the actions menu for a row: one `popover="manual" role="menu"`, its items the row's actions, at the pointer, under the row's start, or hanging from the menu button. */
+  #openMenu(tr: HTMLTableRowElement, origin: { x: number; y: number; align?: 'start' | 'end' } | null, opener?: HTMLButtonElement): void {
+    this.#closeMenu(false);
+    const forms = [...tr.querySelectorAll<HTMLFormElement>('form.a11y-table__action')];
+    if (!forms.length) return;
+    let menu = this.#menu;
+    if (!menu) {
+      menu = document.createElement('div'); menu.className = 'a11y-table__menu'; menu.id = `${this.#name ? `${this.#name}-` : 'a11y-table-'}menu`;
+      menu.setAttribute('role', 'menu'); menu.setAttribute('popover', 'manual');
+      menu.addEventListener('keydown', this.#onMenuKeydown);
+      menu.addEventListener('click', (e) => {
+        const item = (e.target as Element).closest<HTMLElement>('[role="menuitem"]'); const row = this.#menuRow;
+        if (!item || !row) return;
+        const form = row.querySelectorAll<HTMLFormElement>('form.a11y-table__action')[Number(item.dataset.index)];
+        this.#closeMenu(true); // focus is back on the row before the action runs, unless the host then takes it
+        if (form) this.#runAction(form);
+      });
+      this.append(menu); this.#menu = menu;
+    }
+    if (typeof menu.showPopover !== 'function') return; // no popover support: the toolbar still offers every action
+    menu.setAttribute('aria-label', `Actions for ${actionContext(forms[0]) || tr.dataset.id}`);
+    menu.replaceChildren(...forms.map((f, i) => {
+      const item = document.createElement('button'); item.type = 'button'; item.setAttribute('role', 'menuitem'); item.tabIndex = -1; item.dataset.index = String(i);
+      if (f.querySelector('button')?.classList.contains('dangerous')) item.classList.add('dangerous');
+      const label = document.createElement('span'); label.className = 'a11y-table__menulabel'; label.textContent = actionFromForm(f).label; item.append(label);
+      const keys = chordsOf(f); if (keys.length) { item.setAttribute('aria-keyshortcuts', keyshortcuts(keys)); item.append(this.#kbd(keys[0]!)); }
+      return item;
+    }));
+    this.#menuRow = tr;
+    this.#menuReturn = opener ?? (this.#grid ? tr.querySelector<HTMLElement>('td[tabindex="0"]') ?? tr.cells[0]! : tr.querySelector<HTMLElement>('.a11y-table__toolbar [tabindex="0"], .a11y-table__toolbar button'));
+    opener?.setAttribute('aria-expanded', 'true');
+    const rect = tr.getBoundingClientRect();
+    const o = origin ?? { x: rect.left + 16, y: rect.bottom };
+    menu.style.left = `${o.x}px`; menu.style.top = `${o.y}px`;
+    menu.showPopover();
+    const m = menu.getBoundingClientRect(); // now that it has a size: hang an end-aligned menu from its edge and keep it in the viewport
+    const x = Math.max(8, Math.min(o.align === 'end' ? o.x - m.width : o.x, window.innerWidth - m.width - 8));
+    const y = Math.max(8, Math.min(o.y, window.innerHeight - m.height - 8));
+    menu.style.left = `${x}px`; menu.style.top = `${y}px`;
+    menu.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    this.#menuDismiss = new AbortController();
+    const { signal } = this.#menuDismiss;
+    document.addEventListener('pointerdown', (ev) => { if (!(ev.target instanceof Node) || !menu!.contains(ev.target)) this.#closeMenu(false); }, { capture: true, signal });
+    window.addEventListener('resize', () => this.#closeMenu(false), { signal });
+    menu.addEventListener('toggle', (ev) => { if ((ev as ToggleEvent).newState === 'closed') this.#closeMenu(false); }, { signal });
+  }
+  /** Close the menu; with `refocus`, focus goes back where it came from (the row's cell, its toolbar's tab stop, or the menu button). */
+  #closeMenu(refocus: boolean): void {
+    const menu = this.#menu;
+    if (!menu || !this.#menuRow) return;
+    this.#menuDismiss?.abort(); this.#menuDismiss = null;
+    const back = this.#menuReturn; this.#menuRow = null; this.#menuReturn = null;
+    for (const mb of this.#table.querySelectorAll('.a11y-table__menubutton[aria-expanded="true"]')) mb.setAttribute('aria-expanded', 'false');
+    if (menu.matches(':popover-open')) menu.hidePopover();
+    if (refocus && back?.isConnected) { back.focus(); const tr = back.closest('tr'); if (tr && back.closest('.a11y-table__toolbar')) this.#rove(tr, back); }
+  }
+  /** Keys in the menu: Up and Down wrap, Home and End, a letter jumps to the next item starting with it, Escape and Tab close and return focus. */
+  #onMenuKeydown = (e: KeyboardEvent): void => {
+    const items = [...(this.#menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const i = items.indexOf(e.target as HTMLElement);
+    const go = (n: number) => { e.preventDefault(); items[(n + items.length) % items.length]?.focus(); };
+    switch (e.key) {
+      case 'ArrowDown': go(i + 1); return;
+      case 'ArrowUp': go(i - 1); return;
+      case 'Home': go(0); return;
+      case 'End': go(items.length - 1); return;
+      case 'Escape': e.preventDefault(); e.stopPropagation(); this.#closeMenu(true); return;
+      case 'Tab': e.preventDefault(); this.#closeMenu(true); return;
+      default: {
+        if (e.key.length !== 1 || e.altKey || e.ctrlKey || e.metaKey) return;
+        const letter = e.key.toLowerCase();
+        const hit = [...items.slice(i + 1), ...items.slice(0, i + 1)].find((el) => (el.querySelector('.a11y-table__menulabel')?.textContent ?? '').trim().toLowerCase().startsWith(letter));
+        if (hit) { e.preventDefault(); hit.focus(); }
+      }
+    }
   };
 
   /** Focus the next or previous control inside the cell; false when there is none that way (the key then keeps its default). */
