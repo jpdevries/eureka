@@ -157,7 +157,7 @@ attributes listed here, which are the contract.
 
 - **GRID-30** The state of a grid is its page's query string, read by the
   server and by the element alike: `sort` and `dir` (`ascending |
-  descending`); `q`; `f.{column}` (the exact value for a `values` facet,
+  descending`); `q` (the search, GRID-36); `f.{column}` (the exact value for a `values` facet,
   `{min}..{max}` for a range, either side possibly empty; a form sends
   `f.{column}.min` and `.max` instead, and a server MUST read both forms);
   `g` repeated per grouping level in order; `x` repeated per expanded
@@ -184,6 +184,18 @@ attributes listed here, which are the contract.
   `>`, the values percent-encoded (`country:France>status:active`), so
   `>` and `:` in data cannot split a key. A blank value is the empty
   string.
+- **GRID-36** `q` is read as search terms: whitespace-separated, double
+  quotes grouping words and removed. A term `column:value`, or
+  `-column:value` to exclude, whose key is a searchable column's id or
+  label (case-insensitively; never a redacted or actions column) narrows
+  that column: exact, case-insensitive for a column with a `values`
+  facet; substring for text and links; equal or a `min..max` range for
+  numbers; a prefix of the day, or of the wall-clock time in the column's
+  zone, or a `min..max` range read as the range facet reads it, for
+  dates and datetimes. Any other term must occur, case-insensitively, in
+  the row's searchable cells joined. A key that names no searchable column
+  is plain text. The filter input is described (`aria-describedby`) by a
+  hint stating the syntax, `.a11y-table__hint`.
 - **GRID-35** A `range` filter on a `datetime` column reads each bound as
   an ISO instant when it carries an offset, else as wall-clock time in the
   column's zone (`2026-03-01T23:30`); a date alone as the upper bound

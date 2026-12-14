@@ -20,6 +20,7 @@
 .a11y-table__filter, .a11y-table__size, .a11y-table__pagination { margin-block: .75rem; display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .a11y-table__pagination { margin-inline-end: 1.5rem; }
 .a11y-table__status { margin-block: .5rem; min-height: 1.4em; font-size: .9rem; }
+.a11y-table__hint { margin: 0; flex-basis: 100%; font-size: .85rem; opacity: .85; }
 .a11y-table__table { border-collapse: collapse; width: 100%; }
 .a11y-table__table caption { text-align: start; font-weight: 600; padding-block: .5rem; }
 .a11y-table__summary { font-weight: 400; }

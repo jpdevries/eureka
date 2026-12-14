@@ -12,7 +12,7 @@ import {
   type Row as TRow
 } from '@tanstack/table-core';
 import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings';
-import { collation, companions, groupKey, isRedacted, normalizeColumn, parseGroupKey, sortKeyColumn, withoutRedacted } from './data.js';
+import { collation, companions, groupKey, haystackOf, isRedacted, matchesSearch, normalizeColumn, parseGroupKey, parseSearch, sortKeyColumn, withoutRedacted, type Search } from './data.js';
 import { clampPage, compareCells, isUnknown, matchesColumnFilter, sortFacetValues } from './engine-vanilla.js';
 import type { Cell, Column, Engine, Facet, Query, Row, View } from './types.js';
 
@@ -36,6 +36,7 @@ export class TanStackEngine implements Engine {
   setData(rows: readonly Row[], columns: readonly Column[]): void {
     columns = columns.map(normalizeColumn);
     this.#rows = [...rows]; this.#columns = columns;
+    const searchable = columns.filter((c) => !isRedacted(c)); // what the text filter reads, as the vanilla engine's haystack
     const byId = new Map(columns.map((c) => [c.id, c]));
     const locale = this.#locale;
     // One sort function per column, each the vanilla comparator, so the two engines order ties and unknowns alike.
@@ -63,7 +64,8 @@ export class TanStackEngine implements Engine {
       rowSortingFeature, sortedRowModel: createSortedRowModel(), sortFns,
       columnFilteringFeature, globalFilteringFeature, filteredRowModel: createFilteredRowModel(),
       filterFns: {
-        substring: (row: AnyRow, columnId: string, value: string) => String(row.getValue(columnId) ?? '').toLowerCase().includes(value),
+        // the search reads the whole row (terms anywhere, column:value fields), so one column carries it for every row
+        substring: (row: AnyRow, _columnId: string, search: Search) => matchesSearch(haystackOf(row.original as Row, searchable), row.original as Row, search),
         column: (row: AnyRow, columnId: string, value: string) => matchesColumnFilter(row.getValue(columnId) ?? null, byId.get(columnId)!, value)
       },
       columnFacetingFeature, facetedRowModel: createFacetedRowModel(), facetedUniqueValues: createFacetedUniqueValues(), facetedMinMaxValues: createFacetedMinMaxValues(),
@@ -75,7 +77,7 @@ export class TanStackEngine implements Engine {
     const helper = createColumnHelper<typeof features, Data>();
     // a redacted column has no accessor worth the name: nothing reads its cell, and every feature is off for it
     const defs = helper.columns(columns.map((c) => helper.accessor(isRedacted(c) ? () => undefined : (r: Data) => { const v = r.cells[c.id]; return v === null || v === undefined || v === '' ? undefined : v; }, {
-      id: c.id, header: c.label, sortFn: `by_${c.id}` as never, enableSorting: c.sortable, enableGlobalFilter: !isRedacted(c),
+      id: c.id, header: c.label, sortFn: `by_${c.id}` as never, enableSorting: c.sortable, enableGlobalFilter: c === searchable[0],
       filterFn: 'column' as never, enableGrouping: !isRedacted(c), enableColumnFilter: !isRedacted(c),
       ...(c.aggregate ? { aggregationFn: c.aggregate as never } : keyIds.has(c.id) ? { aggregationFn: 'first' as never } : {}),
       // table-core applies a descending sort by negating the comparator, which would put unknown values first; its own
@@ -130,7 +132,8 @@ export class TanStackEngine implements Engine {
     if (!t) return { rows: [], total: 0, visible: 0, pageCount: 1, page: 1, start: 0 };
     q = withoutRedacted(q, this.#columns);
     t.setSorting(q.sort ? [{ id: q.sort.id, desc: q.sort.dir === 'descending' }] : []);
-    t.setGlobalFilter(q.filter.trim().toLowerCase() || undefined);
+    const search = parseSearch(q.filter, this.#columns);
+    t.setGlobalFilter(search.terms.length || search.fields.length ? search : undefined);
     t.setColumnFilters(Object.entries(q.filters).filter(([, v]) => v).map(([id, value]) => ({ id, value })));
     t.setGrouping(q.groupBy);
     t.setExpanded(q.expanded === 'all' ? true : Object.fromEntries(q.expanded.map((k) => [toTableId(k), true])));
