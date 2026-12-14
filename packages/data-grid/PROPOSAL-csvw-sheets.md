@@ -101,9 +101,9 @@ the subset below and ignores the rest without complaint (CSVW's own rule for unk
 | `tableSchema.columns[].name` | The column id in the query protocol (`sort=`, `f.<name>`), the JSON key, `data-column` |
 | `tableSchema.columns[].titles` | The header label; a language map picks the instance locale (09 I18N) |
 | `tableSchema.columns[].datatype` | `string`, `anyAtomicType` and unknown bases → `text`; `integer`, `long`, `int`, `short`, `byte`, their unsigned forms, `decimal`, `double`, `float`, `number` → `number`; `date`, `dateTime`, `datetime`, `dateTimeStamp` → `date`. `datatype.format` with `decimalChar` and `groupChar` is honoured for numbers; a date `format` pattern other than ISO is parsed as text in the first version, with a warning |
-| `tableSchema.columns[].suppressOutput` | Hidden: parsed, not rendered |
+| `tableSchema.columns[].suppressOutput` | The grid's `hidden` column: parsed, searched and sortable, never drawn |
 | *(no CSVW property)* | `data-type="redacted"` cannot come from `datatype`: CSVW types the value, not who may see it. It is Eureka's `redacted` flag on the column (§5.2), which wins over the `datatype` mapping above |
-| `tableSchema.columns[].lang` and table `lang` | `lang` on the cell, or the table |
+| `tableSchema.columns[].lang` and table `lang` | The grid's column `lang`: `lang` on every cell, collation and facet order in that language; the table's `lang` is the element's `locale`. CSVW has no per-cell language, so a mixed-language column stays one language in a sheet |
 | `tableSchema.columns[].null`, `default`, `required` | Blank handling: `null` strings become unknown values; `required` columns refuse an empty edit |
 | `tableSchema.primaryKey` | The row's identity for edits and the row header (`<th scope="row">`). One column in the first version; a composite key opens the file in view mode with a notice. Never editable |
 | `tableSchema.aboutUrl` | The row's `@id` in JSON. Default when absent: `#row={_sourceRow}`, the RFC 7111 fragment of the physical row |
@@ -142,6 +142,8 @@ On a column:
 | `groupable` | boolean | `false` | Offered in the Group by selects |
 | `aggregate` | `"count"` \| `"sum"` \| `"min"` \| `"max"` \| `"uniqueCount"` | none | Shown on group rows |
 | `facet` | `"values"` \| `"range"` | none | A select of values, or a min/max pair, in Filter by field |
+| `sortBy` | column `name` | none | Another column whose values order this one (`data-sort-by`, README "Languages and transliteration"): a kana reading for kanji names. CSVW's `lang` on the key column sets the collation |
+| `ruby` | column `name` | none | Another column shown as the ruby reading under this one's cells (`data-ruby`). A hidden (`suppressOutput`) reading column is the usual pairing |
 | `redacted` | boolean \| `{ "ending": n }` | `false` | Display-only (`data-type="redacted"`, README "Redacted columns"): the server never puts the value in the cells or the rows JSON, renders "Hidden" (or "Ending NNNN" with the last `n` characters when `{ "ending": n }`) as the cell's text and `display` entry, and ignores sort, grouping and field filters on it. The column is never editable, searchable or faceted, whatever the other keys say. Redaction is not a permission: the value is still in the file, so a user who may read the file can fetch it; the flag is for views that must not carry it, and it cannot be the primary key |
 
 Validation is lenient: `sum` on a text column is dropped with a warning; `range` on text becomes `values`.

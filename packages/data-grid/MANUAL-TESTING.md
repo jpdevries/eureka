@@ -137,3 +137,19 @@ cell reads as text.
 | 9.1 | Read across the header row, then down the Account column, on each page | "Account, column header" with no link or button; each cell "Account, Ending 1234": the words, never a number longer than four digits and never "bullet" | | |
 | 9.2 | `/grid/`: arrow onto an Account cell, press Enter, then F2, then type a letter | The cell is announced like any other; nothing opens and nothing changes, as on any cell that cannot be edited (8.9) | | |
 | 9.3 | Type `SENTINEL` into "Filter rows" | "0 of 1,000 rows match “SENTINEL”": the column is not searched | | |
+
+## 10. Languages and readings: `/baseline/?ja=1`, `/table/?ja=1`, `/grid/?ja=1`
+
+Three Japanese name columns: the kanji (`lang="ja"`, its kana reading as ruby), the reading itself (hidden, searched,
+the sort key), and the romanised form (`lang="ja-Latn"`). Each cell carries its language, so a screen reader with a
+Japanese voice installed should switch to it.
+
+| # | Do | Expect to hear | VoiceOver | NVDA |
+|---|---|---|---|---|
+| 10.1 | Read across the header row | Name, Name (Japanese), Romanised, Email… and no "Reading": the hidden column is not announced | | |
+| 10.2 | Read down the Name (Japanese) column | Each name in a Japanese voice (VoiceOver: with a Japanese voice added in Settings; NVDA: "automatic language switching" on). The ruby reading is read as part of the cell, not spelled | | |
+| 10.3 | Read a Romanised cell | The romanised name, in the voice for `ja-Latn` where one exists, else the page voice; no spelling out | | |
+| 10.4 | Sort by Name (Japanese) and read the first five | Names in kana order (伊藤 before 井上, 佐々木 before 佐藤), not code-point order | | |
+| 10.5 | Type やまだ or yamada into "Filter rows" | "N of 1,000 rows match": the hidden reading and the romanised form are both searched | | |
+| 10.6 | `/grid/`: arrow onto a Name (Japanese) cell, press Enter | "Name (Japanese), editing, edit text" with the kanji only in the field, not the reading; Escape gives the cell back with its reading | | |
+| 10.7 | Group by Name (Japanese) | Group rows named in Japanese, in kana order, each "N rows" | | |

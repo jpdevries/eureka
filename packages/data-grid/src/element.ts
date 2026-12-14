@@ -4,7 +4,7 @@
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
 import { DEFAULT_PAGE_SIZE, formatCell, isQueryParam, isRedacted, nextDir, normalizeColumn, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
-import { countText, num, renderFacetControls, renderGroupControls, renderRow, statusText, type GroupRender } from './render.js';
+import { cellContent, countText, num, renderFacetControls, renderGroupControls, renderRow, statusText, type GroupRender } from './render.js';
 import type { Aggregate, Cell, Column, ColumnType, Engine, Query, Row, View } from './types.js';
 
 interface Source { query(q: Query): Promise<View> | View }
@@ -23,6 +23,12 @@ class RemoteSource implements Source {
 }
 
 const INTERACTIVE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+/** A cell's own text: the base of a `<ruby>` without its reading, else the text content. */
+function cellText(td: HTMLTableCellElement): string {
+  const ruby = td.querySelector('ruby');
+  if (!ruby) return (td.textContent ?? '').trim();
+  return [...ruby.childNodes].filter((n) => !(n instanceof Element && (n.tagName === 'RT' || n.tagName === 'RP'))).map((n) => n.textContent ?? '').join('').trim();
+}
 const mark = (name: string) => performance.mark(`a11y-table:${name}:start`);
 const measure = (name: string) => { performance.mark(`a11y-table:${name}:end`); performance.measure(`a11y-table:${name}`, `a11y-table:${name}:start`, `a11y-table:${name}:end`); };
 
@@ -60,7 +66,7 @@ export class A11yTable extends HTMLElement {
   #grid = false;
   #cur: { row: number; col: number } = { row: 0, col: 0 }; // row 0 is the header row
   #selected = new Set<string>();
-  #editing: { td: HTMLTableCellElement; input: HTMLInputElement; previous: string } | null = null;
+  #editing: { td: HTMLTableCellElement; input: HTMLInputElement; previous: string; html: string } | null = null;
   #pending: Promise<void> = Promise.resolve();
   ready: Promise<void>;
   #resolveReady!: () => void;
@@ -91,7 +97,8 @@ export class A11yTable extends HTMLElement {
     this.#columns = [...table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')].map((th) => normalizeColumn({
       id: th.dataset.column!, label: th.textContent!.trim(), type: (th.dataset.type as ColumnType) || 'text',
       sortable: th.hasAttribute('data-sortable'), editable: th.hasAttribute('data-editable'), groupable: th.hasAttribute('data-groupable'),
-      ...(th.dataset.aggregate ? { aggregate: th.dataset.aggregate as Aggregate } : {}), ...(th.dataset.facet ? { facet: th.dataset.facet as 'values' | 'range' } : {})
+      ...(th.dataset.aggregate ? { aggregate: th.dataset.aggregate as Aggregate } : {}), ...(th.dataset.facet ? { facet: th.dataset.facet as 'values' | 'range' } : {}),
+      ...(th.dataset.lang ? { lang: th.dataset.lang } : {}), ...(th.dataset.sortBy ? { sortBy: th.dataset.sortBy } : {}), ...(th.dataset.ruby ? { ruby: th.dataset.ruby } : {}), ...(th.hasAttribute('data-hidden') ? { hidden: true } : {})
     }));
     this.#redacted = this.#columns.filter(isRedacted).map((c) => c.id);
     const url = new URL(location.href);
@@ -131,15 +138,20 @@ export class A11yTable extends HTMLElement {
 
   #rowFromDom(tr: HTMLTableRowElement): Row {
     const cells: Record<string, Cell> = {};
-    let display: Record<string, string> | undefined;
+    let display: Record<string, string> | undefined, lang: Record<string, string> | undefined;
     for (const c of this.#columns) {
       const td = tr.querySelector<HTMLTableCellElement>(`td[data-column="${c.id}"]`);
-      if (isRedacted(c)) { if (td) (display ??= {})[c.id] = (td.textContent ?? '').trim(); continue; } // the text, never a value
-      if (!td) { cells[c.id] = null; continue; }
+      if (isRedacted(c)) { if (td) (display ??= {})[c.id] = cellText(td); continue; } // the text, never a value
+      if (!td) { cells[c.id] = null; continue; } // a hidden column draws no cell: rows with hidden values must arrive as JSON
       const raw = td.dataset.value;
-      cells[c.id] = raw !== undefined ? (c.type === 'number' ? Number(raw) : raw) : (td.textContent ?? '').trim() || null;
+      cells[c.id] = raw !== undefined ? (c.type === 'number' ? Number(raw) : raw) : cellText(td) || null;
+      const l = td.getAttribute('lang');
+      if (l && l !== c.lang) (lang ??= {})[c.id] = l;
     }
-    return display ? { id: tr.dataset.id!, cells, display } : { id: tr.dataset.id!, cells };
+    const row: Row = { id: tr.dataset.id!, cells };
+    if (display) row.display = display;
+    if (lang) row.lang = lang;
+    return row;
   }
 
   /** Rows that arrive with a value for a redacted column lose it here, before anything stores or reads them; one warning. */
@@ -156,7 +168,7 @@ export class A11yTable extends HTMLElement {
   // ---- controls ---------------------------------------------------------------
   #enhanceControls(): void {
     // sort links become buttons: same text, no navigation
-    for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-sortable]')) {
+    for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-sortable]:not([data-hidden])')) { // a hidden column has no control
       const a = th.querySelector('a');
       if (isRedacted(this.#columnById(th.dataset.column!))) { th.removeAttribute('data-sortable'); if (a) a.replaceWith(...a.childNodes); continue; } // no sort control, whatever the header said
       const btn = document.createElement('button');
@@ -515,12 +527,13 @@ export class A11yTable extends HTMLElement {
 
   #startEdit(td: HTMLTableCellElement, initial?: string): void {
     const column = this.#column(td)!;
-    const previous = td.textContent ?? '';
+    const previous = cellText(td); // the value's text: a ruby reading is not part of it
+    const html = td.innerHTML;
     const input = document.createElement('input');
     input.type = 'text'; input.value = initial ?? previous; input.setAttribute('aria-label', `${column.label}, editing`);
     if (column.type === 'number') input.inputMode = 'decimal';
     td.classList.add('a11y-table__editing'); td.replaceChildren(input);
-    this.#editing = { td, input, previous };
+    this.#editing = { td, input, previous, html };
     input.addEventListener('blur', this.#onEditBlur);
     input.focus(); if (initial === undefined) input.select();
   }
@@ -534,26 +547,29 @@ export class A11yTable extends HTMLElement {
     e.stopPropagation();
   }
 
-  #endEdit(text: string): HTMLTableCellElement {
+  #endEdit(): HTMLTableCellElement {
     const { td, input } = this.#editing!;
     input.removeEventListener('blur', this.#onEditBlur);
     this.#editing = null;
-    td.classList.remove('a11y-table__editing'); td.textContent = text;
+    td.classList.remove('a11y-table__editing');
     return td;
   }
 
-  #cancelEdit(): void { const td = this.#endEdit(this.#editing!.previous); td.focus(); }
+  #cancelEdit(): void { const { html } = this.#editing!; const td = this.#endEdit(); td.innerHTML = html; td.focus(); }
 
   #commitEdit(): void {
-    const { td, input, previous } = this.#editing!;
+    const { td, input, previous, html } = this.#editing!;
     const column = this.#column(td)!;
     const value = parseCell(column, input.value);
     const text = formatCell(column, value, this.#locale);
-    this.#endEdit(text);
-    if (text === previous) { td.focus(); return; }
+    this.#endEdit();
+    if (text === previous) { td.innerHTML = html; td.focus(); return; }
     const tr = td.parentElement as HTMLTableRowElement;
     if (column.type !== 'text' && value !== null) td.dataset.value = String(value); else delete td.dataset.value;
     this.#engine?.update(tr.dataset.id!, column.id, value); // the engine re-sorts on the next query; the row stays put now
+    // repaint from the row so a ruby reading and the cell's language survive the edit
+    const row = this.#view?.rows.find((r) => r.id === tr.dataset.id);
+    if (row) { row.cells[column.id] = value; td.innerHTML = cellContent(row, column, this.#locale, this.#columns); } else td.textContent = text;
     td.focus();
     this.dispatchEvent(new CustomEvent('a11y-table-change', { bubbles: true, detail: { rowId: tr.dataset.id, columnId: column.id, value, previous } }));
   }

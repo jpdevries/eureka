@@ -22,6 +22,26 @@ export function withAccounts(rows: readonly Row[]): Row[] {
   return rows.map((r, i) => { const digits = String(4000_0000_0000_0000 + i * 7919); return { ...r, cells: { ...r.cells, account: `SENTINEL-${digits}` }, display: { ...r.display, account: `Ending ${digits.slice(-4)}` } }; });
 }
 
+/**
+ * The demo's Japanese names: the kanji column shows its kana reading as ruby and sorts and groups by it (code-point
+ * order means nothing for kanji), the reading itself is hidden but searchable, and the romanised form stands beside
+ * them in its own language tag.
+ */
+export const JA_COLUMNS: readonly Column[] = [
+  { id: 'name_ja', label: 'Name (Japanese)', type: 'text', sortable: true, editable: true, groupable: true, aggregate: 'count', lang: 'ja', sortBy: 'name_kana', ruby: 'name_kana' },
+  { id: 'name_kana', label: 'Reading', type: 'text', sortable: true, lang: 'ja', hidden: true },
+  { id: 'name_romaji', label: 'Romanised', type: 'text', sortable: true, lang: 'ja-Latn' }
+];
+const JA_SURNAMES: Array<[string, string, string]> = [['佐藤', 'さとう', 'Satō'], ['鈴木', 'すずき', 'Suzuki'], ['高橋', 'たかはし', 'Takahashi'], ['田中', 'たなか', 'Tanaka'], ['伊藤', 'いとう', 'Itō'], ['渡辺', 'わたなべ', 'Watanabe'], ['山本', 'やまもと', 'Yamamoto'], ['中村', 'なかむら', 'Nakamura'], ['小林', 'こばやし', 'Kobayashi'], ['加藤', 'かとう', 'Katō'], ['吉田', 'よしだ', 'Yoshida'], ['山田', 'やまだ', 'Yamada'], ['佐々木', 'ささき', 'Sasaki'], ['山口', 'やまぐち', 'Yamaguchi'], ['松本', 'まつもと', 'Matsumoto'], ['井上', 'いのうえ', 'Inoue'], ['木村', 'きむら', 'Kimura'], ['林', 'はやし', 'Hayashi'], ['斎藤', 'さいとう', 'Saitō'], ['清水', 'しみず', 'Shimizu']];
+const JA_GIVEN: Array<[string, string, string]> = [['陽菜', 'ひな', 'Hina'], ['蓮', 'れん', 'Ren'], ['結衣', 'ゆい', 'Yui'], ['大翔', 'ひろと', 'Hiroto'], ['葵', 'あおい', 'Aoi'], ['悠真', 'ゆうま', 'Yūma'], ['凛', 'りん', 'Rin'], ['湊', 'みなと', 'Minato'], ['咲良', 'さくら', 'Sakura'], ['陸', 'りく', 'Riku'], ['美月', 'みつき', 'Mitsuki'], ['颯太', 'そうた', 'Sōta']];
+/** Adds the three Japanese name columns to generated rows, deterministically. */
+export function withJapanese(rows: readonly Row[]): Row[] {
+  return rows.map((r, i) => {
+    const s = JA_SURNAMES[i % JA_SURNAMES.length]!, g = JA_GIVEN[(i * 7) % JA_GIVEN.length]!;
+    return { ...r, cells: { ...r.cells, name_ja: `${s[0]} ${g[0]}`, name_kana: `${s[1]} ${g[1]}`, name_romaji: `${s[2]} ${g[2]}` } };
+  });
+}
+
 const FIRST = ['Ada', 'Grace', 'Linus', 'Margaret', 'Alan', 'Barbara', 'Dennis', 'Radia', 'Ken', 'Hedy', 'Tim', 'Annie', 'Guido', 'Frances', 'Bjarne', 'Katherine', 'Niklaus', 'Sophie', 'Edsger', 'Mary'];
 const LAST = ['Lovelace', 'Hopper', 'Torvalds', 'Hamilton', 'Turing', 'Liskov', 'Ritchie', 'Perlman', 'Thompson', 'Lamarr', 'Berners-Lee', 'Easley', 'van Rossum', 'Allen', 'Stroustrup', 'Johnson', 'Wirth', 'Wilson', 'Dijkstra', 'Jackson'];
 const CITIES: Array<[string, string]> = [['London', 'United Kingdom'], ['New York', 'United States'], ['Helsinki', 'Finland'], ['Boston', 'United States'], ['Manchester', 'United Kingdom'], ['Amsterdam', 'Netherlands'], ['Zürich', 'Switzerland'], ['Tokyo', 'Japan'], ['São Paulo', 'Brazil'], ['Nairobi', 'Kenya'], ['Berlin', 'Germany'], ['Toronto', 'Canada'], ['Sydney', 'Australia'], ['Mumbai', 'India'], ['Paris', 'France'], ['Rotterdam', 'Netherlands']];
@@ -61,10 +81,26 @@ export function generateRows(count: number, seed = 1): Row[] {
 export const isRedacted = (column: Column | undefined): boolean => column?.type === 'redacted';
 /** The column as the grid treats it: a redacted column cannot be sorted, edited, grouped, aggregated or faceted. Other columns come back as they are. */
 export function normalizeColumn(column: Column): Column {
+  if (column.hidden && !isRedacted(column)) { const { facet: _f, ...rest } = column; return { ...rest, editable: false, groupable: false }; } // no cell to edit, no control to group by
   if (!isRedacted(column)) return column;
   const { aggregate: _a, facet: _f, ...rest } = column;
   return { ...rest, sortable: false, editable: false, groupable: false };
 }
+/** The column whose values order `column`: its `sortBy` column when that names one, else itself. */
+export const sortKeyColumn = (column: Column, columns: readonly Column[]): Column => (column.sortBy && columns.find((c) => c.id === column.sortBy && !isRedacted(c))) || column;
+/** The columns a group row carries alongside a grouping column: its sort key and its ruby reading, when they are other, unaggregated columns. */
+export function companions(column: Column, columns: readonly Column[]): Column[] {
+  const out: Column[] = [];
+  for (const id of [column.sortBy, column.ruby]) {
+    const c = id ? columns.find((x) => x.id === id && !isRedacted(x)) : undefined;
+    if (c && c !== column && !c.aggregate && !out.includes(c)) out.push(c);
+  }
+  return out;
+}
+/** The locale a column's text collates in: its own `lang`, else the table's. */
+export const collation = (column: Column, locale: string): string => column.lang ?? locale;
+/** The language of one cell: the row's override for the column, else the column's. */
+export const cellLang = (row: Pick<Row, 'lang'>, column: Column): string | undefined => row.lang?.[column.id] ?? column.lang;
 /** The query with every reference to a redacted column removed: its sort, its group level, its field filter. */
 export function withoutRedacted(q: Query, columns: readonly Column[]): Query {
   const redacted = new Set(columns.filter(isRedacted).map((c) => c.id));
