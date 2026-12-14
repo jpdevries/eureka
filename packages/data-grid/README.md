@@ -130,6 +130,30 @@ editable?, groupable?, aggregate?: 'count' | 'sum' | 'min' | 'max' | 'uniqueCoun
 47 locale for collation and formatting (`Intl.Collator`, `Intl.NumberFormat`, `Intl.DateTimeFormat`), defaulting to
 `en-US`; the element uses its `locale` attribute, else the document's `lang`.
 
+### Filters in a side panel
+
+A queue that fills the viewport wants the filters beside the table, so the rows get the height. `renderPanel` wraps
+the head in a collapsible panel: a "Filters" toggle (with `aria-expanded` and `aria-controls`) and the
+`.a11y-table__head` it names, `hidden` while the URL says `panel=0`. Set `panel` on the element (or
+`a11y-table--panel` on the wrapper) and the stylesheet lays the head out in a start-side column, the toggle above it,
+the status and the table beside it, with the controls stacked one per line; below 48em wide it stacks above the table.
+
+```js
+const head = renderPanel(query, renderFilterForm(query, url.pathname, undefined, { columns, view, href, facets: true }), { href });
+return `<a11y-table panel page-size="${query.pageSize || 'all'}" count="${rows.length}">
+${head}
+<div class="a11y-table__scroll">${table}</div>
+<div class="a11y-table__foot">${foot}</div>
+…`;
+```
+
+Without script the toggle is a link and `panel=0` travels with every other link and form, so a collapsed panel
+survives a sort or a page change. Enhanced, the toggle is a button that hides the head in place, announces "Filters
+hidden." or "Filters shown.", writes the URL, and remembers the state for the session (per grid name, else per page
+path): a clean URL opens the panel as the server rendered it and applies the remembered state after the first render,
+so a hydrating host never sees a mismatch. The panel is no landmark of its own; the filter form inside it is the
+`search` landmark. The live region moves before the table's scroller, so it is never inside the hidden head.
+
 ### Server-side pages for large tables
 
 For tables too large to send whole, leave out the inline JSON and set `src`. The element then asks the server for
@@ -166,6 +190,7 @@ The element reads its configuration from the table the server rendered; there is
 | `<th>` | `data-new-tab` | A `link` column fixed to open a tab per destination (`true`), a fresh tab every time (`blank`) or never (`false`); absent, the column follows the grid's setting (see [Links in their own tab](#links-in-their-own-tab)) |
 | `<th>` | `data-select` | The selection column's header, first in the row (no `data-column`): the checkboxes' name, with `data-select-form` (the host form's id) and `data-select-context` (the column that names the row); see [Selecting rows for a bulk action](#selecting-rows-for-a-bulk-action) |
 | `<tr>` | `data-id` | The row's id |
+| `.a11y-table__head` | `id="…panel"`, `hidden` | With a filter panel: the head the toggle names, hidden while collapsed; `p.a11y-table__panelbar` before it holds the `.a11y-table__paneltoggle` ("Filters", `aria-expanded`, `aria-controls`); see [Filters in a side panel](#filters-in-a-side-panel) |
 | `<td>` | `.a11y-table__select` | A row's selection cell: `<input type="checkbox" name value="{row id}" form>` in a `<label>` whose hidden text is "Select {row}"; empty on a group row |
 | `<td>` | `.a11y-table__disclose` | First in the first data cell of a row with a detail: the toggle (a link without script, a button with), `aria-expanded`, `aria-controls` naming the detail row, hidden name "Details for {row}"; see [Detail rows](#detail-rows) |
 | `<tr>` | `.a11y-table__detail`, `data-detail-of` | The detail row under a row whose detail is shown: one `<td colspan>` holding the row's `detail` markup |
@@ -196,6 +221,7 @@ creates the live region itself.
 | `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`). A [selection column](#selecting-rows-for-a-bulk-action) implies both |
 | `page-step` | Rows moved by Page Up and Page Down in grid mode (default 10) |
+| `panel` | The filter panel layout: the head beside the table in a start-side column, collapsible with the toggle `renderPanel` renders (see [Filters in a side panel](#filters-in-a-side-panel)). Without the element, `.a11y-table--panel` on the wrapper. Combines with `frame` |
 | `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper |
 | `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM |
 
@@ -241,6 +267,7 @@ The URL is the state, on the server and in the browser alike:
 | `page`, `size` | The page number and rows per page (`all`) |
 | `tabs` | `1` or `0`: links of `link` columns that follow the setting open their own tab, or not. Written only when it differs from the host's default; a form sends a hidden `0` and then the checkbox's `1`, and the last one counts |
 | `d` | A row whose detail row is shown, repeated (see [Detail rows](#detail-rows)) |
+| `panel` | `0` while the filter panel is collapsed (see [Filters in a side panel](#filters-in-a-side-panel)); open goes unsaid |
 
 Anything else in the URL is kept as it is on every link and form. `parseQuery(params, columns, defaults)` and
 `queryParams(query)` convert between a `URLSearchParams` and a `Query`.

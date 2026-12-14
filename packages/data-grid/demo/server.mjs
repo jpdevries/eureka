@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ACCOUNT_COLUMN, CELL_COLUMNS, COLUMNS, JA_COLUMNS, generateRows, isQueryParam, parseQuery, queryParams, redactRows, withAccounts, withCells, withJapanese } from '../dist/data.js';
-import { renderFilterForm, renderPagination, renderTable, linkTo, esc } from '../dist/render.js';
+import { renderFilterForm, renderPagination, renderPanel, renderTable, linkTo, esc } from '../dist/render.js';
 import { VanillaEngine } from '../dist/engine-vanilla.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -58,7 +58,7 @@ const cellsOf = (params, assets = '/') => (params.get('cells') === '1' ? (assets
 const selectOf = (params, cells) => (params.get('select') === '1' ? { name: 'id', form: 'demo-bulk', context: cells ? 'order' : 'name' } : null);
 const bulkForm = (assets = '/') => `<form id="demo-bulk" class="demo-bulk" method="${assets === '/' ? 'post' : 'get'}" action="${assets === '/' ? '/bulk/' : '../action/'}"><button type="submit">Archive selected</button> <small>The checked rows' ids travel with this form, with or without script.</small></form>`;
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 const INTRO = {
@@ -94,17 +94,20 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   const table = renderTable({ title: 'Customers', columns, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '', ...(select ? { select } : {}), ...(detail ? { detail: { context: cells ? 'order' : 'name' } } : {}) });
   const frame = params.get('frame') === '1' || params.get('frame') === 'always'; // `always`: the frame keeps hold at narrow and short viewports
   // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
-  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns, view, href, facets, defaults })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, undefined, defaults)}${select ? bulkForm(assets) : ''}</div>`;
+  const panel = params.get('layout') === 'panel'; // the filters beside the table, in a panel that collapses
+  const filterForm = renderFilterForm(query, pathname, keep, { columns, view, href, facets, defaults });
+  const inner = `${panel ? renderPanel(query, filterForm, { href }) : `<div class="a11y-table__head">${filterForm}</div>`}\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, undefined, defaults)}${select ? bulkForm(assets) : ''}</div>`;
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
-    body = `<div class="${frame ? `a11y-table--frame${params.get('frame') === 'always' ? ' a11y-table--frame-always' : ''}` : 'a11y-table'}">\n${inner}\n</div>`;
+    body = `<div class="${frame ? `a11y-table--frame${params.get('frame') === 'always' ? ' a11y-table--frame-always' : ''}` : 'a11y-table'}${panel ? ' a11y-table--panel' : ''}">\n${inner}\n</div>`;
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
     if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}${cells ? '&cells=1' : ''}${detail ? '&detail=1' : ''}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
     if (frame) attrs.push(params.get('frame') === 'always' ? 'frame="always"' : 'frame');
+    if (panel) attrs.push('panel');
     if (defaults.newTabs) attrs.push('new-tabs');
     if (params.has('windowing')) attrs.push(params.get('windowing') === '1' ? 'windowing' : `windowing="${esc(params.get('windowing'))}"`);
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
@@ -114,7 +117,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ' · link, date-time and action cells' : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${detail ? ' · detail rows' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ' · link, date-time and action cells' : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${detail ? ' · detail rows' : ''}${panel ? ' · filter panel' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   const heading = customTitle ?? title;
   return `<!doctype html>
 <html lang="en">
@@ -187,6 +190,7 @@ export function index() {
 <li>Link, date-time and action cells (an order number that links, the last order in Los Angeles time, the row's actions as small forms that POST without script): <a href="/baseline/?cells=1">baseline</a>, <a href="/table/?cells=1">table</a>, <a href="/grid/?cells=1">grid</a>, <a href="/grid/?cells=1&source=dom&n=200&size=all">grid, rows read from the table itself</a>, <a href="/table/?cells=1&source=server">server-side pages</a>, <a href="/table/?cells=1&newtabs=1">links open in their own tab by default</a> (the checkbox above the table turns it off; each order keeps its own tab)</li>
 <li>A selection column (a checkbox in every row that belongs to the “Archive selected” form after the table, so a bulk action works without script; enhanced, the element's selection and the checkboxes are one thing, and a row selected then filtered out is still submitted): <a href="/baseline/?select=1&cells=1">baseline</a>, <a href="/table/?select=1&cells=1">table</a>, <a href="/grid/?select=1&cells=1">grid</a> (Space checks the row), <a href="/grid/?select=1&cells=1&g=country">grid, grouped</a></li>
 <li>Detail rows (a toggle in each row's first cell shows a few more fields and a short history under it; without script the toggle is a link and the URL carries <code>d=</code> per shown row): <a href="/baseline/?detail=1&cells=1&d=r2">baseline</a>, <a href="/table/?detail=1&cells=1">table</a>, <a href="/grid/?detail=1&cells=1&d=r1">grid</a> (Down Arrow moves into the details), <a href="/grid/?detail=1&cells=1&select=1&g=country&x=%2A">grid, grouped, with the selection column</a>, <a href="/grid/?detail=1&n=10000&size=all&windowing=1&frame=1&d=r3">windowed</a></li>
+<li>Filters in a side panel (the head beside the table, with a toggle that collapses it; without script the toggle is a link and the URL carries <code>panel=0</code>; enhanced, the state is remembered for the session): <a href="/baseline/?layout=panel&cells=1&size=25">baseline</a>, <a href="/table/?layout=panel&cells=1&size=25">table</a>, <a href="/grid/?layout=panel&frame=1&cells=1&size=250">grid, in the frame</a>, <a href="/grid/?layout=panel&cells=1&size=25&panel=0">collapsed</a></li>
 <li><a href="/two/">Two named grids on one page</a>: separate ids and query parameters, one URL</li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>

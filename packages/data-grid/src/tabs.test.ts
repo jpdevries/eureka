@@ -10,7 +10,7 @@ const order: Column = { id: 'order', label: 'Order', type: 'link', sortable: tru
 const always: Column = { ...order, id: 'invoice', label: 'Invoice', newTab: true };
 const fresh: Column = { ...order, id: 'receipt', label: 'Receipt', newTab: 'blank' };
 const never: Column = { ...order, id: 'customer', label: 'Customer', newTab: false };
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], panel: true, ...p });
 const row: Row = { id: 'r12', cells: { order: 'EXC-0012', invoice: 'INV-9', customer: 'Ada', receipt: 'R-1' }, links: { order: '/orders/12/', invoice: '/invoices/9/', customer: '/customers/ada/', receipt: '/receipts/1/?print=1&copy=2' } };
 
 describe('the own-tab setting in the URL', () => {

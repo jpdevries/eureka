@@ -7,7 +7,7 @@ import type { Query, Selection } from './types.js';
 
 const columns = [CELL_COLUMNS[0]!, ...COLUMNS];
 const rows = withCells(generateRows(6));
-const Q = (p: Partial<Query> = {}): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], ...p });
+const Q = (p: Partial<Query> = {}): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], panel: true, ...p });
 const select: Selection = { name: 'id', form: 'bulk', context: 'order' };
 
 describe('the selection column', () => {

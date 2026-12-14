@@ -19,7 +19,7 @@ const ids = (e: Engine, q: Query) => { const v = e.query(q); return { ids: v.row
 // sums of nested groups differ in the last digit between the engines (table-core adds child sums in sorted order after cloning), so numbers are rounded
 const round = (cells: Row['cells']) => Object.fromEntries(Object.entries(cells).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v]));
 const shape = (v: View) => ({ rows: v.rows.map((r) => ({ id: r.id, group: r.group ?? null, tree: r.tree ?? null, cells: r.group ? round(r.cells) : undefined })), total: v.total, visible: v.visible, pageCount: v.pageCount, page: v.page, start: v.start, groupKeys: v.groupKeys ?? null, facets: v.facets });
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], panel: true, ...p });
 
 describe('the two engines agree', () => {
   const [v, t] = make();

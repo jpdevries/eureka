@@ -98,7 +98,8 @@
         "page": { "type": "integer", "minimum": 1 },
         "pageSize": { "type": "integer", "minimum": 0 },
         "newTabs": { "type": "boolean", "description": "Links of link columns without their own newTab open in their own tab (GRID-57)." },
-        "details": { "type": "array", "items": { "type": "string" }, "description": "Rows whose detail row is shown (GRID-59)." }
+        "details": { "type": "array", "items": { "type": "string" }, "description": "Rows whose detail row is shown (GRID-59)." },
+        "panel": { "type": "boolean", "description": "The filter panel is open; the URL carries panel=0 while it is collapsed (GRID-27)." }
       },
       "additionalProperties": false
     },

@@ -1,6 +1,6 @@
 // Spec 12, Level 1: the same page with the element enhancing it. Needs <a11y-table> around the Level 0 markup on
 // GRID_URL; a page without the element skips the suite.
-import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, counts, ready, afterView, axeCheck } from './helpers.mjs';
+import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, counts, ready, afterView, axeCheck, panelToggle } from './helpers.mjs';
 const drawnText = (c) => drawn(c) && c.type === 'text';
 
 test.beforeEach(async ({ page }) => {
@@ -45,6 +45,27 @@ test('GRID-63,64,65 sort links are buttons; a sort updates the URL, aria-sort an
   await expect(table(page).locator(`thead th[data-column="${sortable.id}"]`)).toHaveAttribute('aria-sort', p[param('dir', name)]);
   await expect(status).toHaveText(new RegExp(`Sorted by ${sortable.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, ${p[param('dir', name)]}`));
   expect(await counts(page)).not.toEqual([]);
+});
+
+test('GRID-27 the filter panel, where the head is one: a button toggle hides the head in place, writes panel=0, announces, and the state is remembered', async ({ page }) => {
+  const t = await panelToggle(page);
+  test.skip(!t, 'no filter panel on this page');
+  const name = await gridName(page);
+  expect(await t.evaluate((el) => el.tagName)).toBe('BUTTON');
+  const id = await t.getAttribute('aria-controls');
+  const status = grid(page).locator('.a11y-table__status[role="status"]');
+  expect(await status.evaluate((s) => s.closest('.a11y-table__head') === null)).toBe(true); // never inside the head that hides
+  await t.click();
+  await expect(page.locator(`#${id}`)).toBeHidden();
+  await expect(t).toHaveAttribute('aria-expanded', 'false');
+  expect((await params(page))[param('panel', name)]).toBe('0');
+  await expect(status).toHaveText('Filters hidden.');
+  await page.goto(GRID_URL); await ready(page);
+  await expect(page.locator(`#${id}`)).toBeHidden(); // remembered
+  await grid(page).locator('.a11y-table__paneltoggle').click();
+  await expect(page.locator(`#${id}`)).toBeVisible();
+  await expect(status).toHaveText('Filters shown.');
+  expect((await params(page))[param('panel', name)]).toBeUndefined();
 });
 
 test('GRID-63,64,65 the filter applies as typed, the count sentence and the status follow, and a nonsense filter empties the table', async ({ page }) => {
