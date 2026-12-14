@@ -15,6 +15,7 @@
   "changesets": [
     "data-grid-cell-types",
     "data-grid-css-fixes",
+    "data-grid-datetime-format",
     "data-grid-detail-rows",
     "data-grid-filter-panel",
     "data-grid-hint-range",
@@ -22,7 +23,9 @@
     "data-grid-joins-eureka-3",
     "data-grid-languages",
     "data-grid-link-targets",
+    "data-grid-panel-toggle",
     "data-grid-row-actions",
+    "data-grid-rows",
     "data-grid-search-hint",
     "data-grid-search-syntax",
     "data-grid-selection",

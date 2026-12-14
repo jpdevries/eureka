@@ -1,5 +1,15 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.7
+
+### Minor Changes
+
+- [#188](https://github.com/jpdevries/eureka/pull/188) [`caf3470`](https://github.com/jpdevries/eureka/commit/caf34702e7a0419dd3e7be6823580a72d3d63383) Thanks [@jpdevries](https://github.com/jpdevries)! - A column `format` for `date` and `datetime` columns (spec 12 GRID-51a): `Intl.DateTimeFormat` options for the visible text (`{ dateStyle: 'medium' }` shows "Dec 12, 2026" where a dense queue has no room for the time), written to the header as `data-format` so the element formats new rows the same way and in the column's zone. The full form stays with the cell: visually hidden after the short text, as the `<time>`'s `title`, and shown in place on the focused cell in grid mode. Sorting, search, facets and edits keep working on the instant; an edit opens with the full form. Formatters are cached per locale, zone and format.
+
+- [#189](https://github.com/jpdevries/eureka/pull/189) [`4374333`](https://github.com/jpdevries/eureka/commit/4374333ca344a4bf67af054f184a8ec39143269e) Thanks [@jpdevries](https://github.com/jpdevries)! - The filter panel's toggle and layout (spec 12 GRID-27): `renderPanel` and `renderPanelToggle` take a `label` and an `icon` (SVG markup or a sprite symbol id), drawn as an icon button with the label as its visually hidden name, a 24px target and no marker; the element keeps the same content and classes when it turns the link into a button. In the panel layout the table now starts level with the toggle (the status region is drawn under the table, so no empty strip sits above it while nothing is announced), and the panel bar sits at the start of its area, so a toggle whose cell spans the column's height keeps its place when the panel collapses.
+
+- [#191](https://github.com/jpdevries/eureka/pull/191) [`8f0fb2e`](https://github.com/jpdevries/eureka/commit/8f0fb2e03b0313a26bdc649936677c4851867fb8) Thanks [@jpdevries](https://github.com/jpdevries)! - Rows mode (spec 12 GRID-56d), the `rows` attribute: the rows work as the media browser's listing. The table is a `role="grid"` with a one-sentence usage note, every row is named by its context column, and the rows are one tab stop with a roving tabindex: Up and Down between rows, Home and End, Page Up and Page Down, Right Arrow into a row's controls (checkbox, detail toggle, links, actions, menu button) and along them, Left on the first and Escape back to the row, Up and Down from a control to the adjacent row, Enter for the primary action, Space to select, Shift+F10 for the menu. Tab from the row reaches its one roving control, then leaves. In the stylesheet (under `@supports` subgrid) each row is a grid whose last line is the actions cell, spanning the row and drawn while the pointer or focus is on it; the Actions header is visually hidden and the column is gone; `--a11y-table-rows-columns` sets the tracks. Grid mode (`interactive`) keeps its cell model and takes precedence; Level 0 is untouched.
+
 ## 3.0.0-alpha.6
 
 ### Minor Changes
