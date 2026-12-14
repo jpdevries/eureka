@@ -168,7 +168,7 @@ export class A11yTable extends HTMLElement {
   // ---- controls ---------------------------------------------------------------
   #enhanceControls(): void {
     // sort links become buttons: same text, no navigation
-    for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-sortable]')) {
+    for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-sortable]:not([data-hidden])')) { // a hidden column has no control
       const a = th.querySelector('a');
       if (isRedacted(this.#columnById(th.dataset.column!))) { th.removeAttribute('data-sortable'); if (a) a.replaceWith(...a.childNodes); continue; } // no sort control, whatever the header said
       const btn = document.createElement('button');
