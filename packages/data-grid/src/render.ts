@@ -1,7 +1,7 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, idPrefix, isRedacted, nextDir, normalizeColumn, paramName, parseRange, queryParams, toggleExpanded } from './data.js';
-import type { Column, Facet, Query, Row, View } from './types.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, idPrefix, isActions, isRedacted, isTemporal, nextDir, normalizeColumn, paramName, parseRange, queryParams, toWallTime, toggleExpanded } from './data.js';
+import type { Action, Column, Facet, Query, Row, View } from './types.js';
 
 export function esc(s: unknown): string {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -52,7 +52,7 @@ export function statusText(view: View, query: Query, columns: readonly Column[],
 
 export function renderHeaderCell(column: Column, query: Query, href: (patch: Partial<Query>) => string, control: 'link' | 'button' = 'link'): string {
   column = normalizeColumn(column); // a redacted header carries its type and nothing else: no sort control, no flags
-  const sorted = query.sort?.id === column.id && !isRedacted(column);
+  const sorted = query.sort?.id === column.id && column.sortable; // normalised: a redacted or actions column is never sortable
   const ariaSort = sorted ? ` aria-sort="${query.sort!.dir}"` : '';
   let content = esc(column.label);
   if (column.sortable && !column.hidden) {
@@ -62,17 +62,34 @@ export function renderHeaderCell(column: Column, query: Query, href: (patch: Par
       : `<button type="button" data-sort="${esc(column.id)}">${esc(column.label)}</button>`;
   }
   const meta = `${column.sortable ? ' data-sortable' : ''}${column.editable ? ' data-editable' : ''}${column.groupable ? ' data-groupable' : ''}${column.aggregate ? ` data-aggregate="${column.aggregate}"` : ''}${column.facet ? ` data-facet="${column.facet}"` : ''}`
-    + `${column.lang ? ` data-lang="${esc(column.lang)}"` : ''}${column.sortBy ? ` data-sort-by="${esc(column.sortBy)}"` : ''}${column.ruby ? ` data-ruby="${esc(column.ruby)}"` : ''}${column.hidden ? ' data-hidden hidden' : ''}`;
+    + `${column.lang ? ` data-lang="${esc(column.lang)}"` : ''}${column.sortBy ? ` data-sort-by="${esc(column.sortBy)}"` : ''}${column.ruby ? ` data-ruby="${esc(column.ruby)}"` : ''}${column.hidden ? ' data-hidden hidden' : ''}`
+    + `${column.type === 'datetime' ? ` data-time-zone="${esc(column.timeZone)}"` : ''}${isActions(column) && column.context ? ` data-context="${esc(column.context)}"` : ''}`;
   return `<th scope="col" data-column="${esc(column.id)}" data-type="${column.type}"${meta}${ariaSort}>${content}</th>`;
 }
 
+/** The text that names a row inside an action's accessible name: the `context` column's cell, else the first drawn column's. */
+export function rowContext(row: Row, column: Column, columns: readonly Column[], locale = 'en-US'): string {
+  const c = (column.context && columns.find((x) => x.id === column.context)) || columns.find((x) => x !== column && !isActions(x) && !(x.hidden && !isRedacted(x)));
+  if (!c) return '';
+  return isRedacted(c) ? row.display?.[c.id] ?? '' : formatCell(c, row.cells[c.id] ?? null, locale);
+}
+/** One action as a small form: hidden fields and a submit button named "Label row" ("Resolve EXC-0004") through visually hidden text. */
+const renderAction = (a: Action, context: string): string =>
+  `<form method="${a.method === 'get' ? 'get' : 'post'}" action="${esc(a.action)}" class="a11y-table__action">${Object.entries(a.fields ?? {}).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}<button type="submit">${esc(a.label)}${context ? `<span class="visually-hidden"> ${esc(context)}</span>` : ''}</button></form>`;
+
 /**
  * The content of a body cell: the formatted value, wrapped in `<ruby>` with the ruby column's text as `<rt>` when the
- * column has one and the row a reading. The `<rt>` carries its own `lang` when it differs from the cell's.
+ * column has one and the row a reading. The `<rt>` carries its own `lang` when it differs from the cell's. A date or
+ * datetime is a `<time>` with the machine value; a link column's text is a link to `row.links[column]`; an actions
+ * column is its forms.
  */
 export function cellContent(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = []): string {
   if (isRedacted(column)) return esc(row.display?.[column.id] ?? '');
-  const text = esc(formatCell(column, row.cells[column.id] ?? null, locale));
+  if (isActions(column)) { const context = rowContext(row, column, columns, locale); return (row.actions?.[column.id] ?? []).map((a) => renderAction(a, context)).join(' '); }
+  const value = row.cells[column.id] ?? null;
+  let text = esc(formatCell(column, value, locale));
+  if (text && isTemporal(column)) text = `<time datetime="${esc(value)}">${text}</time>`;
+  else if (text && column.type === 'link') { const href = row.links?.[column.id]; if (href) text = `<a href="${esc(href)}">${text}</a>`; }
   const rubyColumn = column.ruby ? columns.find((c) => c.id === column.ruby && !isRedacted(c)) : undefined;
   const reading = rubyColumn ? formatCell(rubyColumn, row.cells[rubyColumn.id] ?? null, locale) : '';
   if (!text || !reading) return text;
@@ -85,8 +102,9 @@ const langAttr = (row: Row, column: Column): string => { const l = cellLang(row,
 export function renderCell(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = []): string {
   if (column.hidden && !isRedacted(column)) return ''; // parsed and searched, never drawn
   if (isRedacted(column)) return `<td data-column="${esc(column.id)}"${langAttr(row, column)}>${cellContent(row, column, locale, columns)}</td>`;
+  if (isActions(column)) return `<td data-column="${esc(column.id)}" class="a11y-table__actions">${cellContent(row, column, locale, columns)}</td>`;
   const v = row.cells[column.id] ?? null;
-  const raw = column.type !== 'text' && v !== null ? ` data-value="${esc(v)}"` : '';
+  const raw = column.type !== 'text' && column.type !== 'link' && v !== null ? ` data-value="${esc(v)}"` : '';
   return `<td data-column="${esc(column.id)}"${raw}${langAttr(row, column)}>${cellContent(row, column, locale, columns)}</td>`;
 }
 
@@ -134,7 +152,7 @@ export function renderGroupRow(row: Row, columns: readonly Column[], index: numb
     const level = g.query.groupBy.indexOf(c.id); // a grouping column shows its value down to its own level, its aggregate above it
     if (level !== -1 && level <= (row.tree?.depth ?? 0)) return `<td data-column="${esc(c.id)}"${c.lang && v !== null && v !== undefined ? ` lang="${esc(c.lang)}"` : ''}>${v === null || v === undefined ? '' : esc(formatCell(c, v, locale))}</td>`;
     if (!c.aggregate || v === null || v === undefined) return `<td data-column="${esc(c.id)}"></td>`;
-    const raw = c.type !== 'text' ? ` data-value="${esc(v)}"` : '';
+    const raw = c.type !== 'text' && c.type !== 'link' ? ` data-value="${esc(v)}"` : '';
     return `<td data-column="${esc(c.id)}"${raw}>${esc(formatAggregate(c, v, locale))}</td>`;
   }).join('');
   return `<tr data-id="${esc(row.id)}" data-group data-expanded="${group.expanded}"${treeAttrs(row, g.treegrid)}${g.treegrid ? ` aria-expanded="${group.expanded}"` : ''} class="a11y-table__group"${ai}>${cells}</tr>`;
@@ -203,8 +221,9 @@ export function renderFacetControls(query: Query, columns: readonly Column[], fa
     }
     const [min, max] = parseRange(current);
     const range = facet?.kind === 'range' ? facet : null;
-    const type = c.type === 'date' ? 'date' : 'number';
-    const ph = (v: Row['cells'][string] | undefined) => (v === null || v === undefined ? '' : ` placeholder="${esc(v)}"`);
+    const type = c.type === 'date' ? 'date' : c.type === 'datetime' ? 'datetime-local' : 'number';
+    // a datetime range is entered and shown as wall-clock time in the column's zone
+    const ph = (v: Row['cells'][string] | undefined) => (v === null || v === undefined ? '' : ` placeholder="${esc(c.type === 'datetime' ? toWallTime(v, c.timeZone) : v)}"`);
     const step = c.type === 'number' ? ' step="any"' : '';
     return `<span class="a11y-table__facet a11y-table__range"><span class="a11y-table__facetlabel" id="${id}-label">${esc(c.label)}</span> <label for="${id}-min"><span class="visually-hidden">${esc(c.label)} </span>from</label> <input type="${type}"${step} id="${id}-min" name="${esc(paramName(`f.${c.id}.min`, name))}" value="${esc(min)}"${ph(range?.min ?? null)}> <label for="${id}-max"><span class="visually-hidden">${esc(c.label)} </span>to</label> <input type="${type}"${step} id="${id}-max" name="${esc(paramName(`f.${c.id}.max`, name))}" value="${esc(max)}"${ph(range?.max ?? null)}></span>`;
   });

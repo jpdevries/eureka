@@ -1,7 +1,7 @@
 // The vanilla engine: sort with a collator, filter by substring and per column, facet, group with aggregates, slice a
 // page. The baseline the TanStack engine is measured against; the comparator and aggregate functions are shared with it
 // so the two engines order ties and unknowns alike.
-import { collation, companions, groupKey, isRedacted, normalizeColumn, parseRange, sortKeyColumn, withoutRedacted } from './data.js';
+import { collation, companions, groupKey, isRedacted, normalizeColumn, parseRange, sortKeyColumn, toInstant, withoutRedacted } from './data.js';
 import type { Aggregate, Cell, Column, Engine, Facet, Query, Row, Sort, TreeInfo, View } from './types.js';
 
 const collators = new Map<string, Intl.Collator>();
@@ -19,7 +19,7 @@ export function compareCells(a: Cell | undefined, b: Cell | undefined, column: C
   if (an || bn) return an && bn ? 0 : an ? 1 : -1; // unknown values last in either direction
   switch (column.type) {
     case 'number': return Number(a) - Number(b);
-    case 'date': return new Date(String(a)).getTime() - new Date(String(b)).getTime();
+    case 'date': case 'datetime': return new Date(String(a)).getTime() - new Date(String(b)).getTime();
     default: return collator(locale).compare(String(a), String(b));
   }
 }
@@ -38,6 +38,11 @@ export function matchesColumnFilter(value: Cell | undefined, column: Column, fil
   if (column.type === 'number') {
     const n = Number(value), lo = Number(min), hi = Number(max);
     return !(min && !Number.isNaN(lo) && n < lo) && !(max && !Number.isNaN(hi) && n > hi);
+  }
+  if (column.type === 'datetime') {
+    // the bounds are wall-clock times in the column's zone (what a datetime-local input sends) or full ISO instants
+    const ms = new Date(String(value)).getTime(), lo = min ? toInstant(min, column.timeZone) : NaN, hi = max ? toInstant(max, column.timeZone, true) : NaN;
+    return !(min && !Number.isNaN(lo) && ms < lo) && !(max && !Number.isNaN(hi) && ms > hi);
   }
   const v = String(value); // ISO dates compare as text
   return !(min && v < min) && !(max && v > max);

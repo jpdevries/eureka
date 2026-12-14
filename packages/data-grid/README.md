@@ -123,9 +123,10 @@ export function page(url) {                                   // a URL object fo
 }
 ```
 
-A `Column` is `{ id, label, type: 'text' | 'number' | 'date' | 'redacted', sortable, editable?, groupable?,
-aggregate?: 'count' | 'sum' | 'min' | 'max' | 'uniqueCount', facet?: 'values' | 'range' }`; a `Row` is `{ id, cells:
-Record<columnId, string | number | null> }`. Dates are ISO strings; numbers are numbers. Every function takes a BCP
+A `Column` is `{ id, label, type: 'text' | 'number' | 'date' | 'datetime' | 'link' | 'actions' | 'redacted', sortable,
+editable?, groupable?, aggregate?: 'count' | 'sum' | 'min' | 'max' | 'uniqueCount', facet?: 'values' | 'range' }`; a
+`Row` is `{ id, cells: Record<columnId, string | number | null> }`. Dates are ISO strings; numbers are numbers; see
+[Cell types](#cell-types) for the rest. Every function takes a BCP
 47 locale for collation and formatting (`Intl.Collator`, `Intl.NumberFormat`, `Intl.DateTimeFormat`), defaulting to
 `en-US`; the element uses its `locale` attribute, else the document's `lang`.
 
@@ -150,7 +151,7 @@ The element reads its configuration from the table the server rendered; there is
 | Where | Attribute | Meaning |
 |---|---|---|
 | `<th>` | `data-column` | The column id, used in the query protocol and rows JSON |
-| `<th>` | `data-type` | `text` (default), `number`, `date`, or `redacted` |
+| `<th>` | `data-type` | `text` (default), `number`, `date`, `datetime`, `link`, `actions` or `redacted` (see [Cell types](#cell-types)) |
 | `<th>` | `data-sortable` | The header gets a sort control |
 | `<th>` | `data-editable` | Cells can be edited in grid mode when the element has `editable` |
 | `<th>` | `data-groupable` | Offered in the Group by selects |
@@ -160,8 +161,12 @@ The element reads its configuration from the table the server rendered; there is
 | `<th>` | `data-sort-by` | Another column whose values order this one, in that column's collation |
 | `<th>` | `data-ruby` | Another column shown as a ruby reading under this one's cells |
 | `<th>` | `data-hidden` (with `hidden`) | Parsed, searched and sortable, never drawn: no body cells. Rows must arrive as JSON |
+| `<th>` | `data-time-zone` | A `datetime` column's IANA zone; the server's renderer always writes one (UTC unless the column says otherwise) |
+| `<th>` | `data-context` | An `actions` column: the column whose text names the row inside each action's accessible name |
 | `<tr>` | `data-id` | The row's id |
-| `<td>` | `data-value` | The raw value of a number or date cell; the text content is the formatted value |
+| `<td>` | `data-value` | The raw value of a number, date or datetime cell; the text content is the formatted value, inside `<time datetime>` for the temporal types |
+| `<td>` | `<a href>` | A `link` cell: the text is the value, the href is `row.links[columnId]` |
+| `<td>` | `form.a11y-table__action` | An `actions` cell: one small form per action, hidden fields and a submit button |
 | `<td>` | `lang` | A cell whose language differs from its column's; carried in rows JSON as `row.lang[columnId]` |
 
 The header cells' text is the column label. Optional parts the element enhances when present: a
@@ -179,6 +184,7 @@ creates the live region itself.
 | `src` | The URL that answers views as JSON (see above); without it the rows come from the inline JSON block |
 | `engine` | `vanilla` (default) or `tanstack` |
 | `locale` | BCP 47 tag for collation and formatting; defaults to the document's `lang` |
+| `time-zone` | IANA zone for a `datetime` column whose header carries no `data-time-zone` (hand-written headers); defaults to the browser's zone |
 | `interactive` | Grid mode: `role="grid"` and the key map below. Can be toggled at runtime |
 | `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`) |
@@ -192,8 +198,9 @@ creates the live region itself.
 | `a11y-table-view` | after each render: `{ query, total, visible, page, pageCount, rows }` (`rows` is the number drawn) |
 | `a11y-table-change` | after a cell edit: `{ rowId, columnId, value, previous }`. The element updates its engine; persisting the change is the host's job |
 | `a11y-table-select` | when the selection changes: `{ selected }`, the selected row ids |
+| `a11y-table-action` | when an action form is submitted: `{ rowId, columnId, label, action, method, fields }`. Cancelable: `preventDefault()` keeps the form from submitting, for a host that sends the request itself |
 
-All three bubble. Properties: `query` (the current `Query`), `view` (the last `View`), `selected` (row ids),
+All four bubble. Properties: `query` (the current `Query`), `view` (the last `View`), `selected` (row ids),
 `engineName`, and `ready` (a promise that resolves once the element has hydrated).
 
 `ready` exists only once the element has upgraded. A page that loads the bundle late, for instance after a framework
@@ -283,6 +290,35 @@ cover it, shown with the demo's Japanese names (`?ja=1`):
 Hosts choose the tags; the grid never guesses a language. For the CSV on the Web proposal these map to CSVW's
 column `lang` and `suppressOutput`, with the sort key and ruby as Eureka properties (see
 [PROPOSAL-csvw-sheets.md](PROPOSAL-csvw-sheets.md) §5).
+
+## Cell types
+
+Beyond text, numbers and dates, three column types cover what a queue, a ledger or an inbox needs (the demo's
+`?cells=1` pages show all three). Each is drawn the same way by the server and by the element, so it survives every
+sort, filter and page.
+
+- **`datetime`**: an instant (ISO with offset, `2026-03-02T07:30:00Z`) shown in the column's zone with the zone's
+  short name, so 23:30 in Los Angeles reads "Mar 1, 2026, 11:30 PM PST" and not the next day's date. The zone is
+  the column's `timeZone` (IANA; written to the header as `data-time-zone`, UTC when unset), not the viewer's: a
+  queue in one office shows one clock. The cell is `<time datetime="…">` with the machine value, sorting and
+  `min`/`max` go by the instant, and a `range` facet gives `datetime-local` inputs read as wall-clock time in the
+  zone (a date alone as the upper bound includes that day). An edit typed without an offset is read in the zone
+  too. The conversion uses `Intl` alone (no library), across daylight-saving changes. `date` stays a calendar day
+  with no time or zone.
+- **`link`**: the cell's text is its value, in `cells`, and its href is `row.links[columnId]`; the cell is
+  `<a href>text</a>`. It sorts, searches, groups and facets by the text; it is never editable, since the href would
+  not follow. In grid mode Enter on the cell focuses the link and Enter again follows it.
+- **`actions`**: `row.actions[columnId]` lists `{ label, action, method?, fields? }` and the cell draws one small
+  form per action (`<form method="post" action="…">` with hidden fields and a submit button), so a POST works
+  without script. The button's accessible name is the label plus, visually hidden, the row's name from the
+  `context` column ("Resolve EXC-0004"; the first drawn column by default). The column has no value: nothing sorts,
+  searches, groups, facets or edits it. In grid mode a cell with one button presses it on Enter; with several, Enter
+  focuses the first and the arrow keys move between them, Escape returns to the cell; none of them is a tab stop.
+  Submitting dispatches `a11y-table-action`; a host that would rather `fetch` than navigate calls
+  `preventDefault()` on it and updates the row through `update()` or a new view.
+
+A host that renders the table by hand, without the rows JSON, gets all three back from the DOM: the element reads
+the href, the instant in `data-value` and each form's fields when it builds its rows (the demo's `source=dom`).
 
 ## Redacted columns
 
