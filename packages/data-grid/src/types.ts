@@ -17,6 +17,14 @@ export interface Column {
   aggregate?: Aggregate;
   /** Facet kind: distinct values with counts (a select), or the min and max (a range). */
   facet?: 'values' | 'range';
+  /** BCP 47 tag of the column's text: written as `lang` on its cells and used for collation and facet order. */
+  lang?: string;
+  /** Another column whose values order this one (a kana reading for kanji names, a sort key for a code); grouping on this column orders groups the same way. */
+  sortBy?: string;
+  /** Parsed, searched and sortable, never drawn: no body cells and a `hidden` header. Rows must arrive as JSON. */
+  hidden?: boolean;
+  /** Another column shown as ruby text under this one's cells (`<ruby>山田<rt>やまだ</rt></ruby>`). */
+  ruby?: string;
 }
 export type Cell = string | number | null;
 
@@ -29,6 +37,8 @@ export interface Row {
   cells: Record<string, Cell>;
   /** Display text for columns whose value is not in `cells`: a `redacted` column's server-rendered text, e.g. "Ending 4821". */
   display?: Record<string, string>;
+  /** Per-cell language where a row differs from its column's `lang` (a mixed-language column). */
+  lang?: Record<string, string>;
   /** Present on a group row; its cells are the aggregates (and the group value in the grouping column). */
   group?: GroupInfo;
   /** Present on every row when the view is grouped. */

@@ -1,7 +1,7 @@
 // The vanilla engine: sort with a collator, filter by substring and per column, facet, group with aggregates, slice a
 // page. The baseline the TanStack engine is measured against; the comparator and aggregate functions are shared with it
 // so the two engines order ties and unknowns alike.
-import { groupKey, isRedacted, normalizeColumn, parseRange, withoutRedacted } from './data.js';
+import { collation, companions, groupKey, isRedacted, normalizeColumn, parseRange, sortKeyColumn, withoutRedacted } from './data.js';
 import type { Aggregate, Cell, Column, Engine, Facet, Query, Row, Sort, TreeInfo, View } from './types.js';
 
 const collators = new Map<string, Intl.Collator>();
@@ -147,7 +147,12 @@ export class VanillaEngine implements Engine {
     if (key === this.#sortKey) return this.#sorted;
     const column = sort && this.#column(sort.id);
     let out = this.#rows;
-    if (sort && column) { const cmp = sortComparator(column, sort, this.#locale); out = [...this.#rows].sort((a, b) => cmp(a.cells[column.id], b.cells[column.id])); }
+    if (sort && column) {
+      // a column may sort by another's values (a kana reading for kanji), in that column's own language
+      const key = sortKeyColumn(column, this.#columns);
+      const cmp = sortComparator(key, sort, collation(key, this.#locale));
+      out = [...this.#rows].sort((a, b) => cmp(a.cells[key.id], b.cells[key.id]));
+    }
     this.#sortKey = key; this.#sorted = out; this.#filterKey = '\u0001'; // a new order invalidates the filtered slice
     return out;
   }
@@ -175,9 +180,9 @@ export class VanillaEngine implements Engine {
       if (c.facet === 'values') {
         const counts = new Map<string, number>();
         for (const r of base) { const v = String(r.cells[c.id] ?? ''); counts.set(v, (counts.get(v) ?? 0) + 1); }
-        out[c.id] = { kind: 'values', values: sortFacetValues(counts, this.#locale) };
+        out[c.id] = { kind: 'values', values: sortFacetValues(counts, collation(c, this.#locale)) };
       } else {
-        out[c.id] = { kind: 'range', min: aggregate('min', base, c, this.#locale), max: aggregate('max', base, c, this.#locale) };
+        out[c.id] = { kind: 'range', min: aggregate('min', base, c, collation(c, this.#locale)), max: aggregate('max', base, c, collation(c, this.#locale)) };
       }
     }
     this.#facetKey = key; this.#facets = out;
@@ -190,7 +195,11 @@ export class VanillaEngine implements Engine {
     if (key === this.#groupKey) return this.#groups;
     const groupBy = q.groupBy.map((id) => this.#column(id)).filter((c): c is Column => !!c);
     const sortCol = q.sort && this.#column(q.sort.id);
-    const cmp = sortCol && q.sort ? sortComparator(sortCol, q.sort, this.#locale) : null;
+    const keyCol = sortCol ? sortKeyColumn(sortCol, this.#columns) : null;
+    const cmp = keyCol && q.sort ? sortComparator(keyCol, q.sort, collation(keyCol, this.#locale)) : null;
+    // group rows above the level grouped on the sorted column have no key value; they order by the column itself (its aggregate)
+    const ownCmp = sortCol && q.sort ? sortComparator(sortCol, q.sort, collation(sortCol, this.#locale)) : null;
+    const sortLevel = sortCol ? q.groupBy.indexOf(sortCol.id) : -1;
     const aggregates = this.#columns.filter((c) => c.aggregate);
     const build = (leaves: Row[], depth: number, parent: string | null): Group[] => {
       const column = groupBy[depth]!;
@@ -205,11 +214,18 @@ export class VanillaEngine implements Engine {
         const children = last ? null : build(bucket, depth + 1, k);
         // a sum over a nested group adds up its children's sums (table-core's merge step), so the two engines round alike
         for (const c of aggregates) cells[c.id] = children && c.aggregate === 'sum' ? children.reduce((n, g) => n + (g.cells[c.id] as number), 0) : aggregate(c.aggregate!, bucket, c, this.#locale);
-        for (let d = 0; d <= depth; d++) { const v = bucket[0]!.cells[groupBy[d]!.id]; cells[groupBy[d]!.id] = isUnknown(v) ? null : v!; } // the group's own key, and its ancestors'
+        for (let d = 0; d <= depth; d++) {
+          const gc = groupBy[d]!;
+          const v = bucket[0]!.cells[gc.id]; cells[gc.id] = isUnknown(v) ? null : v!; // the group's own key, and its ancestors'
+          for (const kc of companions(gc, this.#columns)) { const kv = bucket[0]!.cells[kc.id]; cells[kc.id] = isUnknown(kv) ? null : kv!; } // its sort key and ruby reading, so groups order and read like their rows
+        }
         groups.push({ key: k, columnId: column.id, value: isUnknown(value) ? null : value, depth, leaves: bucket, children, cells });
-        if (last && cmp) bucket.sort((a, b) => cmp(a.cells[sortCol!.id], b.cells[sortCol!.id]));
+        if (last && cmp) bucket.sort((a, b) => cmp(a.cells[keyCol!.id], b.cells[keyCol!.id]));
       }
-      if (cmp) groups.sort((a, b) => cmp(a.cells[sortCol!.id], b.cells[sortCol!.id]));
+      if (cmp) {
+        const byKey = sortLevel !== -1 && sortLevel <= depth;
+        groups.sort(byKey ? (a, b) => cmp(a.cells[keyCol!.id], b.cells[keyCol!.id]) : (a, b) => ownCmp!(a.cells[sortCol!.id], b.cells[sortCol!.id]));
+      }
       return groups;
     };
     this.#groupKey = key; this.#groups = groupBy.length ? build(rows, 0, null) : [];

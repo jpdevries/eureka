@@ -12,7 +12,7 @@ import {
   type Row as TRow
 } from '@tanstack/table-core';
 import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings';
-import { groupKey, isRedacted, normalizeColumn, parseGroupKey, withoutRedacted } from './data.js';
+import { collation, companions, groupKey, isRedacted, normalizeColumn, parseGroupKey, sortKeyColumn, withoutRedacted } from './data.js';
 import { clampPage, compareCells, isUnknown, matchesColumnFilter, sortFacetValues } from './engine-vanilla.js';
 import type { Cell, Column, Engine, Facet, Query, Row, View } from './types.js';
 
@@ -40,7 +40,18 @@ export class TanStackEngine implements Engine {
     const locale = this.#locale;
     // One sort function per column, each the vanilla comparator, so the two engines order ties and unknowns alike.
     // On a group row `getValue` is the aggregate, so groups sort by it (table-core's grouped-sort convention).
-    const sortFns = Object.fromEntries(columns.map((c) => [`by_${c.id}`, (a: AnyRow, b: AnyRow, id: string) => compareCells(a.getValue(id) ?? null, b.getValue(id) ?? null, byId.get(id)!, locale)]));
+    // A column may sort by another's values (a kana reading for kanji), in that column's own language; on a group row
+    // the key column's value is the first leaf's (the `first` aggregation below), as in the vanilla engine.
+    // Which column a row sorts on when the sorted column has a key: the key, except on a group row above the level
+    // grouped on that column, which carries no key and orders by the column itself (its aggregate), as in the vanilla engine.
+    const sortColumnFor = (r: AnyRow, c: Column, key: Column): Column => {
+      if (key === c || !r.getIsGrouped()) return key;
+      for (let x: AnyRow | undefined = r; x; x = x.getParentRow?.()) if (x.groupingColumnId === c.id) return key;
+      return c;
+    };
+    const sortFns = Object.fromEntries(columns.map((c) => { const key = sortKeyColumn(c, columns); return [`by_${c.id}`, (a: AnyRow, b: AnyRow) => { const col = sortColumnFor(a, c, key); return compareCells((a.getValue(col.id) ?? null) as Cell, (b.getValue(col.id) ?? null) as Cell, col, collation(col, locale)); }]; }));
+    const keyIds = new Set(columns.flatMap((c) => companions(c, columns)).map((k) => k.id));
+    const first = constructAggregationFn({ aggregate: ({ rows: rs, getValue }: { rows: AnyRow[]; getValue: (r: AnyRow) => unknown }) => (rs.length ? getValue(rs[0]!) : undefined) } as never);
     // table-core's min/max/extent accept numbers and Date instances only; ISO date strings need a definition of our own
     const extreme = (kind: 'min' | 'max') => constructAggregationFn({ aggregate: ({ rows: rs, getValue, column }: { rows: AnyRow[]; getValue: (r: AnyRow) => unknown; column: { id: string } }) => {
       const c = byId.get(column.id)!; let best: Cell = null;
@@ -57,7 +68,7 @@ export class TanStackEngine implements Engine {
       },
       columnFacetingFeature, facetedRowModel: createFacetedRowModel(), facetedUniqueValues: createFacetedUniqueValues(), facetedMinMaxValues: createFacetedMinMaxValues(),
       columnGroupingFeature, groupedRowModel: createGroupedRowModel(),
-      rowAggregationFeature, aggregationFns: { sum: aggregationFn_sum, count: aggregationFn_count, uniqueCount: aggregationFn_uniqueCount, min: extreme('min'), max: extreme('max') },
+      rowAggregationFeature, aggregationFns: { sum: aggregationFn_sum, count: aggregationFn_count, uniqueCount: aggregationFn_uniqueCount, min: extreme('min'), max: extreme('max'), first },
       rowExpandingFeature, expandedRowModel: createExpandedRowModel(),
       rowPaginationFeature, paginatedRowModel: createPaginatedRowModel()
     });
@@ -66,7 +77,7 @@ export class TanStackEngine implements Engine {
     const defs = helper.columns(columns.map((c) => helper.accessor(isRedacted(c) ? () => undefined : (r: Data) => { const v = r.cells[c.id]; return v === null || v === undefined || v === '' ? undefined : v; }, {
       id: c.id, header: c.label, sortFn: `by_${c.id}` as never, enableSorting: c.sortable, enableGlobalFilter: !isRedacted(c),
       filterFn: 'column' as never, enableGrouping: !isRedacted(c), enableColumnFilter: !isRedacted(c),
-      ...(c.aggregate ? { aggregationFn: c.aggregate as never } : {}),
+      ...(c.aggregate ? { aggregationFn: c.aggregate as never } : keyIds.has(c.id) ? { aggregationFn: 'first' as never } : {}),
       // table-core applies a descending sort by negating the comparator, which would put unknown values first; its own
       // `sortUndefined` keeps them last in both directions, so the accessor turns null and '' into undefined
       sortUndefined: 'last'
@@ -96,7 +107,7 @@ export class TanStackEngine implements Engine {
       if (c.facet === 'values') {
         const counts = new Map<string, number>();
         for (const [v, n] of column.getFacetedUniqueValues() as Map<unknown, number>) { const k = String(v ?? ''); counts.set(k, (counts.get(k) ?? 0) + n); }
-        out[c.id] = { kind: 'values', values: sortFacetValues(counts, this.#locale) };
+        out[c.id] = { kind: 'values', values: sortFacetValues(counts, collation(c, this.#locale)) };
       } else if (c.type === 'number') {
         const mm = column.getFacetedMinMaxValues() as [number, number] | undefined;
         out[c.id] = { kind: 'range', min: mm?.[0] ?? null, max: mm?.[1] ?? null };
@@ -151,12 +162,19 @@ export class TanStackEngine implements Engine {
       if (key) { keys.set(r.id, key); byTableId.set(r.id, r); groupKeys.push(key); }
       info.set(r, { key, depth: r.depth, setSize, posInSet });
     }
+    const companionLevel = new Map<string, number>();
+    q.groupBy.forEach((id, level) => { const gc = this.#columns.find((c) => c.id === id); if (gc) for (const k of companions(gc, this.#columns)) if (!companionLevel.has(k.id)) companionLevel.set(k.id, level); });
     const rows: Row[] = (t.getRowModel().rows as AnyRow[]).map((r) => {
       const i = info.get(r)!;
       const tree = { depth: i.depth, setSize: i.setSize, posInSet: i.posInSet };
       if (!i.key) return { ...(r.original as Row), tree };
       const cells: Record<string, Cell> = {};
-      for (const c of this.#columns) if (c.aggregate || q.groupBy.includes(c.id)) cells[c.id] = (r.getValue(c.id) ?? null) as Cell;
+      // what the vanilla engine puts on a group row: aggregates, each grouping column down to the row's level, and
+      // those columns' companions (sort key, ruby reading) at the same levels
+      for (const c of this.#columns) {
+        const level = q.groupBy.indexOf(c.id), cl = companionLevel.get(c.id);
+        if (level !== -1 ? level <= i.depth || c.aggregate : c.aggregate || (cl !== undefined && cl <= i.depth)) cells[c.id] = (r.getValue(c.id) ?? null) as Cell;
+      }
       const value = (r.getValue(r.groupingColumnId as string) ?? null) as Cell;
       return { id: i.key, cells, group: { key: i.key, columnId: r.groupingColumnId as string, value: isUnknown(value) ? null : value, count: (r as unknown as { leafRows: AnyRow[] }).leafRows.length, expanded: r.getIsExpanded() }, tree };
     });

@@ -1,6 +1,6 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, formatCell, isRedacted, nextDir, normalizeColumn, parseRange, queryParams, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, isRedacted, nextDir, normalizeColumn, parseRange, queryParams, toggleExpanded } from './data.js';
 import type { Column, Facet, Query, Row, View } from './types.js';
 
 export function esc(s: unknown): string {
@@ -55,22 +55,39 @@ export function renderHeaderCell(column: Column, query: Query, href: (patch: Par
   const sorted = query.sort?.id === column.id && !isRedacted(column);
   const ariaSort = sorted ? ` aria-sort="${query.sort!.dir}"` : '';
   let content = esc(column.label);
-  if (column.sortable) {
+  if (column.sortable && !column.hidden) {
     const dir = nextDir(query.sort, column.id);
     content = control === 'link'
       ? `<a href="${esc(href({ sort: { id: column.id, dir }, page: 1 }))}" rel="nofollow">${esc(column.label)}</a>`
       : `<button type="button" data-sort="${esc(column.id)}">${esc(column.label)}</button>`;
   }
-  const meta = `${column.sortable ? ' data-sortable' : ''}${column.editable ? ' data-editable' : ''}${column.groupable ? ' data-groupable' : ''}${column.aggregate ? ` data-aggregate="${column.aggregate}"` : ''}${column.facet ? ` data-facet="${column.facet}"` : ''}`;
+  const meta = `${column.sortable ? ' data-sortable' : ''}${column.editable ? ' data-editable' : ''}${column.groupable ? ' data-groupable' : ''}${column.aggregate ? ` data-aggregate="${column.aggregate}"` : ''}${column.facet ? ` data-facet="${column.facet}"` : ''}`
+    + `${column.lang ? ` data-lang="${esc(column.lang)}"` : ''}${column.sortBy ? ` data-sort-by="${esc(column.sortBy)}"` : ''}${column.ruby ? ` data-ruby="${esc(column.ruby)}"` : ''}${column.hidden ? ' data-hidden hidden' : ''}`;
   return `<th scope="col" data-column="${esc(column.id)}" data-type="${column.type}"${meta}${ariaSort}>${content}</th>`;
 }
 
+/**
+ * The content of a body cell: the formatted value, wrapped in `<ruby>` with the ruby column's text as `<rt>` when the
+ * column has one and the row a reading. The `<rt>` carries its own `lang` when it differs from the cell's.
+ */
+export function cellContent(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = []): string {
+  if (isRedacted(column)) return esc(row.display?.[column.id] ?? '');
+  const text = esc(formatCell(column, row.cells[column.id] ?? null, locale));
+  const rubyColumn = column.ruby ? columns.find((c) => c.id === column.ruby && !isRedacted(c)) : undefined;
+  const reading = rubyColumn ? formatCell(rubyColumn, row.cells[rubyColumn.id] ?? null, locale) : '';
+  if (!text || !reading) return text;
+  const rtLang = rubyColumn!.lang && rubyColumn!.lang !== cellLang(row, column) ? ` lang="${esc(rubyColumn!.lang)}"` : '';
+  return `<ruby>${text}<rt${rtLang}>${esc(reading)}</rt></ruby>`;
+}
+const langAttr = (row: Row, column: Column): string => { const l = cellLang(row, column); return l ? ` lang="${esc(l)}"` : ''; };
+
 /** A redacted cell shows the server's display text and carries no `data-value`; the value, if a row has one, is never read. */
-export function renderCell(row: Row, column: Column, locale = 'en-US'): string {
-  if (isRedacted(column)) return `<td data-column="${esc(column.id)}">${esc(row.display?.[column.id] ?? '')}</td>`;
+export function renderCell(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = []): string {
+  if (column.hidden && !isRedacted(column)) return ''; // parsed and searched, never drawn
+  if (isRedacted(column)) return `<td data-column="${esc(column.id)}"${langAttr(row, column)}>${cellContent(row, column, locale, columns)}</td>`;
   const v = row.cells[column.id] ?? null;
   const raw = column.type !== 'text' && v !== null ? ` data-value="${esc(v)}"` : '';
-  return `<td data-column="${esc(column.id)}"${raw}>${esc(formatCell(column, v, locale))}</td>`;
+  return `<td data-column="${esc(column.id)}"${raw}${langAttr(row, column)}>${cellContent(row, column, locale, columns)}</td>`;
 }
 
 /** How group rows draw their toggle: a link to the toggled query (no JS) or a button the element handles. */
@@ -99,16 +116,23 @@ export function renderGroupRow(row: Row, columns: readonly Column[], index: numb
   const { group } = row;
   if (!group) return '';
   const ai = index === null ? '' : ` aria-rowindex="${index + 2}"`;
-  const label = group.value === null ? '(blank)' : formatCell(columns.find((c) => c.id === group.columnId)!, group.value, locale);
+  const groupColumn = columns.find((c) => c.id === group.columnId)!;
+  const label = group.value === null ? '(blank)' : formatCell(groupColumn, group.value, locale);
+  const labelLang = group.value !== null && groupColumn.lang ? ` lang="${esc(groupColumn.lang)}"` : '';
+  const rubyColumn = groupColumn.ruby ? columns.find((c) => c.id === groupColumn.ruby && !isRedacted(c)) : undefined;
+  const reading = group.value !== null && rubyColumn ? formatCell(rubyColumn, row.cells[rubyColumn.id] ?? null, locale) : '';
+  const labelHtml = reading ? `<ruby>${esc(label)}<rt${rubyColumn!.lang && rubyColumn!.lang !== groupColumn.lang ? ` lang="${esc(rubyColumn!.lang)}"` : ''}>${esc(reading)}</rt></ruby>` : esc(label);
   const toggle = g.control === 'link'
-    ? `<a href="${esc(g.href!({ expanded: toggleExpanded(g.query.expanded, group.key, g.groupKeys) }))}" rel="nofollow" aria-expanded="${group.expanded}">${esc(label)}</a>`
-    : `<button type="button" data-toggle="${esc(group.key)}" aria-expanded="${group.expanded}">${esc(label)}</button>`;
-  const cells = columns.map((c, i) => {
-    if (i === 0) return `<th scope="row" data-column="${esc(c.id)}" class="a11y-table__groupcell">${toggle} <span class="a11y-table__count">${num(group.count)} rows</span></th>`;
+    ? `<a href="${esc(g.href!({ expanded: toggleExpanded(g.query.expanded, group.key, g.groupKeys) }))}" rel="nofollow" aria-expanded="${group.expanded}"${labelLang}>${labelHtml}</a>`
+    : `<button type="button" data-toggle="${esc(group.key)}" aria-expanded="${group.expanded}"${labelLang}>${labelHtml}</button>`;
+  const first = columns.find((c) => !(c.hidden && !isRedacted(c)));
+  const cells = columns.map((c) => {
+    if (c.hidden && !isRedacted(c)) return '';
+    if (c === first) return `<th scope="row" data-column="${esc(c.id)}" class="a11y-table__groupcell">${toggle} <span class="a11y-table__count">${num(group.count)} rows</span></th>`;
     if (isRedacted(c)) return `<td data-column="${esc(c.id)}"></td>`; // nothing rolls up a redacted column
     const v = row.cells[c.id];
     const level = g.query.groupBy.indexOf(c.id); // a grouping column shows its value down to its own level, its aggregate above it
-    if (level !== -1 && level <= (row.tree?.depth ?? 0)) return `<td data-column="${esc(c.id)}">${v === null || v === undefined ? '' : esc(formatCell(c, v, locale))}</td>`;
+    if (level !== -1 && level <= (row.tree?.depth ?? 0)) return `<td data-column="${esc(c.id)}"${c.lang && v !== null && v !== undefined ? ` lang="${esc(c.lang)}"` : ''}>${v === null || v === undefined ? '' : esc(formatCell(c, v, locale))}</td>`;
     if (!c.aggregate || v === null || v === undefined) return `<td data-column="${esc(c.id)}"></td>`;
     const raw = c.type !== 'text' ? ` data-value="${esc(v)}"` : '';
     return `<td data-column="${esc(c.id)}"${raw}>${esc(formatAggregate(c, v, locale))}</td>`;
@@ -120,7 +144,7 @@ export function renderGroupRow(row: Row, columns: readonly Column[], index: numb
 export function renderRow(row: Row, columns: readonly Column[], index: number | null, locale = 'en-US', group?: GroupRender): string {
   if (row.group && group) return renderGroupRow(row, columns, index, locale, group);
   const ai = index === null ? '' : ` aria-rowindex="${index + 2}"`;
-  return `<tr data-id="${esc(row.id)}"${treeAttrs(row, group?.treegrid)}${ai}>${columns.map((c) => renderCell(row, c, locale)).join('')}</tr>`;
+  return `<tr data-id="${esc(row.id)}"${treeAttrs(row, group?.treegrid)}${ai}>${columns.map((c) => renderCell(row, c, locale, columns)).join('')}</tr>`;
 }
 
 export function renderTable(o: TableOptions): string {
@@ -143,7 +167,7 @@ const option = (value: string, text: string, selected: boolean) => `<option valu
 
 /** The group-by selects: one per level in use plus an empty one, and expand/collapse-all once grouped. */
 export function renderGroupControls(query: Query, columns: readonly Column[], control: 'link' | 'button' = 'link', href?: (patch: Partial<Query>) => string): string {
-  const groupable = columns.filter((c) => c.groupable && !isRedacted(c));
+  const groupable = columns.filter((c) => c.groupable && !isRedacted(c) && !c.hidden);
   if (!groupable.length) return '';
   const levels = Math.min(MAX_GROUP_DEPTH, query.groupBy.length + 1);
   const selects: string[] = [];
@@ -163,7 +187,7 @@ export function renderGroupControls(query: Query, columns: readonly Column[], co
 
 /** The per-column filters: a select with counts for a `values` facet, two inputs for a `range` facet. */
 export function renderFacetControls(query: Query, columns: readonly Column[], facets: Record<string, Facet> | undefined, locale = 'en-US'): string {
-  const faceted = columns.filter((c) => c.facet && !isRedacted(c));
+  const faceted = columns.filter((c) => c.facet && !isRedacted(c) && !c.hidden);
   if (!faceted.length) return '';
   const controls = faceted.map((c) => {
     const id = `a11y-table-f-${c.id}`;
