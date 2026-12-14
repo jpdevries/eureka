@@ -13,6 +13,8 @@
     "@mrktps/eureka-spec-conformance": "3.0.0-draft.1"
   },
   "changesets": [
+    "data-grid-joins-eureka-3",
+    "data-grid-languages",
     "first-alpha-of-eureka-3"
   ]
 }
