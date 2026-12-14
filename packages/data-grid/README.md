@@ -192,12 +192,13 @@ creates the live region itself.
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`) |
 | `page-step` | Rows moved by Page Up and Page Down in grid mode (default 10) |
 | `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Without the element, the same layout is `.a11y-table--frame` on a wrapper |
+| `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM |
 
 ### Events and properties
 
 | Event | `detail` |
 |---|---|
-| `a11y-table-view` | after each render: `{ query, total, visible, page, pageCount, rows }` (`rows` is the number drawn) |
+| `a11y-table-view` | after each render: `{ query, total, visible, page, pageCount, rows, drawn }` (`rows` is the page's row count, `drawn` how many have nodes, fewer when windowed) |
 | `a11y-table-change` | after a cell edit: `{ rowId, columnId, value, previous }`. The element updates its engine; persisting the change is the host's job |
 | `a11y-table-select` | when the selection changes: `{ selected }`, the selected row ids |
 | `a11y-table-action` | when an action form is submitted: `{ rowId, columnId, label, action, method, fields }`. Cancelable: `preventDefault()` keeps the form from submitting, for a host that sends the request itself |
@@ -467,6 +468,33 @@ of each toggle. Sort and toggle controls are real links or buttons; the facet in
 `<input type="number">` and `<input type="date">`. Every state is a URL, so a screen-reader user can bookmark and
 share a view. axe runs in the test suite over every mode and state; [MANUAL-TESTING.md](MANUAL-TESTING.md) is the
 screen reader checklist.
+
+## Windowing
+
+Pagination is the first answer to a large table, and `src` mode the second. For a page that must hold every row,
+say a frame the user scrolls as one list, the `windowing` attribute keeps the DOM small the way the media browser
+does (spec 10 PERF-12): once a view has more rows than the threshold (the attribute's value, default 300), the rows
+are cut into blocks of 40, and only the blocks within a viewport of what is on screen are in the DOM, plus the block
+of the current cell and its neighbours so the tab stop and every arrow-key move land on real rows. Each gap is one
+`<tr class="a11y-table__spacer" aria-hidden="true">` at the measured height of the blocks it stands for (the
+average measured block until they have been drawn). The window follows the scroll of the frame's scroller or the
+page, and moving it never moves what is on screen: the first visible row stays where it was.
+
+What assistive technology sees does not shrink: the table carries `aria-rowcount` and every drawn row
+`aria-rowindex`, the caption counts every row, and grid mode moves over rows that are not drawn: Control+End,
+Page Down or an Arrow past the window draw the target's block first and then focus it. Sorting, filtering and
+grouping work as before (a group row and the rows inside it window alike). Find in page only searches drawn rows;
+the filter searches all of them. The no-JS page is never windowed, so the server still renders the whole page of rows
+and the element trims it at hydration. Pages with fewer rows than the threshold, and every paged view under it, are
+untouched.
+
+```html
+<a11y-table windowing frame page-size="all">…</a11y-table>
+<a11y-table windowing="1000">…</a11y-table>
+```
+
+The demo's "Windowed rows" links show 10k and 50k rows on one page. Rows drawn later are built with the same render
+functions as the server's, so links, times, forms and ruby come out the same.
 
 ## Engines
 

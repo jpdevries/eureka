@@ -4,6 +4,7 @@
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
 import { DEFAULT_PAGE_SIZE, formatCell, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
+import { RowWindow, type Anchor } from './window.js';
 import { cellContent, countText, num, renderFacetControls, renderGroupControls, renderRow, statusText, type GroupRender } from './render.js';
 import type { Action, Aggregate, Cell, Column, ColumnType, Engine, Query, QueryDefaults, Row, View } from './types.js';
 
@@ -81,9 +82,21 @@ export class A11yTable extends HTMLElement {
   #lastTabs = false;
   #scroller: HTMLElement | null = null;
   #lastPage = 0;
+  // windowing (the `windowing` attribute): only blocks of rows near the viewport are in the DOM once a view has more rows than the threshold
+  #window: RowWindow | null = null;
+  #threshold = Infinity;
+  #winAnchor: Anchor | null = null;
+  #winFrame = 0;
+  #winReplans = 0;
+  #lastRendered: View | null = null;
+  #spacerNodes: HTMLTableRowElement[] = [];
+  /** Each drawn or drawable row's position in the view (row id to index), for the current cell and the window's pins. */
+  #indexOf = new Map<string, number>();
+  /** A row the next draw must hold whatever the scroll position (one about to be focused). */
+  #pin: number | null = null;
   // grid mode
   #grid = false;
-  #cur: { row: number; col: number } = { row: 0, col: 0 }; // row 0 is the header row
+  #cur: { row: number; col: number } = { row: 0, col: 0 }; // row 0 is the header row, row k the view's row k-1, drawn or not
   #selected = new Set<string>();
   #editing: { td: HTMLTableCellElement; input: HTMLInputElement; previous: string; html: string } | null = null;
   #pending: Promise<void> = Promise.resolve();
@@ -156,6 +169,14 @@ export class A11yTable extends HTMLElement {
     if (!table?.tBodies[0]) throw new Error('a11y-table: no <table> with a <tbody> to enhance');
     this.#table = table; this.#tbody = table.tBodies[0];
     this.#scroller = table.closest<HTMLElement>('.a11y-table__scroll');
+    const windowing = this.getAttribute('windowing');
+    if (windowing !== null) {
+      this.#threshold = Number(windowing) || 300;
+      this.#window = new RowWindow(this.#tbody);
+      document.addEventListener('scroll', () => { if (this.#window?.active) { this.#winReplans = 0; this.#queueWindow(); } }, { capture: true, passive: true });
+      let width = this.offsetWidth;
+      new ResizeObserver(() => { const w = this.offsetWidth; if (w !== width && this.#window?.active) { width = w; this.#window.invalidate(); this.#winReplans = 0; this.#queueWindow(true); } }).observe(this);
+    }
     this.#locale = this.getAttribute('locale') || document.documentElement.lang || 'en-US';
     this.#columns = [...table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')].map((th) => normalizeColumn({
       id: th.dataset.column!, label: th.textContent!.trim(), type: (th.dataset.type as ColumnType) || 'text',
@@ -368,25 +389,44 @@ export class A11yTable extends HTMLElement {
   }
 
   // ---- rendering --------------------------------------------------------------
-  #render(view: View, announce: boolean): void {
+  /** Draw the view. `replan` is a redraw of the same view for the window only: the rows move, nothing else is touched. */
+  #render(view: View, announce: boolean, replan = false): void {
     mark('render');
     const q = this.#query;
     const sort = q.sort;
-    for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')) {
+    if (!replan) for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')) {
       if (sort && sort.id === th.dataset.column) th.setAttribute('aria-sort', sort.dir); else th.removeAttribute('aria-sort');
     }
     if (this.#grid) this.#table.setAttribute('role', q.groupBy.length ? 'treegrid' : 'grid');
     const paged = view.visible > view.rows.length;
-    if (paged) this.#table.setAttribute('aria-rowcount', String(view.visible + 1)); else this.#table.removeAttribute('aria-rowcount');
+    if (!replan) { this.#indexOf = new Map(view.rows.map((r, i) => [r.id, i])); if (this.#grid) this.#cur.row = Math.min(this.#cur.row, view.rows.length); }
+    // the window: which rows get nodes, and a spacer for each gap (GRID-69); without it every row of the page is drawn
+    const win = this.#window && view.rows.length > this.#threshold ? this.#window : null;
+    if (!win) this.#window?.off();
+    const sameRows = view === this.#lastRendered; this.#lastRendered = view;
+    const anchor = win && sameRows ? win.capture() : null;
+    const pins: number[] = []; if (this.#grid && this.#cur.row > 0) pins.push(this.#cur.row - 1); if (this.#pin !== null) pins.push(this.#pin); this.#pin = null;
+    const plan = win ? win.plan(view.rows.length, pins) : { ranges: [[0, view.rows.length]] as Array<[number, number]>, spacers: [0, 0] };
+    const windowed = !!win;
+    if (paged || windowed) this.#table.setAttribute('aria-rowcount', String(view.visible + 1)); else this.#table.removeAttribute('aria-rowcount');
     // rows: reuse the nodes we have, create the ones we don't, put them in order, detach the rest
     const tbody = this.#tbody;
-    const wanted: HTMLTableRowElement[] = new Array(view.rows.length);
+    const wanted: HTMLTableRowElement[] = [];
     let tpl: HTMLTemplateElement | null = null;
     const g: GroupRender = { control: 'button', query: q, groupKeys: view.groupKeys ?? [], treegrid: this.#grid };
     const cells = { newTabs: q.newTabs, name: this.#name };
     const tabsChanged = q.newTabs !== this.#lastTabs; this.#lastTabs = q.newTabs;
     const usedGroups = new Set<string>();
-    for (let i = 0; i < view.rows.length; i++) {
+    const spacer = (k: number, height: number): HTMLTableRowElement | null => {
+      if (!(height > 0)) return null;
+      let tr = this.#spacerNodes[k];
+      if (!tr) { tr = document.createElement('tr'); tr.className = 'a11y-table__spacer'; tr.setAttribute('aria-hidden', 'true'); this.#spacerNodes[k] = tr; }
+      tr.style.blockSize = `${Math.round(height)}px`;
+      return tr;
+    };
+    const drawn: number[] = [];
+    plan.ranges.forEach(([from, to], k) => { const sp = spacer(k, plan.spacers[k]!); if (sp) wanted.push(sp); for (let i = from; i < to; i++) drawn.push(i); });
+    for (const i of drawn) {
       const row = view.rows[i]!;
       let tr: HTMLTableRowElement | undefined;
       if (row.group) {
@@ -427,16 +467,29 @@ export class A11yTable extends HTMLElement {
         if (row.tree && this.#grid) { tr.setAttribute('aria-level', String(row.tree.depth + 1)); tr.setAttribute('aria-setsize', String(row.tree.setSize)); tr.setAttribute('aria-posinset', String(row.tree.posInSet)); }
         else { tr.removeAttribute('aria-level'); tr.removeAttribute('aria-setsize'); tr.removeAttribute('aria-posinset'); }
       }
-      if (paged) tr.setAttribute('aria-rowindex', String(view.start + i + 2)); else tr.removeAttribute('aria-rowindex');
-      wanted[i] = tr;
+      if (paged || windowed) tr.setAttribute('aria-rowindex', String(view.start + i + 2)); else tr.removeAttribute('aria-rowindex');
+      if (windowed) tr.dataset.index = String(i); else delete tr.dataset.index;
+      wanted.push(tr);
     }
-    for (const key of this.#groupNodes.keys()) if (!usedGroups.has(key)) this.#groupNodes.delete(key);
+    { const sp = spacer(plan.ranges.length, plan.spacers[plan.ranges.length]!); if (sp) wanted.push(sp); }
+    if (!replan) for (const key of this.#groupNodes.keys()) if (!usedGroups.has(key) && !this.#groupNodes.get(key)!.isConnected) this.#groupNodes.delete(key);
+    // detach what is not wanted first, so a wanted node already in place is not moved (moving a node drops its focus)
+    const keepNodes = new Set<Element>(wanted);
+    for (const child of [...tbody.children]) if (!keepNodes.has(child)) child.remove();
+    const active = document.activeElement;
     let node = tbody.firstElementChild;
     for (const tr of wanted) {
       if (node === tr) { node = node.nextElementSibling; continue; }
       tbody.insertBefore(tr, node);
     }
     while (node) { const gone = node; node = node.nextElementSibling; gone.remove(); }
+    if (active instanceof HTMLElement && active !== document.activeElement && active.isConnected && tbody.contains(active)) active.focus({ preventScroll: true }); // a reorder moved the focused row
+    if (win) {
+      win.restore(anchor);
+      win.measure();
+      if (win.stale()) this.#queueWindow();
+    }
+    if (replan) { if (this.#grid) this.#settleCurrentCell(); measure('render'); return; }
     // caption, pagination, size, url, status
     const summary = this.#table.querySelector('.a11y-table__summary');
     if (summary) summary.textContent = `(${countText(view, q, this.#count)})`;
@@ -460,7 +513,17 @@ export class A11yTable extends HTMLElement {
     this.#lastPage = view.page;
     if (this.#grid) this.#settleCurrentCell();
     measure('render');
-    this.dispatchEvent(new CustomEvent('a11y-table-view', { bubbles: true, detail: { query: q, total: view.total, visible: view.visible, page: view.page, pageCount: view.pageCount, rows: view.rows.length } }));
+    this.dispatchEvent(new CustomEvent('a11y-table-view', { bubbles: true, detail: { query: q, total: view.total, visible: view.visible, page: view.page, pageCount: view.pageCount, rows: view.rows.length, drawn: drawn.length } }));
+  }
+
+  /** Plan the window again on the next frame, if the scroll position wants other blocks (at most a few times per scroll, so a bad measurement cannot loop). */
+  #queueWindow(force = false): void {
+    if (this.#winFrame || !this.#window?.active) return;
+    this.#winFrame = requestAnimationFrame(() => {
+      this.#winFrame = 0;
+      if (!this.#view || !this.#window?.active || this.#winReplans > 8) return;
+      if (force || this.#window.stale()) { this.#winReplans++; this.#render(this.#view, false, true); }
+    });
   }
 
   #announce(text: string): void {
@@ -511,41 +574,62 @@ export class A11yTable extends HTMLElement {
     if (this.hasAttribute('selectable')) tr.setAttribute('aria-selected', String(this.#selected.has(tr.dataset.id!)));
   }
 
-  /** The group row a row belongs to: the nearest row above it one level up. */
-  #parentRow(tr: HTMLTableRowElement): HTMLTableRowElement | null {
-    const depth = Number(tr.dataset.depth ?? 0);
+  /** The group a row belongs to, as a position: the nearest group row above it one level up, drawn or not. */
+  #parentIndex(row: number): number | null {
+    const rows = this.#view?.rows ?? [];
+    const depth = rows[row - 1]?.tree?.depth ?? 0;
     if (!depth) return null;
-    for (let p = tr.previousElementSibling as HTMLTableRowElement | null; p; p = p.previousElementSibling as HTMLTableRowElement | null) if (p.hasAttribute('data-group') && Number(p.dataset.depth) === depth - 1) return p;
+    for (let i = row - 2; i >= 0; i--) if (rows[i]!.group && rows[i]!.tree?.depth === depth - 1) return i + 1;
     return null;
   }
 
-  #rows(): HTMLTableRowElement[] { return [...(this.#table.tHead?.rows ?? []), ...this.#tbody.rows]; }
-  #cellAt(row: number, col: number): HTMLTableCellElement | null { return this.#rows()[row]?.cells[col] ?? null; }
+  /** Rows the grid moves over: the header row and the view's rows, whether or not each has a node right now. */
+  #rowCount(): number { return 1 + (this.#view?.rows.length ?? 0); }
+  /** The position of a row's node: 0 for the header, else its index in the view plus one; -1 for a spacer or a stale node. */
+  #indexOfNode(tr: HTMLTableRowElement): number {
+    if (tr.parentElement === this.#table.tHead) return 0;
+    const i = tr.dataset.id ? this.#indexOf.get(tr.dataset.id) : undefined;
+    return i === undefined ? -1 : i + 1;
+  }
+  /** The node at a position, if it is drawn. */
+  #nodeAt(row: number): HTMLTableRowElement | null {
+    if (row === 0) return this.#table.tHead?.rows[0] ?? null;
+    const r = this.#view?.rows[row - 1]; if (!r) return null;
+    const tr = r.group ? this.#groupNodes.get(r.id) : this.#rowNodes.get(r.id);
+    return tr?.isConnected ? tr : null;
+  }
+  /** The node at a position, drawing its block first when the window has left it out. */
+  #ensureDrawn(row: number): HTMLTableRowElement | null {
+    let tr = this.#nodeAt(row);
+    if (!tr && this.#window?.active && this.#view && row > 0) { this.#pin = row - 1; this.#render(this.#view, false, true); tr = this.#nodeAt(row); }
+    return tr;
+  }
+  #cellAt(row: number, col: number): HTMLTableCellElement | null { return this.#nodeAt(row)?.cells[col] ?? null; }
 
-  /** Exactly one cell is the tab stop. After a render the current cell may be gone; clamp to what is drawn. */
+  /** Exactly one cell is the tab stop. After a render the current cell may be gone; clamp to what the view has. */
   #settleCurrentCell(): void {
-    const rows = this.#rows();
-    this.#cur.row = Math.min(this.#cur.row, rows.length - 1);
-    this.#cur.col = Math.min(this.#cur.col, (rows[this.#cur.row]?.cells.length ?? 1) - 1);
-    const current = this.#cellAt(this.#cur.row, this.#cur.col);
+    this.#cur.row = Math.max(0, Math.min(this.#cur.row, this.#rowCount() - 1));
+    const node = this.#nodeAt(this.#cur.row);
+    this.#cur.col = Math.max(0, Math.min(this.#cur.col, (node?.cells.length ?? 1) - 1));
+    const current = node?.cells[this.#cur.col] ?? null;
     for (const td of this.#table.querySelectorAll<HTMLTableCellElement>('td[tabindex="0"], th[tabindex="0"]')) if (td !== current) td.tabIndex = -1;
     if (current) current.tabIndex = 0;
   }
 
   #moveTo(row: number, col: number, focus = true): void {
-    const rows = this.#rows();
-    row = Math.max(0, Math.min(row, rows.length - 1));
-    col = Math.max(0, Math.min(col, (rows[row]?.cells.length ?? 1) - 1));
+    row = Math.max(0, Math.min(row, this.#rowCount() - 1));
+    const node = this.#ensureDrawn(row);
+    col = Math.max(0, Math.min(col, (node?.cells.length ?? 1) - 1));
     this.#cur = { row, col };
     this.#settleCurrentCell();
-    if (focus) this.#cellAt(row, col)?.focus();
+    if (focus) node?.cells[col]?.focus();
   }
 
   #onFocusin = (e: FocusEvent): void => {
     const cell = (e.target as Element).closest<HTMLTableCellElement>('td, th');
     if (!cell || this.#editing) return;
     const tr = cell.parentElement as HTMLTableRowElement;
-    const row = this.#rows().indexOf(tr), col = cell.cellIndex;
+    const row = this.#indexOfNode(tr), col = cell.cellIndex;
     if (row >= 0 && (row !== this.#cur.row || col !== this.#cur.col)) { this.#cur = { row, col }; this.#settleCurrentCell(); }
   };
 
@@ -554,7 +638,8 @@ export class A11yTable extends HTMLElement {
     if (!cell || this.#editing?.td === cell) return;
     if ((e.target as Element).closest(INTERACTIVE)) return; // the sort button handles itself
     const tr = cell.parentElement as HTMLTableRowElement;
-    this.#moveTo(this.#rows().indexOf(tr), cell.cellIndex);
+    const at = this.#indexOfNode(tr); if (at < 0) return;
+    this.#moveTo(at, cell.cellIndex);
     if (tr.parentElement === this.#tbody && !tr.hasAttribute('data-group') && this.hasAttribute('selectable') && (e.shiftKey || e.ctrlKey || e.metaKey)) this.#toggleSelect(tr);
   };
 
@@ -579,14 +664,14 @@ export class A11yTable extends HTMLElement {
       case 'ArrowLeft': {
         if (inWidget) { handled = this.#siblingWidget(cell, target, -1); break; }
         if (group && col === 0 && expanded) { this.#toggleGroup(group, 'cell'); break; }
-        const parent = col === 0 ? this.#parentRow(tr) : null;
-        if (parent) this.#moveTo(this.#rows().indexOf(parent), 0); else this.#moveTo(row, col - 1);
+        const parent = col === 0 ? this.#parentIndex(row) : null;
+        if (parent !== null) this.#moveTo(parent, 0); else this.#moveTo(row, col - 1);
         break;
       }
       case 'ArrowDown': this.#moveTo(row + 1, col); break;
       case 'ArrowUp': this.#moveTo(row - 1, col); break;
       case 'Home': ctrl ? this.#moveTo(0, 0) : this.#moveTo(row, 0); break;
-      case 'End': ctrl ? this.#moveTo(this.#rows().length - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
+      case 'End': ctrl ? this.#moveTo(this.#rowCount() - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
       case 'PageDown': this.#moveTo(row + step, col); break;
       case 'PageUp': this.#moveTo(row - step, col); break;
       case 'Enter': case 'F2': {
