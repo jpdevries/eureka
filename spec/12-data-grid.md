@@ -395,6 +395,51 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   double click on the row away from its controls and from an editable
   cell. At Level 0 none of this exists: the forms are visible and
   post.
+- **GRID-56d** With `rows` (and without `interactive`, which keeps its cell
+  model, GRID-70), the rows work as the media browser's listing (02
+  HTML-60, HTML-63, HTML-64; 05 KEY-B1, KEY-B2). The table carries
+  `role="grid"` (`aria-multiselectable` with several selectable rows) and
+  `aria-describedby` naming a visually hidden one-sentence usage note
+  ("Use the up and down arrow keys to move between rows, Home and End for
+  the first and last, the right arrow key for a row's controls and
+  actions, and Escape to return to the row.", with sentences for the
+  primary action, the menu, selection, groups and details where the table
+  has them). Every body row is `role="row"` with `role="gridcell"` (or
+  `rowheader`) cells and the header's cells `role="columnheader"`, since
+  the layout below changes their `display` and WebKit drops the implicit
+  table roles with it; every body row carries `aria-label`, its name: the
+  context column's text (the actions column's `context`, else the
+  selection's, else the detail's, else the first drawn column; "EXC-0004"),
+  a group row's label and count, "Details for {row}" for a detail row;
+  data rows carry `aria-selected` when selectable. The rows are one tab
+  stop with a roving `tabindex`: the current row `0`, every other row and
+  every control inside the body `-1` except one control in the current
+  row (the one last used, else the first), so the listing costs two stops
+  however many rows and actions it has. On a row: Down and Up Arrow move
+  to the adjacent row (the detail row under a row whose detail is shown
+  is a row of its own), Home and End to the first and last, Page Down and
+  Page Up by `page-step`; Right Arrow enters the row's controls (its
+  checkbox, detail toggle, links, action buttons and menu button, in
+  order; on a collapsed group row it expands the group instead, and Left
+  Arrow collapses an expanded one); Enter runs the row's primary action
+  (GRID-56c) or toggles a group row; Space selects a data row (GRID-58) or
+  toggles a group row; Shift+F10, the Menu key and the action shortcuts
+  work as in GRID-56b and GRID-56c, and the menu returns focus to the row
+  or the control it opened from. On a control: Right and Left Arrow move
+  along the row's controls (Right wraps; Left on the first returns to the
+  row), Home and End to the first and last, Down and Up Arrow to the
+  adjacent row, Escape to the row. Focus landing in a row by any means
+  (a click, Shift+Tab) makes it current. After a change removes the
+  current row, the first row takes the stop. In the stylesheet, under
+  `@supports (grid-template-columns: subgrid)`, the enhanced table is a
+  grid of `--a11y-table-rows-columns` (default `repeat(n, auto)`, `n` the
+  drawn columns without the actions column, set by the element as
+  `--_a11y-cols`), each row group and row a subgrid, every actions cell
+  the row's last line spanning it, drawn only while the pointer or focus
+  is on the row or its menu is open (persistent while they are, never on
+  a timer: WCAG 1.4.13), the Actions header visually hidden, and in the frame the
+  header row group stuck as one. At Level 0 nothing changes: a plain
+  table with every action visible, as GRID-55 says.
 - **GRID-58** A table MAY have a selection column, first in every row,
   so rows can be chosen and submitted with a host's form at Level 0. Its
   header is `<th scope="col" class="a11y-table__select"
@@ -622,7 +667,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   every size.
 - **GRID-95** A selection cell's `<label>` (GRID-58) is at least 24 by 24
   CSS pixels, centred in the cell, so the target is the label and not the
-  bare checkbox (WCAG 2.5.8 without the spacing exception).
+  bare checkbox (WCAG 2.5.8 without the spacing exception). So is a
+  row's detail toggle (GRID-59), without growing the row.
 
 ## 11. Conformance
 
