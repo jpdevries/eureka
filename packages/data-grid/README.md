@@ -203,6 +203,13 @@ creates the live region itself.
 All four bubble. Properties: `query` (the current `Query`), `view` (the last `View`), `selected` (row ids),
 `engineName`, and `ready` (a promise that resolves once the element has hydrated).
 
+Methods, for a host that changes rows outside the grid:
+
+| Method | Does |
+|---|---|
+| `updateRow(id, { cells?, links?, actions?, display?, lang? })` | Replaces those parts of the row, tells the engine, and repaints the row's node in place with the same markup the server used. The row keeps its place until the next query. A redacted column's value is never taken, only its `display` text. Returns `false` for a row the grid does not have |
+| `refresh()` | Runs the current query again and redraws: with `src`, a fresh fetch; with an engine, a re-sort and re-filter over the rows as they are now. Resolves when drawn |
+
 `ready` exists only once the element has upgraded. A page that loads the bundle late, for instance after a framework
 has hydrated, must wait for the definition first, or `await el.ready` resolves at once on an `undefined`:
 
@@ -315,10 +322,33 @@ sort, filter and page.
   searches, groups, facets or edits it. In grid mode a cell with one button presses it on Enter; with several, Enter
   focuses the first and the arrow keys move between them, Escape returns to the cell; none of them is a tab stop.
   Submitting dispatches `a11y-table-action`; a host that would rather `fetch` than navigate calls
-  `preventDefault()` on it and updates the row through `update()` or a new view.
+  `preventDefault()` on it and, once the server has answered, calls `updateRow()` or `refresh()`.
 
 A host that renders the table by hand, without the rows JSON, gets all three back from the DOM: the element reads
 the href, the instant in `data-value` and each form's fields when it builds its rows (the demo's `source=dom`).
+
+### Editing a row in your own dialog
+
+The grid brings no dialog; it brings the trigger, the data and the way back. An `actions` column with an Edit action
+gives every row a form that reaches your edit page without script. With script, intercept it, open your own
+`<dialog>` prefilled from the element's `view`, save to your server, and hand the saved row back:
+
+```js
+const grid = document.querySelector('a11y-table');
+grid.addEventListener('a11y-table-action', async (e) => {
+  if (e.detail.fields.do !== 'edit') return;
+  e.preventDefault();                                   // the form does not submit
+  const row = grid.view.rows.find((r) => r.id === e.detail.rowId);
+  const button = e.target.querySelector('button');      // the action's button, to return focus to
+  const saved = await editInDialog(row);                // your dialog; resolves with the server's answer, or null
+  if (saved) grid.updateRow(row.id, { cells: saved.cells, links: saved.links });
+  button.focus();
+});
+```
+
+`updateRow` repaints the row where it is; if the edit changed a sorted or filtered column and the row should move,
+call `refresh()` after it. A redacted column's value stays on the server either way: the dialog fetches it from
+there if it needs it, and hands back only the `display` text.
 
 ## Redacted columns
 

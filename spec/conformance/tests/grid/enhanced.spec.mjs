@@ -1,6 +1,7 @@
 // Spec 12, Level 1: the same page with the element enhancing it. Needs <a11y-table> around the Level 0 markup on
 // GRID_URL; a page without the element skips the suite.
-import { test, expect, GRID_URL, grid, table, columns, canSort, gridName, param, params, counts, ready, afterView, axeCheck } from './helpers.mjs';
+import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, counts, ready, afterView, axeCheck } from './helpers.mjs';
+const drawnText = (c) => drawn(c) && c.type === 'text';
 
 test.beforeEach(async ({ page }) => {
   await page.goto(GRID_URL);
@@ -151,6 +152,27 @@ test('GRID-53,55,56 links and action forms survive a redraw; submitting dispatch
     expect(events[0]).toMatchObject({ rowId: expect.any(String), columnId: c.id, label: expect.any(String), action: expect.any(String), method: expect.stringMatching(/^(get|post)$/), fields: expect.any(Object) });
     expect(page.url()).toBe(url); // cancelled: no navigation
   }
+});
+
+test('GRID-68 updateRow repaints a row in place and tells the engine; refresh runs the query again', async ({ page }) => {
+  const cols = await columns(page);
+  const name = await gridName(page);
+  const text = cols.find((c) => c.type === 'text' && drawnText(c));
+  test.skip(!text, 'no drawn text column on this page');
+  const first = table(page).locator('tbody tr:not([data-group])').first();
+  const id = await first.getAttribute('data-id');
+  await first.evaluate((tr) => { tr.dataset.marker = 'same-node'; });
+  const result = await page.evaluate(([id, col]) => { const el = document.querySelector('a11y-table'); return [el.updateRow(id, { cells: { [col]: 'Conformance Edited' } }), el.updateRow('no-such-row-zz', { cells: { [col]: 'x' } }), el.view.rows.find((r) => r.id === id).cells[col]]; }, [id, text.id]);
+  expect(result).toEqual([true, false, 'Conformance Edited']);
+  const node = table(page).locator(`tbody tr[data-id="${id}"]`);
+  await expect(node).toHaveAttribute('data-marker', 'same-node');
+  await expect(node.locator(`td[data-column="${text.id}"]`)).toHaveText('Conformance Edited');
+  const input = grid(page).locator(`input[name="${param('q', name)}"]`);
+  await afterView(page, () => input.fill('conformance edited'));
+  expect(await table(page).locator('tbody tr').count()).toBeGreaterThanOrEqual(1); // found through the engine, unless the page fetches views from a server that does not know the change
+  await afterView(page, () => input.fill(''));
+  const detail = await afterView(page, () => page.evaluate(() => document.querySelector('a11y-table').refresh()));
+  expect(detail).toMatchObject({ total: expect.any(Number) });
 });
 
 test('GRID-93 axe: the Level 0 markup (every script blocked), plain and grouped', async ({ page, context }) => {

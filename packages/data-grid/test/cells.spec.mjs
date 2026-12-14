@@ -122,3 +122,62 @@ test('axe: the typed cells on the no-JS page', async ({ page, javaScriptEnabled 
   await page.goto('/baseline/?cells=1&n=60&size=10');
   expect(await violations(page)).toEqual([]);
 });
+
+test.describe('a host edits a row in its own dialog', () => {
+  test.beforeEach(({ javaScriptEnabled }) => test.skip(!javaScriptEnabled, 'needs script'));
+
+  test('updateRow repaints the row in place, tells the engine, and refresh() moves it', async ({ page }) => {
+    await page.goto('/grid/?cells=1&redacted=1&n=60&size=10&sort=name&dir=ascending');
+    await ready(page, 'vanilla');
+    const first = page.locator('tbody tr').first();
+    const id = await first.getAttribute('data-id');
+    await first.evaluate((tr) => { tr.dataset.marker = 'same-node'; });
+    await first.locator('td[data-column="name"]').focus();
+    // the Edit button is intercepted; the host's dialog saves and hands the values back
+    const result = await page.evaluate((id) => {
+      const el = document.querySelector('a11y-table');
+      return {
+        ok: el.updateRow(id, { cells: { name: 'Zz Edited', when: '2026-12-25T20:00:00Z', status: 'closed', account: 'SENTINEL-LEAK' }, links: { order: '/orders/edited/' }, display: { account: 'Ending 9999' }, actions: { act: [{ label: 'Reopen', action: '/actions/', method: 'post', fields: { id, do: 'reopen' } }] } }),
+        missing: el.updateRow('no-such-row', { cells: { name: 'x' } }),
+        row: el.view.rows.find((r) => r.id === id)
+      };
+    }, id);
+    expect(result.ok).toBe(true); expect(result.missing).toBe(false);
+    expect(result.row.cells.name).toBe('Zz Edited'); expect(result.row.cells.account).toBeUndefined(); expect(result.row.display.account).toBe('Ending 9999');
+    const tr = page.locator('tbody tr').first();
+    await expect(tr).toHaveAttribute('data-marker', 'same-node'); // repainted, not replaced, and still first until the next query
+    await expect(tr.locator('td[data-column="name"]')).toHaveText('Zz Edited');
+    await expect(tr.locator('td[data-column="when"] time')).toHaveText('Dec 25, 2026, 12:00 PM PST');
+    await expect(tr.locator('td[data-column="when"]')).toHaveAttribute('data-value', '2026-12-25T20:00:00Z');
+    await expect(tr.locator('td[data-column="order"] a')).toHaveAttribute('href', '/orders/edited/');
+    await expect(tr.locator('td[data-column="account"]')).toHaveText('Ending 9999');
+    expect(await page.content()).not.toContain('SENTINEL-LEAK');
+    const button = tr.locator('td[data-column="act"] button');
+    await expect(button).toHaveCount(1);
+    await expect(button).toHaveAccessibleName(/^Reopen EXC-\d{4}$/);
+    await expect(button).toHaveAttribute('tabindex', '-1'); // grid mode: still one tab stop
+    expect(await page.evaluate(() => document.activeElement.dataset.column)).toBe('name'); // focus stayed on the cell
+    await afterView(page, () => page.getByLabel('Filter rows').fill('zz edited')); // the engine knows the new value
+    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await afterView(page, () => page.getByLabel('Filter rows').fill(''));
+    await afterView(page, () => page.evaluate(() => document.querySelector('a11y-table').refresh())); // sorted by name, the row now belongs on the last page
+    expect(await page.locator('tbody tr').first().getAttribute('data-id')).not.toBe(id);
+    await afterView(page, () => page.getByRole('button', { name: 'Name' }).click()); // descending: first again
+    expect(await page.locator('tbody tr').first().getAttribute('data-id')).toBe(id);
+    await expect(page.locator('tbody tr').first().locator('td[data-column="name"]')).toHaveText('Zz Edited');
+  });
+
+  test('with src, refresh() fetches the view again and the server\'s row replaces the local change', async ({ page }) => {
+    await page.goto('/table/?cells=1&source=server&n=60&size=10');
+    await ready(page);
+    const first = page.locator('tbody tr').first();
+    const id = await first.getAttribute('data-id');
+    const before = await first.locator('td[data-column="name"]').textContent();
+    expect(await page.evaluate((id) => document.querySelector('a11y-table').updateRow(id, { cells: { name: 'Local Only' } }), id)).toBe(true);
+    await expect(first.locator('td[data-column="name"]')).toHaveText('Local Only');
+    const fetched = page.waitForResponse((r) => r.url().includes('/rows.json'));
+    await afterView(page, () => page.evaluate(() => document.querySelector('a11y-table').refresh()));
+    await fetched;
+    await expect(page.locator('tbody tr').first().locator('td[data-column="name"]')).toHaveText(before);
+  });
+});
