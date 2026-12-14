@@ -47,7 +47,7 @@ const isJapanese = (params) => params.get('ja') === '1';
 const cellsOf = (params, assets = '/') => (params.get('cells') === '1' ? (assets === '/' ? { action: '/actions/', method: 'post' } : { action: '../action/', method: 'get' }) : null);
 
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 const INTRO = {
@@ -93,6 +93,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
     if (frame) attrs.push('frame');
     if (defaults.newTabs) attrs.push('new-tabs');
+    if (params.has('windowing')) attrs.push(params.get('windowing') === '1' ? 'windowing' : `windowing="${esc(params.get('windowing'))}"`);
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
     // the rows as the browser may have them: a redacted column's value stays on the server, its display text travels
     const json = source === 'client' ? `\n<script type="application/json" data-rows>${JSON.stringify(redactRows(rows, columns)).replace(/</g, '\\u003c')}</script>` : '';
@@ -100,7 +101,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ' · link, date-time and action cells' : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ' · link, date-time and action cells' : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   const heading = customTitle ?? title;
   return `<!doctype html>
 <html lang="en">
@@ -174,6 +175,7 @@ export function index() {
 <li><a href="/two/">Two named grids on one page</a>: separate ids and query parameters, one URL</li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
+<li>Windowed rows (only the rows near the viewport are in the DOM, spacers stand in for the rest; the grid still moves over every row): <a href="/table/?n=10000&size=all&windowing=1">10k, the page scrolls</a>, <a href="/grid/?n=10000&size=all&windowing=1&frame=1">10k in the frame, grid mode</a>, <a href="/grid/?n=50000&size=all&windowing=1&frame=1&g=country&x=%2A">50k grouped and expanded</a></li>
 </ul></main></body></html>`;
 }
 

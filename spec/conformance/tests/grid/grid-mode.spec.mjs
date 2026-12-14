@@ -15,6 +15,23 @@ test.beforeEach(async ({ page }) => {
   await ready(page);
 });
 
+test('GRID-69 windowed rows: spacers, aria-rowcount and aria-rowindex, and Control+End reaches the last row', async ({ page }) => {
+  const el = page.locator('a11y-table[interactive]').first();
+  test.skip(!(await el.evaluate((e) => e.hasAttribute('windowing'))), 'the page does not window its rows');
+  const spacers = table(page).locator('tbody tr.a11y-table__spacer');
+  test.skip((await spacers.count()) === 0, 'the page has no more rows than the windowing threshold');
+  await expect(spacers.first()).toHaveAttribute('aria-hidden', 'true');
+  await expect(table(page)).toHaveAttribute('aria-rowcount', /^\d+$/);
+  const rowcount = Number(await table(page).getAttribute('aria-rowcount'));
+  const drawn = await table(page).locator('tbody tr[data-id]').count();
+  expect(drawn).toBeLessThan(rowcount - 1);
+  await expect(table(page).locator('tbody tr[data-id]').first()).toHaveAttribute('aria-rowindex', '2');
+  await table(page).locator('tbody td').first().focus();
+  await page.keyboard.press('Control+End');
+  expect(await page.evaluate(() => document.activeElement.closest('tr')?.getAttribute('aria-rowindex'))).toBe(String(rowcount));
+  expect(await table(page).locator('[tabindex="0"]').count()).toBe(1);
+});
+
 test('GRID-70,71,74 a grid with one tab stop, every control inside reached from its cell, and a key description', async ({ page }) => {
   const t = table(page);
   await expect(t).toHaveAttribute('role', /^(grid|treegrid)$/);

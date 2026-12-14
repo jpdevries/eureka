@@ -34,6 +34,9 @@
 .a11y-table__action { display: inline; }
 .a11y-table__action + .a11y-table__action { margin-inline-start: .35rem; }
 .a11y-table__table th button { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
+/* a spacer stands in for rows the window has not drawn (GRID-69): it is only height */
+.a11y-table__spacer { visibility: hidden; }
+.a11y-table__spacer > * { display: none; }
 /* grouping: group rows carry the toggle in the first cell; rows inside a group are indented by depth */
 .a11y-table__groupby, .a11y-table__facets { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-block: .5rem; padding: .35rem .75rem; border: 1px solid var(--_a11y-border); border-radius: var(--_a11y-radius); }
 .a11y-table__facet { display: inline-flex; gap: .35rem; align-items: center; }

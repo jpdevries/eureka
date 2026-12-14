@@ -79,10 +79,11 @@ attributes listed here, which are the contract.
   formatted value as its text. A `date` or `datetime` cell's text is
   inside `<time datetime="{the same value}">`. A `text` or `link` cell
   carries no `data-value`; its text is its value.
-- **GRID-16** When the table shows one page of a larger set, it carries
-  `aria-rowcount` (the rows across every page, plus one for the header)
-  and every row `aria-rowindex` (its 1-based position in that set, plus
-  one). An unpaged table carries neither.
+- **GRID-16** When the table shows one page of a larger set, or holds
+  only a window of its rows (GRID-69), it carries `aria-rowcount` (the
+  rows across every page, plus one for the header) and every row
+  `aria-rowindex` (its 1-based position in that set, plus one). A table
+  that holds every row carries neither.
 - **GRID-17** A grouped table's group rows are `<tr data-id="{group
   key}" data-group data-expanded="true|false" data-depth="{0..}">` with
   the class `a11y-table__group`. Their first drawn cell is a `<th
@@ -325,7 +326,7 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   sentence and the page ("Page 2 of 20."); a toggle announces "{group}
   expanded, {n} rows." or "collapsed".
 - **GRID-66** The element dispatches, bubbling: `a11y-table-view` after
-  every render (`{ query, total, visible, page, pageCount, rows }`),
+  every render (`{ query, total, visible, page, pageCount, rows, drawn }`),
   `a11y-table-change` after an edit (`{ rowId, columnId, value, previous
   }`), `a11y-table-select` when the selection changes (`{ selected }`) and
   `a11y-table-action` (GRID-56). It exposes `query`, `view`, `selected`,
@@ -341,7 +342,24 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-67** Attributes: `name` (GRID-33), `page-size`, `count`, `src`,
   `engine`, `locale` (default: the document's `lang`), `time-zone`,
   `interactive`, `editable`, `selectable`, `multiselect`, `page-step`,
-  `frame`. `interactive` MAY change at runtime.
+  `frame`, `new-tabs` (GRID-57), `windowing` (GRID-69). `interactive` MAY
+  change at runtime.
+- **GRID-69** With `windowing` (a threshold, default 300), a view with
+  more rows than the threshold is windowed after the media browser's
+  10 PERF-12b..d: the rows are cut into fixed blocks, the DOM holds the
+  blocks within one viewport of what is in view plus the current cell's
+  block and its neighbours, and each gap is one
+  `<tr class="a11y-table__spacer" aria-hidden="true">` whose block size
+  is the measured height of the blocks it stands for (the average
+  measured block until they are drawn). The table carries
+  `aria-rowcount` and each drawn row `aria-rowindex` (GRID-16), the
+  caption counts every row, and the window follows the scroll of the
+  rows' scroller (the frame's, else the page's) without moving what is on
+  screen. In grid mode a move to a row that is not drawn (Control+End,
+  Page Down, an Arrow past the window) draws its block first and then
+  focuses it, so the tab stop is always a real cell. A view with no more
+  rows than the threshold, and the Level 0 page, are never windowed; the
+  element trims a server-rendered page at hydration.
 
 ## 8. Grid mode
 
