@@ -196,7 +196,7 @@ creates the live region itself.
 | `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`). A [selection column](#selecting-rows-for-a-bulk-action) implies both |
 | `page-step` | Rows moved by Page Up and Page Down in grid mode (default 10) |
-| `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Without the element, the same layout is `.a11y-table--frame` on a wrapper |
+| `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper |
 | `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM |
 
 ### Events and properties

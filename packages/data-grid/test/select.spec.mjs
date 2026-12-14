@@ -3,6 +3,13 @@ import { test, expect, ready, afterView, afterEvent, violations } from './helper
 
 const boxes = (page) => page.locator('tbody td.a11y-table__select input[type="checkbox"]');
 
+test('the checkbox sits in a label at least 24px square, so the target is not the bare box', async ({ page, javaScriptEnabled }) => {
+  await page.goto(`/${javaScriptEnabled ? 'table' : 'baseline'}/?select=1&cells=1&n=30&size=10`);
+  if (javaScriptEnabled) await ready(page);
+  const box = await page.locator('td.a11y-table__select label').first().boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(24); expect(box.height).toBeGreaterThanOrEqual(24);
+});
+
 test.describe('without script', () => {
   test('every row has a labelled checkbox of the host form; the form submits the checked ids', async ({ page, javaScriptEnabled }) => {
     test.skip(javaScriptEnabled, 'the no-JS project');

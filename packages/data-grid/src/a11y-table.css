@@ -62,7 +62,7 @@
 .a11y-table__detail > td { background: var(--_a11y-stripe); padding-block: calc(var(--_a11y-pad-b) * 2); }
 /* the selection column (GRID-58): a checkbox per row that belongs to the host's form; the label's hidden text names the row */
 .a11y-table__table .a11y-table__select { inline-size: 1%; text-align: center; white-space: nowrap; }
-.a11y-table__select label { display: inline-block; cursor: pointer; }
+.a11y-table__select label { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; vertical-align: middle; cursor: pointer; } /* the target is the label, at least 24px square (2.5.8), not the bare box */
 .a11y-table__select input { margin: 0; vertical-align: middle; }
 .a11y-table__table th button:focus-visible, .a11y-table__table th a:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
 .a11y-table__table th[aria-sort="ascending"] button::after, .a11y-table__table th[aria-sort="ascending"] a::after { content: " ▲"; }
@@ -72,6 +72,10 @@
 :is([role="grid"], [role="treegrid"]) tr[aria-selected="true"] { background: var(--_a11y-selected) !important; }
 :is([role="grid"], [role="treegrid"]) td.a11y-table__editing { padding: 0; }
 :is([role="grid"], [role="treegrid"]) td.a11y-table__editing input { box-sizing: border-box; width: 100%; height: 100%; font: inherit; padding: var(--_a11y-pad-b) var(--_a11y-pad-i); border: var(--_a11y-focus-width) solid var(--_a11y-focus); border-radius: var(--_a11y-radius); }
+/* The scroller is the containing block of the visually hidden text inside it (action context, "Select {row}"), so that
+   text adds to the scroller's overflow and never to the page's: without this, in the frame, the 50th row's hidden text
+   sat thousands of pixels down the initial containing block and the page grew a scrollbar that scrolled nothing. */
+.a11y-table__scroll { position: relative; }
 /* The frame: Eureka's "holy grail" (spec 04 LAY-10..12). The host gives the element a bounded block size (a flex column
    page, a fixed-height panel); the head (filter, status) and the foot (pagination, page size) stay on screen and the
    table scrolls between them with its header row stuck to the top. The table itself is untouched, so column alignment
@@ -86,6 +90,14 @@
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table :is(th, td):first-child { border-inline-start-width: 1px; }
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll thead th { position: sticky; inset-block-start: 0; z-index: 1; border-block-start-width: 1px; }
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { border-block-start: 1px solid var(--_a11y-border); padding-block-start: .25rem; }
+/* Reflow (WCAG 1.4.10): below 48em wide or 34em tall (320 CSS px at 400% zoom of a 1280 window) the frame releases
+   unless it says so (`frame="always"`, `.a11y-table--frame-always`): the page scrolls again, the head stacks above the
+   table, the header row no longer sticks, and only the table keeps its horizontal scroll. Windowing follows the page. */
+@media (max-width: 48em), (max-height: 34em) {
+  :is(a11y-table[frame]:not([frame="always"]), .a11y-table--frame:not(.a11y-table--frame-always)) { display: block; flex: none; }
+  :is(a11y-table[frame]:not([frame="always"]), .a11y-table--frame:not(.a11y-table--frame-always)) > .a11y-table__scroll { overflow: visible; overflow-x: auto; scrollbar-gutter: auto; }
+  :is(a11y-table[frame]:not([frame="always"]), .a11y-table--frame:not(.a11y-table--frame-always)) > .a11y-table__scroll thead th { position: static; }
+}
 /* demo page in the frame layout: fixed header, main fills the rest */
 
 /* the content-visibility experiment (spec: measure, confirm the accessibility tree is unaffected) */

@@ -505,6 +505,19 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   a visible outline in `Highlight`.
 - **GRID-93** Default colour pairs MUST meet WCAG 2.2 AA contrast; the
   conformance suite checks every state with axe.
+- **GRID-94** The frame layout (`frame`, `.a11y-table--frame`; GRID-67)
+  keeps the head and the foot on screen and scrolls the table between
+  them with its header row stuck, inside a block size the host bounds.
+  Its scroller (`.a11y-table__scroll`) is positioned, so visually hidden
+  text in the rows adds to the scroller's overflow and never to the
+  page's. Below 48em wide or 34em tall (reflow, WCAG 1.4.10) the frame
+  releases: the grid is a block, the page scrolls, the header row no
+  longer sticks and only the table keeps its horizontal scroll; windowing
+  then follows the page. `frame="always"` (`.a11y-table--frame-always`)
+  keeps the frame at every size.
+- **GRID-95** A selection cell's `<label>` (GRID-58) is at least 24 by 24
+  CSS pixels, centred in the cell, so the target is the label and not the
+  bare checkbox (WCAG 2.5.8 without the spacing exception).
 
 ## 11. Conformance
 

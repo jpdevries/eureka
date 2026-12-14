@@ -92,19 +92,19 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   const cv = params.get('cv') === '2' ? 2 : params.get('cv') === '1' ? 1 : 0;
   const select = selectOf(params, cells);
   const table = renderTable({ title: 'Customers', columns, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '', ...(select ? { select } : {}), ...(detail ? { detail: { context: cells ? 'order' : 'name' } } : {}) });
-  const frame = params.get('frame') === '1';
+  const frame = params.get('frame') === '1' || params.get('frame') === 'always'; // `always`: the frame keeps hold at narrow and short viewports
   // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
   const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns, view, href, facets, defaults })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, undefined, defaults)}${select ? bulkForm(assets) : ''}</div>`;
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
-    body = `<div class="${frame ? 'a11y-table--frame' : 'a11y-table'}">\n${inner}\n</div>`;
+    body = `<div class="${frame ? `a11y-table--frame${params.get('frame') === 'always' ? ' a11y-table--frame-always' : ''}` : 'a11y-table'}">\n${inner}\n</div>`;
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
     if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}${cells ? '&cells=1' : ''}${detail ? '&detail=1' : ''}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
-    if (frame) attrs.push('frame');
+    if (frame) attrs.push(params.get('frame') === 'always' ? 'frame="always"' : 'frame');
     if (defaults.newTabs) attrs.push('new-tabs');
     if (params.has('windowing')) attrs.push(params.get('windowing') === '1' ? 'windowing' : `windowing="${esc(params.get('windowing'))}"`);
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
