@@ -280,6 +280,24 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   browser's zone, fills a hand-written header without one), with the
   zone's short name in the text ("Mar 1, 2026, 11:30 PM PST"), and
   sorted, aggregated (`min`, `max`) and compared by the instant.
+- **GRID-51a** A `date` or `datetime` column MAY carry `format`:
+  `Intl.DateTimeFormat` options for the visible text (`{ dateStyle:
+  'medium' }` gives "Dec 12, 2026" where a dense queue has no room for
+  the time), written to the header as `data-format` (JSON) so the element
+  formats the rows it draws the same way; the zone stays the column's, so
+  an evening in Los Angeles is not the next day's date elsewhere. The
+  full form, the text without `format`, stays with the cell: visually
+  hidden after the short text, in parentheses (`<span
+  class="visually-hidden a11y-table__full"> ({full})</span>`), so a
+  screen reader hears "Dec 12, 2026 (Dec 12, 2026, 7:30 AM PST)"; as the
+  `<time>`'s `title`, for a pointer; and shown in place on the focused
+  cell in grid mode, so a sighted keyboard user reaches it too. A
+  `format` whose text equals the full form adds nothing. `data-value`
+  keeps the instant: sorting, search, facets and range filters work on it
+  as before, group aggregates use the same `format`, and an edit (GRID-73)
+  opens with the full form so the time is not lost. Formatters are cached
+  per locale, zone and `format`; options the engine rejects fall back to
+  the value's own text.
 - **GRID-52** A `datetime` range facet's inputs are `datetime-local`,
   whose values are wall-clock times in the column's zone, read as GRID-35.
   An edit typed without an offset is read in the column's zone.

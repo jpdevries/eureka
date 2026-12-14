@@ -15,8 +15,8 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'en-US', timezoneId: 'UTC' },
   webServer: { command: `node demo/server.mjs --port ${PORT}`, url: `http://localhost:${PORT}/`, reuseExistingServer: true, timeout: 10000 },
   projects: [
-    { name: 'nojs', testMatch: /(nojs|frame|grouping|redacted|lang|two|cells|search|select|detail|panel|actions)\.spec\.mjs/, use: { ...devices['Desktop Chrome'], javaScriptEnabled: false } },
-    { name: 'enhanced', testMatch: /(axe|table-mode|grid-mode|frame|grouping|redacted|lang|two|cells|search|window|select|detail|panel|actions)\.spec\.mjs/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'nojs', testMatch: /(nojs|frame|grouping|redacted|lang|two|cells|search|select|detail|panel|actions|format)\.spec\.mjs/, use: { ...devices['Desktop Chrome'], javaScriptEnabled: false } },
+    { name: 'enhanced', testMatch: /(axe|table-mode|grid-mode|frame|grouping|redacted|lang|two|cells|search|window|select|detail|panel|actions|format)\.spec\.mjs/, use: { ...devices['Desktop Chrome'] } },
     { name: 'bench', testMatch: /bench\.spec\.mjs/, timeout: 300000, use: { ...devices['Desktop Chrome'], trace: 'off' } }
   ]
 });

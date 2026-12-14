@@ -25,11 +25,12 @@ const datasets = new Map();
  * `cells.action` by `cells.method`.
  */
 export function dataset(n, redacted, ja = false, cells = null, detail = false) {
-  const key = `${n}:${redacted ? 'redacted' : ''}:${ja ? 'ja' : ''}:${cells ? cells.method + ' ' + cells.action : ''}:${detail ? 'detail' : ''}`;
+  const key = `${n}:${redacted ? 'redacted' : ''}:${ja ? 'ja' : ''}:${cells ? cells.method + ' ' + cells.action + (cells.short ? ' short' : '') : ''}:${detail ? 'detail' : ''}`;
   let d = datasets.get(key);
   if (!d) {
     let columns = ja ? [COLUMNS[0], ...JA_COLUMNS, ...COLUMNS.slice(1)] : [...COLUMNS];
-    if (cells) columns = [CELL_COLUMNS[0], ...columns, ...CELL_COLUMNS.slice(1)];
+    // with `dates=short` the date-time column shows the date alone and keeps the full form in the cell (GRID-51a)
+    if (cells) columns = [CELL_COLUMNS[0], ...columns, ...CELL_COLUMNS.slice(1).map((c) => (c.type === 'datetime' && cells.short ? { ...c, format: { dateStyle: 'medium' } } : c))];
     if (redacted) columns = [...columns, ACCOUNT_COLUMN];
     let rows = generateRows(n);
     if (ja) rows = withJapanese(rows);
@@ -48,7 +49,7 @@ const sizeOf = (params) => Math.min(MAX_ROWS, Math.max(1, Number(params.get('n')
 const isRedacted = (params) => params.get('redacted') === '1';
 const isJapanese = (params) => params.get('ja') === '1';
 /** The typed cells knob. On the server the action forms POST to /actions/; on the static site they GET a page that shows what arrived. */
-const cellsOf = (params, assets = '/') => (params.get('cells') === '1' ? (assets === '/' ? { action: '/actions/', method: 'post' } : { action: '../action/', method: 'get' }) : null);
+const cellsOf = (params, assets = '/') => (params.get('cells') === '1' ? { ...(assets === '/' ? { action: '/actions/', method: 'post' } : { action: '../action/', method: 'get' }), ...(params.get('dates') === 'short' ? { short: true } : {}) } : null);
 
 /**
  * The selection column knob: a checkbox per row, named `id`, belonging to the "Archive selected" form after the table,
@@ -58,7 +59,7 @@ const cellsOf = (params, assets = '/') => (params.get('cells') === '1' ? (assets
 const selectOf = (params, cells) => (params.get('select') === '1' ? { name: 'id', form: 'demo-bulk', context: cells ? 'order' : 'name' } : null);
 const bulkForm = (assets = '/') => `<form id="demo-bulk" class="demo-bulk" method="${assets === '/' ? 'post' : 'get'}" action="${assets === '/' ? '/bulk/' : '../action/'}"><button type="submit">Archive selected</button> <small>The checked rows' ids travel with this form, with or without script.</small></form>`;
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout', 'dates'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 const INTRO = {
@@ -117,7 +118,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ' · link, date-time and action cells' : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${detail ? ' · detail rows' : ''}${panel ? ' · filter panel' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ` · link, date-time${cells.short ? ' (date alone)' : ''} and action cells` : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${detail ? ' · detail rows' : ''}${panel ? ' · filter panel' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   const heading = customTitle ?? title;
   return `<!doctype html>
 <html lang="en">
@@ -187,7 +188,7 @@ export function index() {
 <li>Grouped by country, then status, sorted by the amount total: <a href="/baseline/?g=country&g=status&sort=amount&dir=descending">baseline</a>, <a href="/table/?g=country&g=status&sort=amount&dir=descending">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending">grid (a treegrid)</a>; with the TanStack engine: <a href="/table/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">grid</a></li>
 <li>A redacted column (the account number stays on the server; the cells show "Ending 1234" and nothing can sort, search, group or edit it): <a href="/baseline/?redacted=1">baseline</a>, <a href="/table/?redacted=1">table</a>, <a href="/grid/?redacted=1">grid</a>, <a href="/table/?redacted=1&source=server">server-side pages</a></li>
 <li>Japanese names (kanji with the kana reading as ruby, sorted and searched by the reading, the romanised form in its own language): <a href="/baseline/?ja=1">baseline</a>, <a href="/table/?ja=1&sort=name_ja">table, sorted by reading</a>, <a href="/grid/?ja=1&g=name_ja&sort=name_ja">grid, grouped by name</a>, <a href="/table/?ja=1&engine=tanstack&sort=name_ja">TanStack engine</a></li>
-<li>Link, date-time and action cells (an order number that links, the last order in Los Angeles time, the row's actions as small forms that POST without script; enhanced, a toolbar per row shown on hover and focus, a menu on right click, Shift+F10 or the ⋯ button, Alt+Shift+P for the primary action and Alt+Shift+X to close): <a href="/baseline/?cells=1">baseline</a>, <a href="/table/?cells=1">table</a>, <a href="/grid/?cells=1">grid</a>, <a href="/grid/?cells=1&source=dom&n=200&size=all">grid, rows read from the table itself</a>, <a href="/table/?cells=1&source=server">server-side pages</a>, <a href="/table/?cells=1&newtabs=1">links open in their own tab by default</a> (the checkbox above the table turns it off; each order keeps its own tab)</li>
+<li>Link, date-time and action cells (an order number that links, the last order in Los Angeles time, the row's actions as small forms that POST without script; enhanced, a toolbar per row shown on hover and focus, a menu on right click, Shift+F10 or the ⋯ button, Alt+Shift+P for the primary action and Alt+Shift+X to close): <a href="/baseline/?cells=1">baseline</a>, <a href="/table/?cells=1">table</a>, <a href="/grid/?cells=1">grid</a>, <a href="/grid/?cells=1&source=dom&n=200&size=all">grid, rows read from the table itself</a>, <a href="/table/?cells=1&source=server">server-side pages</a>, <a href="/table/?cells=1&newtabs=1">links open in their own tab by default</a> (the checkbox above the table turns it off; each order keeps its own tab), <a href="/table/?cells=1&dates=short">the last order as a date alone</a> (the full date-time stays in the cell: hidden text, the tooltip, and the focused cell in <a href="/grid/?cells=1&dates=short">grid mode</a>)</li>
 <li>A selection column (a checkbox in every row that belongs to the “Archive selected” form after the table, so a bulk action works without script; enhanced, the element's selection and the checkboxes are one thing, and a row selected then filtered out is still submitted): <a href="/baseline/?select=1&cells=1">baseline</a>, <a href="/table/?select=1&cells=1">table</a>, <a href="/grid/?select=1&cells=1">grid</a> (Space checks the row), <a href="/grid/?select=1&cells=1&g=country">grid, grouped</a></li>
 <li>Detail rows (a toggle in each row's first cell shows a few more fields and a short history under it; without script the toggle is a link and the URL carries <code>d=</code> per shown row): <a href="/baseline/?detail=1&cells=1&d=r2">baseline</a>, <a href="/table/?detail=1&cells=1">table</a>, <a href="/grid/?detail=1&cells=1&d=r1">grid</a> (Down Arrow moves into the details), <a href="/grid/?detail=1&cells=1&select=1&g=country&x=%2A">grid, grouped, with the selection column</a>, <a href="/grid/?detail=1&n=10000&size=all&windowing=1&frame=1&d=r3">windowed</a></li>
 <li>Filters in a side panel (the head beside the table, with a toggle that collapses it; without script the toggle is a link and the URL carries <code>panel=0</code>; enhanced, the state is remembered for the session): <a href="/baseline/?layout=panel&cells=1&size=25">baseline</a>, <a href="/table/?layout=panel&cells=1&size=25">table</a>, <a href="/grid/?layout=panel&frame=1&cells=1&size=250">grid, in the frame</a>, <a href="/grid/?layout=panel&cells=1&size=25&panel=0">collapsed</a></li>

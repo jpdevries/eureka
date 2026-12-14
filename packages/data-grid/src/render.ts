@@ -1,6 +1,6 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, detailId, formatCell, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleDetail, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, detailId, formatCell, formatCellFull, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleDetail, toggleExpanded } from './data.js';
 import type { Action, Column, Facet, Query, QueryDefaults, Row, Selection, View } from './types.js';
 
 /**
@@ -119,7 +119,7 @@ export function renderHeaderCell(column: Column, query: Query, href: (patch: Par
   }
   const meta = `${column.sortable ? ' data-sortable' : ''}${column.editable ? ' data-editable' : ''}${column.groupable ? ' data-groupable' : ''}${column.aggregate ? ` data-aggregate="${column.aggregate}"` : ''}${column.facet ? ` data-facet="${column.facet}"` : ''}`
     + `${column.lang ? ` data-lang="${esc(column.lang)}"` : ''}${column.sortBy ? ` data-sort-by="${esc(column.sortBy)}"` : ''}${column.ruby ? ` data-ruby="${esc(column.ruby)}"` : ''}${column.hidden ? ' data-hidden hidden' : ''}`
-    + `${column.type === 'datetime' ? ` data-time-zone="${esc(column.timeZone)}"` : ''}${isActions(column) && column.context ? ` data-context="${esc(column.context)}"` : ''}${column.type === 'link' && column.newTab !== undefined ? ` data-new-tab="${column.newTab}"` : ''}`;
+    + `${column.type === 'datetime' ? ` data-time-zone="${esc(column.timeZone)}"` : ''}${column.format && isTemporal(column) ? ` data-format="${esc(JSON.stringify(column.format))}"` : ''}${isActions(column) && column.context ? ` data-context="${esc(column.context)}"` : ''}${column.type === 'link' && column.newTab !== undefined ? ` data-new-tab="${column.newTab}"` : ''}`;
   return `<th scope="col" data-column="${esc(column.id)}" data-type="${column.type}"${meta}${ariaSort}>${content}</th>`;
 }
 
@@ -175,16 +175,19 @@ export const renderAction = (a: Action, context: string): string =>
 /**
  * The content of a body cell: the formatted value, wrapped in `<ruby>` with the ruby column's text as `<rt>` when the
  * column has one and the row a reading. The `<rt>` carries its own `lang` when it differs from the cell's. A date or
- * datetime is a `<time>` with the machine value; a link column's text is a link to `row.links[column]`; an actions
- * column is its forms.
+ * datetime is a `<time>` with the machine value; with a column `format` (GRID-51a) the short text is followed by the
+ * full form, visually hidden and in parentheses, and the `<time>` carries it as `title`. A link column's text is a
+ * link to `row.links[column]`; an actions column is its forms.
  */
 export function cellContent(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = [], o: CellOptions = {}): string {
   if (isRedacted(column)) return esc(row.display?.[column.id] ?? '');
   if (isActions(column)) { const context = rowContext(row, column, columns, locale); return (row.actions?.[column.id] ?? []).map((a) => renderAction(a, context)).join(' '); }
   const value = row.cells[column.id] ?? null;
   let text = esc(formatCell(column, value, locale));
-  if (text && isTemporal(column)) text = `<time datetime="${esc(value)}">${text}</time>`;
-  else if (text && column.type === 'link') {
+  if (text && isTemporal(column)) {
+    const full = column.format ? esc(formatCellFull(column, value, locale)) : '';
+    text = full && full !== text ? `<time datetime="${esc(value)}" title="${full}">${text}<span class="visually-hidden a11y-table__full"> (${full})</span></time>` : `<time datetime="${esc(value)}">${text}</time>`;
+  } else if (text && column.type === 'link') {
     const href = row.links?.[column.id];
     // its own tab: a target unique to the row, and the link says so
     if (href) text = opensOwnTab(column, !!o.newTabs) ? `<a href="${esc(href)}" target="${esc(linkTarget(column, href))}">${text}<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>` : `<a href="${esc(href)}">${text}</a>`;

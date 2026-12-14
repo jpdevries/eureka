@@ -372,6 +372,11 @@ sort, filter and page.
   zone (a date alone as the upper bound includes that day). An edit typed without an offset is read in the zone
   too. The conversion uses `Intl` alone (no library), across daylight-saving changes. `date` stays a calendar day
   with no time or zone.
+  A column `format` (`Intl.DateTimeFormat` options, `{ dateStyle: 'medium' }`) shows the date alone where the time
+  has no room; the full form stays in the cell as visually hidden text (a screen reader hears "Dec 12, 2026 (Dec 12,
+  2026, 7:30 AM PST)"), as the `<time>`'s tooltip, and in place on the focused cell in grid mode. Sorting, search
+  and edits still work on the instant (an edit opens with the full form), and the header carries it as
+  `data-format` so the element formats new rows the same (the demo's `?cells=1&dates=short`).
 - **`link`**: the cell's text is its value, in `cells`, and its href is `row.links[columnId]`; the cell is
   `<a href>text</a>`. It sorts, searches, groups and facets by the text; it is never editable, since the href would
   not follow. In grid mode Enter on the cell focuses the link and Enter again follows it.

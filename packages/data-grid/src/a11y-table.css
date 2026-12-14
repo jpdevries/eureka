@@ -30,6 +30,9 @@
 .a11y-table__table tbody tr:nth-child(even of :not(.a11y-table__detail, .a11y-table__spacer)) { background: var(--_a11y-stripe); }
 .a11y-table__table td[data-value] { text-align: end; font-variant-numeric: tabular-nums; }
 .a11y-table__table td[data-value] time { white-space: nowrap; }
+/* a formatted date (GRID-51a): the full form is hidden text after the short one and the <time>'s title; the focused
+   cell in grid mode shows it in place, so a keyboard user reaches what a pointer gets from the tooltip */
+:is([role="grid"], [role="treegrid"]) td:focus .a11y-table__full { position: static !important; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; }
 /* an actions cell: each action is a small inline form, so a POST works without script */
 .a11y-table__actions { white-space: nowrap; }
 .a11y-table__action { display: inline; }

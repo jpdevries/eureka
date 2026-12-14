@@ -31,6 +31,13 @@ export interface Column {
   ruby?: string;
   /** A `datetime` column's IANA time zone (`America/Los_Angeles`); cells are shown, filtered and edited in it. Default UTC. */
   timeZone?: string;
+  /**
+   * A `date` or `datetime` column's visible text as `Intl.DateTimeFormat` options (`{ dateStyle: 'medium' }` gives
+   * "Dec 12, 2026" in a dense queue). The zone stays the column's. The full form, the text without `format`, stays
+   * with the cell: visually hidden after the short text, as the `<time>`'s `title`, and shown on the focused cell in
+   * grid mode. Written to the header as `data-format` (JSON).
+   */
+  format?: Intl.DateTimeFormatOptions;
   /** An `actions` column: the column whose text names the row inside each action's accessible name ("Resolve EXC-0004"). Default: the first drawn column. */
   context?: string;
   /**
