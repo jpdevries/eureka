@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ACCOUNT_COLUMN, COLUMNS, JA_COLUMNS, generateRows, parseQuery, queryParams, redactRows, withAccounts, withJapanese } from '../dist/data.js';
+import { ACCOUNT_COLUMN, COLUMNS, JA_COLUMNS, generateRows, isQueryParam, parseQuery, queryParams, redactRows, withAccounts, withJapanese } from '../dist/data.js';
 import { renderFilterForm, renderPagination, renderTable, linkTo, esc } from '../dist/render.js';
 import { VanillaEngine } from '../dist/engine-vanilla.js';
 
@@ -76,7 +76,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
-    body = frame ? `<div class="a11y-table--frame">\n${inner}\n</div>` : inner;
+    body = `<div class="${frame ? 'a11y-table--frame' : 'a11y-table'}">\n${inner}\n</div>`;
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
@@ -99,6 +99,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(heading)} · a11y-table</title>
 <link rel="stylesheet" href="${assets}a11y-table.css">
+<link rel="stylesheet" href="${assets}demo.css">
 </head>
 <body${frame ? ' class="demo--frame"' : ''}>
 <header class="demo-header"><nav aria-label="Demos">${navHtml}</nav> <small>${knobs}</small></header>
@@ -111,8 +112,45 @@ ${body}
 </html>`;
 }
 
+/** Two named grids on one page: separate control ids, separate query parameters, one URL. */
+export function twoPage({ pathname, params, assets = '/' }) {
+  const n = sizeOf(params);
+  const blocks = [['customers', 'Customers', 'table', 'country'], ['orders', 'Orders', 'grid', 'status']].map(([name, title, variant, groupHint]) => {
+    const { rows, columns, engine } = dataset(n, false, false);
+    const query = parseQuery(params, columns, { facets: true, name });
+    const view = engine.query(query);
+    const keep = new URLSearchParams([...params].filter(([k]) => !isQueryParam(k, name)));
+    const href = (patch) => linkTo(pathname, query, patch, keep, name);
+    const table = renderTable({ title, columns, view, query, count: n, href });
+    const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns, view, href, facets: true, name })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, name)}</div>`;
+    const attrs = [`name="${name}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
+    if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable');
+    const json = `<script type="application/json" data-rows>${JSON.stringify(rows).replace(/</g, '\\u003c')}</script>`;
+    return `<section aria-labelledby="${name}-heading"><h2 id="${name}-heading">${title} <small>(name="${name}", ${variant} mode; try grouping by ${groupHint})</small></h2>\n<a11y-table ${attrs.join(' ')}>\n${inner}\n${json}\n</a11y-table></section>`;
+  });
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two grids · a11y-table</title>
+<link rel="stylesheet" href="${assets}a11y-table.css">
+<link rel="stylesheet" href="${assets}demo.css">
+</head>
+<body>
+<header class="demo-header"><nav aria-label="Demos"><a href="${assets === '/' ? '/' : '../'}">All demos</a></nav> <small>two named grids · rows: ${n} each</small></header>
+<main class="demo-two">
+<h1>Two grids on one page</h1>
+<p class="demo-intro">Each grid has a <code>name</code>, so its control ids and its query parameters (<code>customers.sort</code>, <code>orders.q</code>) are its own. Sorting or filtering one leaves the other's state in the URL untouched, with and without script.</p>
+${blocks.join('\n')}
+<script type="module" src="${assets}a11y-table.js"></script>
+</main>
+</body>
+</html>`;
+}
+
 export function index() {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>a11y-table demo</title><link rel="stylesheet" href="/a11y-table.css"></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>a11y-table demo</title><link rel="stylesheet" href="/a11y-table.css"><link rel="stylesheet" href="/demo.css"></head><body><main>
 <h1>a11y-table demo</h1>
 <ul>
 <li><a href="/baseline/">Baseline</a>: the no-JS table</li>
@@ -122,6 +160,7 @@ export function index() {
 <li>Grouped by country, then status, sorted by the amount total: <a href="/baseline/?g=country&g=status&sort=amount&dir=descending">baseline</a>, <a href="/table/?g=country&g=status&sort=amount&dir=descending">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending">grid (a treegrid)</a>; with the TanStack engine: <a href="/table/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">grid</a></li>
 <li>A redacted column (the account number stays on the server; the cells show "Ending 1234" and nothing can sort, search, group or edit it): <a href="/baseline/?redacted=1">baseline</a>, <a href="/table/?redacted=1">table</a>, <a href="/grid/?redacted=1">grid</a>, <a href="/table/?redacted=1&source=server">server-side pages</a></li>
 <li>Japanese names (kanji with the kana reading as ruby, sorted and searched by the reading, the romanised form in its own language): <a href="/baseline/?ja=1">baseline</a>, <a href="/table/?ja=1&sort=name_ja">table, sorted by reading</a>, <a href="/grid/?ja=1&g=name_ja&sort=name_ja">grid, grouped by name</a>, <a href="/table/?ja=1&engine=tanstack&sort=name_ja">TanStack engine</a></li>
+<li><a href="/two/">Two named grids on one page</a>: separate ids and query parameters, one URL</li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
 </ul></main></body></html>`;
@@ -145,6 +184,7 @@ export function createServer() {
         res.end(page({ pathname: p, params: url.searchParams, variant: p.slice(1, -1) }));
         return;
       }
+      if (p === '/two/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(twoPage({ pathname: p, params: url.searchParams })); return; }
       if (p === '/rows.json') {
         const n = sizeOf(url.searchParams);
         const { columns, engine } = dataset(n, isRedacted(url.searchParams), isJapanese(url.searchParams));
@@ -154,6 +194,7 @@ export function createServer() {
         return;
       }
       if (p === '/a11y-table.css') return serveFile(res, path.join(here, '..', 'src', 'a11y-table.css'));
+      if (p === '/demo.css') return serveFile(res, path.join(here, 'demo.css'));
       if (p.endsWith('.js') || p.endsWith('.map')) return serveFile(res, path.join(here, '..', 'dist', path.basename(p)));
       res.writeHead(404); res.end('not found');
     } catch (e) {

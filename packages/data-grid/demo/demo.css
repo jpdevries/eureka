@@ -1,0 +1,8 @@
+/* The demo pages' own styles: the page frame around the grid, not the grid. The package stylesheet styles the grid only. */
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; margin: 1rem 2rem; line-height: 1.4; }
+.demo-header { display: flex; gap: 1rem; align-items: baseline; margin-block-end: 1rem; }
+.demo--frame { block-size: 100dvh; box-sizing: border-box; margin: 0; padding: 1rem 2rem; display: flex; flex-direction: column; }
+.demo--frame main { flex: 1 1 auto; min-block-size: 0; display: flex; flex-direction: column; }
+.demo--frame main > :not(a11y-table, .a11y-table--frame) { flex: 0 0 auto; }
+.demo-two { display: grid; gap: 2rem; }
