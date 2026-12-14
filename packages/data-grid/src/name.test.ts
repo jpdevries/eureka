@@ -9,7 +9,7 @@ import { VanillaEngine } from './engine-vanilla.js';
 import { linkTo, renderFacetControls, renderFilterForm, renderGroupControls, renderPagination } from './render.js';
 import type { Query } from './types.js';
 
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], panel: true, ...p });
 const url = new URLSearchParams('customers.sort=amount&customers.dir=descending&customers.q=ada&customers.f.status=active&orders.sort=name&orders.page=3&theme=dark&q=unrelated');
 
 describe('the query protocol with a name', () => {
@@ -103,7 +103,7 @@ describe('the stylesheet', () => {
   });
 
   it('declares its tokens on the grid roots with host overrides winning', () => {
-    expect(css).toContain(':where(a11y-table, .a11y-table, .a11y-table--frame)');
+    expect(css).toContain(':where(a11y-table, .a11y-table, .a11y-table--frame, .a11y-table--panel)');
     for (const t of ['border', 'head', 'stripe', 'focus', 'selected']) expect(css).toContain(`--_a11y-${t}: var(--a11y-table-${t}, light-dark(`);
     expect(css).toContain('font-family: var(--a11y-table-font, inherit)');
     expect(css).not.toMatch(/var\(--a11y-table-(border|head|stripe|focus|selected)\)/); // rules read the private tokens

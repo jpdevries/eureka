@@ -107,6 +107,8 @@ export interface Query {
   newTabs: boolean;
   /** The rows whose detail row is shown (`d` repeated, GRID-59). */
   details: string[];
+  /** The filter panel is open (GRID-27); the URL carries `panel=0` while it is collapsed. */
+  panel: boolean;
 }
 /** The host's defaults for what the URL does not say. */
 export interface QueryDefaults { newTabs?: boolean }

@@ -101,6 +101,9 @@ export class A11yTable extends HTMLElement {
   #detailSrc = new WeakMap<Element, string>();
   #detailContext: string | undefined;
   #lastDetails: string[] = [];
+  // the filter panel (GRID-27): the head the toggle hides and shows; its state is remembered per grid in sessionStorage
+  #panelEl: HTMLElement | null = null;
+  #panelToggle: HTMLButtonElement | null = null;
   // grid mode
   #grid = false;
   /** Row 0 is the header row, row k the view's row k-1, drawn or not; `detail` puts the current cell in that row's detail row. */
@@ -250,6 +253,8 @@ export class A11yTable extends HTMLElement {
     // The server already drew this query; the first render only reconciles attributes (and, in server mode, nothing moves).
     this.#view = this.#scrubView(await this.#source.query(this.#query));
     this.#render(this.#view, false);
+    // the panel's remembered state, applied after the first render (a hydrating host sees the server's markup first) when the URL does not say
+    if (this.#panelToggle && this.#query.panel && !url.searchParams.has(paramName('panel', this.#name)) && this.#storedPanel() === '0') { this.#query = { ...this.#query, panel: false }; this.#applyPanel(false); this.#writeUrl(); }
     measure('hydrate');
     this.setAttribute('data-ready', this.engineName);
     this.#resolveReady();
@@ -312,6 +317,17 @@ export class A11yTable extends HTMLElement {
       for (const attr of ['aria-expanded', 'aria-controls']) { const v = a.getAttribute(attr); if (v !== null) btn.setAttribute(attr, v); }
       btn.replaceChildren(...a.childNodes); a.replaceWith(btn);
     }
+    // the filter panel's toggle becomes a button with the same name and state (GRID-27)
+    const toggle = this.querySelector<HTMLElement>('.a11y-table__paneltoggle');
+    if (toggle) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'a11y-table__paneltoggle'; btn.dataset.panel = '';
+      for (const attr of ['aria-expanded', 'aria-controls']) { const v = toggle.getAttribute(attr); if (v !== null) btn.setAttribute(attr, v); }
+      btn.replaceChildren(...toggle.childNodes); toggle.replaceWith(btn); this.#panelToggle = btn;
+      const id = btn.getAttribute('aria-controls');
+      this.#panelEl = (id && document.getElementById(id)) || this.querySelector<HTMLElement>('.a11y-table__head');
+      btn.addEventListener('click', () => { void this.#togglePanel(!this.#query.panel); });
+    }
     // an action form submits as it would without script unless the host handles the event and prevents it
     this.#table.addEventListener('submit', (e) => {
       const form = (e.target as Element).closest<HTMLFormElement>('form.a11y-table__action');
@@ -362,7 +378,9 @@ export class A11yTable extends HTMLElement {
     // live region, right after the filter
     this.#status = document.createElement('div');
     this.#status.className = 'a11y-table__status'; this.#status.setAttribute('role', 'status'); this.#status.setAttribute('aria-live', 'polite');
-    (form ?? this.#table).insertAdjacentElement(form ? 'afterend' : 'beforebegin', this.#status);
+    // with a collapsible panel the region sits before the scroller, never inside the hidden head
+    if ((this.#panelToggle || this.hasAttribute('panel')) && this.#scroller) this.#scroller.insertAdjacentElement('beforebegin', this.#status);
+    else (form ?? this.#table).insertAdjacentElement(form ? 'afterend' : 'beforebegin', this.#status);
     // pagination links become buttons
     const nav = this.querySelector('nav.a11y-table__pagination');
     if (nav) {
@@ -418,6 +436,26 @@ export class A11yTable extends HTMLElement {
       this.dispatchEvent(new CustomEvent('a11y-table-detail', { bubbles: true, detail: { rowId: id, open } }));
     });
   }
+
+  /** Show or hide the filter panel (GRID-27): the head's `hidden`, the toggle's state, the URL's `panel`, the stored state, and an announcement. */
+  #togglePanel(open: boolean): Promise<void> {
+    this.#applyPanel(open);
+    this.#nextAnnouncement = open ? 'Filters shown.' : 'Filters hidden.';
+    return this.#run({ panel: open }, false);
+  }
+  #applyPanel(open: boolean): void {
+    if (this.#panelEl) this.#panelEl.hidden = !open;
+    this.#panelToggle?.setAttribute('aria-expanded', String(open));
+    try { sessionStorage.setItem(this.#panelKey(), open ? '1' : '0'); } catch { /* no storage: the URL still carries it */ }
+  }
+  /** The state to the URL (GRID-64): every other parameter, another grid's included, kept as it is right now. */
+  #writeUrl(): void {
+    const keep = new URLSearchParams([...new URL(location.href).searchParams].filter(([k]) => !isQueryParam(k, this.#name)));
+    const params = queryParams(this.#query, keep, this.#name, this.#defaults).toString();
+    history.replaceState(null, '', location.pathname + (params ? `?${params}` : ''));
+  }
+  #panelKey(): string { return `a11y-table:panel:${this.#name ?? location.pathname}`; }
+  #storedPanel(): string | null { try { return sessionStorage.getItem(this.#panelKey()); } catch { return null; } }
 
   /** Redraw the group-by and facet controls for the new view, keeping focus (and the caret) where it was. */
   #syncControls(view: View): void {
@@ -585,10 +623,7 @@ export class A11yTable extends HTMLElement {
     this.#prev?.setAttribute('aria-disabled', String(view.page <= 1));
     this.#next?.setAttribute('aria-disabled', String(view.page >= view.pageCount));
     if (this.#sizeSelect) this.#sizeSelect.value = q.pageSize === 0 ? 'all' : String(q.pageSize);
-    // every other parameter in the URL (another grid's state included) is kept as it is right now, not as it was at hydration
-    const keep = new URLSearchParams([...new URL(location.href).searchParams].filter(([k]) => !isQueryParam(k, this.#name)));
-    const params = queryParams(q, keep, this.#name, this.#defaults).toString();
-    history.replaceState(null, '', location.pathname + (params ? `?${params}` : ''));
+    this.#writeUrl();
     this.#syncControls(view);
     if (announce) this.#announce(this.#nextAnnouncement ?? statusText(view, q, this.#columns, this.#count));
     this.#nextAnnouncement = null;

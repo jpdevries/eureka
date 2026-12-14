@@ -357,6 +357,25 @@ export function renderTabsControl(query: Query, name?: string): string {
   return `<p class="a11y-table__tabs"><input type="hidden" name="${field}" value="0"><input type="checkbox" id="${id}" name="${field}" value="1"${query.newTabs ? ' checked' : ''}> <label for="${id}">Open links in their own tab</label></p>`;
 }
 
+/**
+ * The filter panel's toggle (GRID-27): "Filters" with `aria-expanded` and `aria-controls` naming the head. At Level 0 a
+ * link to the URL with `panel` toggled; enhanced, the element makes it a button.
+ */
+export function renderPanelToggle(query: Query, href: (patch: Partial<Query>) => string, name?: string, control: 'link' | 'button' = 'link'): string {
+  const attrs = `class="a11y-table__paneltoggle" aria-expanded="${query.panel !== false}" aria-controls="${idPrefix(name)}panel"`;
+  return control === 'link'
+    ? `<a href="${esc(href({ panel: query.panel === false }))}" rel="nofollow" ${attrs}>Filters</a>`
+    : `<button type="button" data-panel ${attrs}>Filters</button>`;
+}
+/**
+ * The head as a collapsible filter panel beside the table (GRID-27): the toggle in its own bar, then the
+ * `.a11y-table__head` with the id the toggle names, `hidden` while the URL says `panel=0`. Put `inner` (the filter
+ * form) in it and set `panel` on the element (or `a11y-table--panel` on the wrapper) for the side-by-side layout.
+ */
+export function renderPanel(query: Query, inner: string, o: { href: (patch: Partial<Query>) => string; name?: string }): string {
+  return `<p class="a11y-table__panelbar">${renderPanelToggle(query, o.href, o.name)}</p>\n<div class="a11y-table__head" id="${idPrefix(o.name)}panel"${query.panel === false ? ' hidden' : ''}>${inner}</div>`;
+}
+
 /** The filter: a GET form. Submitting it goes back to page 1; sort, size and expansion travel as hidden fields. */
 export function renderFilterForm(query: Query, action: string, keep: URLSearchParams = new URLSearchParams(), o: FilterFormOptions = {}): string {
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');

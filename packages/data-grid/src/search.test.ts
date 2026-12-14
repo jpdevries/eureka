@@ -8,7 +8,7 @@ import type { Column, Query } from './types.js';
 
 const columns: Column[] = [...CELL_COLUMNS, ...COLUMNS, ACCOUNT_COLUMN];
 const col = (id: string) => columns.find((c) => c.id === id)!;
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], ...p } as Query);
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], panel: true, ...p } as Query);
 
 describe('tokens and keys', () => {
   it('splits on whitespace outside quotes and drops the quotes', () => {

@@ -6,7 +6,7 @@ import type { Query, Row } from './types.js';
 
 const columns = [CELL_COLUMNS[0]!, ...COLUMNS];
 const rows: Row[] = withCells(generateRows(4)).map((r, i) => (i === 3 ? r : { ...r, detail: `<p>About <b>${r.id}</b></p>` })); // r4 has no detail
-const Q = (p: Partial<Query> = {}): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], ...p });
+const Q = (p: Partial<Query> = {}): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], panel: true, ...p });
 const view = { rows, total: 4, visible: 4, pageCount: 1, page: 1, start: 0 };
 
 describe('the d parameter', () => {

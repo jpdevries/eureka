@@ -228,7 +228,7 @@ export const DEFAULT_PAGE_SIZE = 50;
 
 export const MAX_GROUP_DEPTH = 3;
 /** Is this search param part of the query protocol (as opposed to a host's own knob)? */
-const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets', 'tabs', 'd'];
+const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets', 'tabs', 'd', 'panel'];
 /**
  * Is `key` one of this grid's query parameters. A named grid (`<a11y-table name="orders">`) prefixes every parameter
  * with its name (`orders.sort`, `orders.f.status`), so two grids on one page keep separate state in one URL.
@@ -311,7 +311,7 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
   const tabs = params.getAll('tabs').at(-1); // a form sends a hidden 0 then the checkbox's 1: the last one counts
   const newTabs = tabs === '1' ? true : tabs === '0' ? false : defaults.newTabs ?? false;
   const details = [...new Set(params.getAll('d').filter(Boolean))];
-  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize, newTabs, details: details.length ? details : defaults.details ?? [] };
+  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize, newTabs, details: details.length ? details : defaults.details ?? [], panel: params.get('panel') !== '0' };
 }
 
 /** Write a query to search params, leaving out defaults (the host's, for `tabs`) so the clean URL stays clean. Other params are kept. */
@@ -328,6 +328,7 @@ export function queryParams(q: Query, base: URLSearchParams = new URLSearchParam
   if (q.pageSize !== DEFAULT_PAGE_SIZE) set('size', q.pageSize === 0 ? 'all' : String(q.pageSize));
   if (q.newTabs !== (defaults.newTabs ?? false)) set('tabs', q.newTabs ? '1' : '0');
   for (const d of q.details ?? []) append('d', d); // a hand-built query may lack it
+  if (q.panel === false) set('panel', '0'); // open is the default and goes unsaid
   return p;
 }
 

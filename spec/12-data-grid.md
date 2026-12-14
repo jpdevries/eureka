@@ -157,6 +157,25 @@ attributes listed here, which are the contract.
   and knows only those; a page whose table does not hold every row
   SHOULD carry the block or set `src` (GRID-62).
 
+- **GRID-27** The head MAY be a filter panel beside the table (`panel` on
+  the element, `.a11y-table--panel` on the wrapper): the `.a11y-table__head`
+  then carries `id="{prefix}panel"` and is preceded by `<p
+  class="a11y-table__panelbar">` holding the toggle,
+  `class="a11y-table__paneltoggle"`, text "Filters", with `aria-expanded`
+  and `aria-controls` naming the head: at Level 0 an `<a href
+  rel="nofollow">` to the URL with `panel` toggled (GRID-30), enhanced a
+  `<button type="button" data-panel>`. While collapsed the head is
+  `hidden`. The panel adds no landmark of its own: the filter form inside
+  it is the search landmark (GRID-20). Enhanced, the toggle hides or shows
+  the head in place, writes `panel` to the URL, announces "Filters
+  hidden." or "Filters shown.", and remembers the state for the session in
+  `sessionStorage` (per grid name, else per page path); the remembered
+  state is applied after the first render, and only when the URL does not
+  say, so a hydrating host sees the server's markup first. With a panel
+  the live region (GRID-65) sits before the table's scroller rather than
+  after the form, so it is never inside the hidden head. Below 48em wide
+  the panel stacks above the table (GRID-94).
+
 ## 3. The URL protocol
 
 - **GRID-30** The state of a grid is its page's query string, read by the
@@ -168,7 +187,8 @@ attributes listed here, which are the contract.
   group key, or `x=*` for all; `page` (1-based); `size` (a number, or
   `all`); `tabs` (`1` or `0`, the own-tab setting, GRID-57; the last
   value counts, since the form sends a `0` then the checkbox's `1`); `d`
-  repeated per row whose detail row is shown (GRID-59).
+  repeated per row whose detail row is shown (GRID-59); `panel` (`0`
+  while the filter panel is collapsed, GRID-27).
 - **GRID-31** A parameter that names an unknown column, a column that
   cannot do the thing (sort a non-sortable, group a redacted or actions
   column, filter a column without a facet), an unknown direction or an
@@ -177,7 +197,7 @@ attributes listed here, which are the contract.
 - **GRID-32** Written URLs omit defaults: no `sort` when unsorted, no
   `page` for page 1, no `size` for the default page size, no `x` when
   nothing is expanded, no `tabs` when the setting equals the host's
-  default. Parameters outside the protocol are kept as they
+  default, no `panel` while the panel is open. Parameters outside the protocol are kept as they
   are, so a host's own parameters survive every link and form.
 - **GRID-33** A named grid (`<a11y-table name="orders">`, or the same
   name given to the render functions) prefixes every parameter with
@@ -372,7 +392,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   the group-by and facet controls (keeping focus and the caret where they
   were).
 - **GRID-65** The element creates one `role="status"` live region
-  (`.a11y-table__status`, right after the filter form) and announces the
+  (`.a11y-table__status`, right after the filter form; before the table's
+  scroller with a filter panel, GRID-27) and announces the
   result of every change: the sort ("Sorted by Amount, descending."), the
   grouping ("Grouped by Country, then Status: 23 groups."), the count
   sentence and the page ("Page 2 of 20."); a toggle announces "{group}
@@ -395,8 +416,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-67** Attributes: `name` (GRID-33), `page-size`, `count`, `src`,
   `engine`, `locale` (default: the document's `lang`), `time-zone`,
   `interactive`, `editable`, `selectable`, `multiselect` (both implied by
-  a selection column, GRID-58), `page-step`, `frame`, `new-tabs`
-  (GRID-57), `windowing` (GRID-69). `interactive` MAY change at runtime.
+  a selection column, GRID-58), `page-step`, `frame`, `panel` (GRID-27),
+  `new-tabs` (GRID-57), `windowing` (GRID-69). `interactive` MAY change at runtime.
 - **GRID-69** With `windowing` (a threshold, default 300), a view with
   more rows than the threshold is windowed after the media browser's
   10 PERF-12b..d: the rows are cut into fixed blocks, the DOM holds the
@@ -508,13 +529,14 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-94** The frame layout (`frame`, `.a11y-table--frame`; GRID-67)
   keeps the head and the foot on screen and scrolls the table between
   them with its header row stuck, inside a block size the host bounds.
-  Its scroller (`.a11y-table__scroll`) is positioned, so visually hidden
-  text in the rows adds to the scroller's overflow and never to the
-  page's. Below 48em wide or 34em tall (reflow, WCAG 1.4.10) the frame
+  Its parts (`.a11y-table__head`, `.a11y-table__scroll`,
+  `.a11y-table__foot`) are positioned, so visually hidden text inside
+  them adds to the part's overflow and never to the page's. Below 48em wide or 34em tall (reflow, WCAG 1.4.10) the frame
   releases: the grid is a block, the page scrolls, the header row no
   longer sticks and only the table keeps its horizontal scroll; windowing
-  then follows the page. `frame="always"` (`.a11y-table--frame-always`)
-  keeps the frame at every size.
+  then follows the page, and a filter panel (GRID-27) stacks above the
+  table. `frame="always"` (`.a11y-table--frame-always`) keeps the frame at
+  every size.
 - **GRID-95** A selection cell's `<label>` (GRID-58) is at least 24 by 24
   CSS pixels, centred in the cell, so the target is the label and not the
   bare checkbox (WCAG 2.5.8 without the spacing exception).

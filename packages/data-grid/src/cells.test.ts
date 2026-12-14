@@ -11,7 +11,7 @@ const LA = 'America/Los_Angeles';
 const when: Column = { id: 'when', label: 'When', type: 'datetime', sortable: true, facet: 'range', timeZone: LA };
 const order: Column = { id: 'order', label: 'Order', type: 'link', sortable: true, editable: true };
 const act: Column = { id: 'act', label: 'Actions', type: 'actions', sortable: true, editable: true, groupable: true, aggregate: 'count', facet: 'values', context: 'order' };
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], panel: true, ...p });
 const row: Row = { id: 'r1', cells: { order: 'EXC-0004', when: '2026-03-02T07:30:00.000Z', act: null, name: 'Ada' }, links: { order: '/orders/exc-0004/' }, actions: { act: [{ label: 'Resolve', action: '/act', method: 'post', fields: { id: 'r1', do: 'resolve' } }, { label: 'Open', action: '/orders/exc-0004/', method: 'get' }] } };
 
 describe('time zones through Intl', () => {

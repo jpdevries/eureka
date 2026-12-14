@@ -25,7 +25,8 @@ const PAGES = [
   ['japanese', 'grid', 'ja=1', 'Japanese names'],
   ['cells', 'grid', 'cells=1', 'Link, date-time and action cells'],
   ['select', 'grid', 'select=1&cells=1', 'A selection column'],
-  ['detail', 'grid', 'detail=1&cells=1', 'Detail rows']
+  ['detail', 'grid', 'detail=1&cells=1', 'Detail rows'],
+  ['panel', 'grid', 'layout=panel&cells=1&frame=1&size=250', 'Filters in a side panel']
 ];
 
 export function buildStatic(out = path.join(pkg, 'dist-static')) {
@@ -97,6 +98,7 @@ function landing() {
 <li><a href="cells/">Link, date-time and action cells</a>: an order number that links to its order, the last order shown in Los Angeles time as a <code>&lt;time&gt;</code> and filtered by a date-time range, and each row's actions as small forms that work without script. In grid mode, Enter on an actions cell reaches its buttons and the arrow keys move between them.</li>
 <li><a href="select/">A selection column</a>: a checkbox in every row that belongs to the “Archive selected” form after the table, so a bulk action submits the chosen rows without script; enhanced, Space checks the row and a row selected then filtered out is still submitted.</li>
 <li><a href="detail/">Detail rows</a>: a toggle in each row's first cell shows a few more fields and a short history under the row; in grid mode Down Arrow moves into them. Without script the toggle is a link and the URL names the shown rows.</li>
+<li><a href="panel/">Filters in a side panel</a>: the head beside the table in the frame, collapsible with a toggle; the state travels in the URL without script and is remembered with it.</li>
 <li><a href="two/">Two grids on one page</a>: each with a <code>name</code>, so control ids and query parameters stay apart in one URL.</li>
 <li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/jpdevries/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
 </ul>
