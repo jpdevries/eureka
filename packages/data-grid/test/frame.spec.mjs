@@ -32,6 +32,32 @@ test('pagination stays on screen while the table scrolls under a stuck header', 
   if (javaScriptEnabled) expect(await violations(page)).toEqual([]); // axe is script; the no-JS DOM is covered by axe.spec with the bundle blocked
 });
 
+test('hidden text inside the rows stays inside the scroller: the page does not grow a scrollbar of its own', async ({ page, javaScriptEnabled }) => {
+  await page.goto(`/${javaScriptEnabled ? 'table' : 'baseline'}/?frame=1&cells=1&select=1&n=1000&size=250`); // action context and "Select {row}" text in every row
+  if (javaScriptEnabled) await ready(page);
+  await expect(page.locator('tbody tr')).toHaveCount(250);
+  expect(await page.evaluate(() => [document.documentElement.scrollHeight <= window.innerHeight + 1, document.documentElement.scrollWidth <= window.innerWidth + 1])).toEqual([true, true]);
+  expect(await scroller(page).evaluate((el) => getComputedStyle(el).position)).toBe('relative');
+});
+
+test('the frame releases below 48em wide or 34em tall (reflow), unless it says always', async ({ page, javaScriptEnabled }) => {
+  const url = (frame) => `/${javaScriptEnabled ? 'table' : 'baseline'}/?frame=${frame}&n=1000&size=250`;
+  const state = () => page.evaluate(() => { const el = document.querySelector('a11y-table, .a11y-table--frame'), s = el.querySelector('.a11y-table__scroll'); return { display: getComputedStyle(el).display, sticky: getComputedStyle(el.querySelector('thead th')).position, overflowX: getComputedStyle(s).overflowX, pageScrolls: document.documentElement.scrollHeight > window.innerHeight + 1, scrollerScrolls: s.scrollHeight > s.clientHeight + 1 }; });
+  await page.goto(url(1));
+  if (javaScriptEnabled) await ready(page);
+  expect(await state()).toEqual({ display: 'flex', sticky: 'sticky', overflowX: 'auto', pageScrolls: false, scrollerScrolls: true });
+  await page.setViewportSize({ width: 360, height: 640 }); // a phone, or 400% zoom of a desktop window
+  expect(await state()).toEqual({ display: 'block', sticky: 'static', overflowX: 'auto', pageScrolls: true, scrollerScrolls: false });
+  await page.setViewportSize({ width: 1280, height: 500 }); // wide but short
+  expect((await state()).display).toBe('block');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect((await state()).display).toBe('flex');
+  await page.goto(url('always'));
+  if (javaScriptEnabled) await ready(page);
+  await page.setViewportSize({ width: 360, height: 640 });
+  expect(await state()).toMatchObject({ display: 'flex', sticky: 'sticky', overflowX: 'auto', scrollerScrolls: true }); // kept (the demo's stacked facets may outgrow this viewport on their own)
+});
+
 test('with script: a new page starts at the top, and Control+End in grid mode scrolls the last row into view below the header', async ({ page, javaScriptEnabled }) => {
   test.skip(!javaScriptEnabled, 'needs script');
   await page.goto('/grid/?frame=1&n=1000&size=250');
