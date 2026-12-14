@@ -2,7 +2,7 @@
 // filtering and paging detach and reattach them, and only rows the server never sent (a later page in server mode)
 // are created, with the same render functions the server used. Table mode keeps the native table; the `interactive`
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
-import { DEFAULT_PAGE_SIZE, formatCell, isQueryParam, isRedacted, nextDir, normalizeColumn, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, formatCell, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { cellContent, countText, num, renderFacetControls, renderGroupControls, renderRow, statusText, type GroupRender } from './render.js';
 import type { Aggregate, Cell, Column, ColumnType, Engine, Query, Row, View } from './types.js';
@@ -59,7 +59,8 @@ export class A11yTable extends HTMLElement {
   #sizeSelect: HTMLSelectElement | null = null;
   #filterInput: HTMLInputElement | null = null;
   #locale = 'en-US';
-  #keep = new URLSearchParams();
+  /** The grid's name (the `name` attribute): prefixes its query parameters and control ids so several grids share a page. */
+  #name: string | undefined;
   #scroller: HTMLElement | null = null;
   #lastPage = 0;
   // grid mode
@@ -102,10 +103,10 @@ export class A11yTable extends HTMLElement {
     }));
     this.#redacted = this.#columns.filter(isRedacted).map((c) => c.id);
     const url = new URL(location.href);
-    this.#keep = new URLSearchParams([...url.searchParams].filter(([k]) => !isQueryParam(k)));
+    this.#name = this.getAttribute('name') || undefined;
     const sizeAttr = this.getAttribute('page-size');
     const pageSize = sizeAttr === 'all' ? 0 : sizeAttr ? Number(sizeAttr) : DEFAULT_PAGE_SIZE;
-    this.#query = parseQuery(url.searchParams, this.#columns, { pageSize, facets: !!this.querySelector('.a11y-table__facets') }); // facets only when there are controls to show them
+    this.#query = parseQuery(url.searchParams, this.#columns, { pageSize, facets: !!this.querySelector('.a11y-table__facets'), name: this.#name }); // facets only when there are controls to show them
     for (const tr of this.#tbody.rows) if (tr.dataset.id && !tr.hasAttribute('data-group')) this.#rowNodes.set(tr.dataset.id, tr);
 
     const src = this.getAttribute('src');
@@ -185,15 +186,15 @@ export class A11yTable extends HTMLElement {
     // the filter form submits in place; keystrokes filter as they come; the group-by and facet controls apply on change
     const form = this.#form = this.querySelector<HTMLFormElement>('form.a11y-table__filter');
     if (form) {
-      this.#filterInput = form.querySelector<HTMLInputElement>('input[name="q"]');
+      this.#filterInput = form.querySelector<HTMLInputElement>(`input[name="${paramName('q', this.#name)}"]`);
       form.querySelector('.a11y-table__search button[type="submit"], :scope > button[type="submit"]')?.remove(); // keystrokes filter now; Enter still submits in place
       form.addEventListener('submit', (e) => { e.preventDefault(); this.#run({ filter: this.#filterInput?.value ?? '', ...this.#fieldFilters(), page: 1 }); });
       this.#filterInput?.addEventListener('input', () => this.#run({ filter: this.#filterInput!.value, page: 1 }));
       this.#groupBox = form.querySelector('.a11y-table__groupby'); this.#facetBox = form.querySelector('.a11y-table__facets');
       form.addEventListener('change', (e) => {
         const el = e.target as HTMLSelectElement | HTMLInputElement;
-        if (el.name === 'g') { const groupBy = [...form.querySelectorAll<HTMLSelectElement>('select[name="g"]')].map((s) => s.value).filter((v, i, a) => v && a.indexOf(v) === i); this.#run({ groupBy, expanded: [], page: 1 }); }
-        else if (el.name.startsWith('f.')) this.#run({ ...this.#fieldFilters(), page: 1 });
+        if (el.name === paramName('g', this.#name)) { const groupBy = [...form.querySelectorAll<HTMLSelectElement>(`select[name="${paramName('g', this.#name)}"]`)].map((s) => s.value).filter((v, i, a) => v && a.indexOf(v) === i); this.#run({ groupBy, expanded: [], page: 1 }); }
+        else if (el.name.startsWith(paramName('f.', this.#name))) this.#run({ ...this.#fieldFilters(), page: 1 });
       });
       form.addEventListener('click', (e) => {
         const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-expand]');
@@ -226,9 +227,9 @@ export class A11yTable extends HTMLElement {
     const filters: Record<string, string> = {};
     for (const c of this.#columns) {
       if (!c.facet || !this.#form) continue;
-      if (c.facet === 'values') { const v = this.#form.querySelector<HTMLSelectElement>(`select[name="f.${c.id}"]`)?.value ?? ''; if (v) filters[c.id] = v; }
+      if (c.facet === 'values') { const v = this.#form.querySelector<HTMLSelectElement>(`select[name="${paramName(`f.${c.id}`, this.#name)}"]`)?.value ?? ''; if (v) filters[c.id] = v; }
       else {
-        const min = this.#form.querySelector<HTMLInputElement>(`input[name="f.${c.id}.min"]`)?.value.trim() ?? '', max = this.#form.querySelector<HTMLInputElement>(`input[name="f.${c.id}.max"]`)?.value.trim() ?? '';
+        const min = this.#form.querySelector<HTMLInputElement>(`input[name="${paramName(`f.${c.id}.min`, this.#name)}"]`)?.value.trim() ?? '', max = this.#form.querySelector<HTMLInputElement>(`input[name="${paramName(`f.${c.id}.max`, this.#name)}"]`)?.value.trim() ?? '';
         if (min || max) filters[c.id] = `${min}..${max}`;
       }
     }
@@ -266,8 +267,8 @@ export class A11yTable extends HTMLElement {
       }
       return next;
     };
-    this.#groupBox = swap(this.#groupBox, renderGroupControls(q, this.#columns, 'button'));
-    this.#facetBox = swap(this.#facetBox, renderFacetControls(q, this.#columns, view.facets, this.#locale));
+    this.#groupBox = swap(this.#groupBox, renderGroupControls(q, this.#columns, 'button', undefined, this.#name));
+    this.#facetBox = swap(this.#facetBox, renderFacetControls(q, this.#columns, view.facets, this.#locale, this.#name));
   }
 
   /** Apply a change to the query, ask the source, draw and announce. Calls are serialised so a slow fetch never draws over a newer one. */
@@ -349,7 +350,9 @@ export class A11yTable extends HTMLElement {
     this.#prev?.setAttribute('aria-disabled', String(view.page <= 1));
     this.#next?.setAttribute('aria-disabled', String(view.page >= view.pageCount));
     if (this.#sizeSelect) this.#sizeSelect.value = q.pageSize === 0 ? 'all' : String(q.pageSize);
-    const params = queryParams(q, this.#keep).toString();
+    // every other parameter in the URL (another grid's state included) is kept as it is right now, not as it was at hydration
+    const keep = new URLSearchParams([...new URL(location.href).searchParams].filter(([k]) => !isQueryParam(k, this.#name)));
+    const params = queryParams(q, keep, this.#name).toString();
     history.replaceState(null, '', location.pathname + (params ? `?${params}` : ''));
     this.#syncControls(view);
     if (announce) this.#announce(this.#nextAnnouncement ?? statusText(view, q, this.#columns, this.#count));
