@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ACCOUNT_COLUMN, COLUMNS, generateRows, parseQuery, queryParams, redactRows, withAccounts } from '../dist/data.js';
+import { ACCOUNT_COLUMN, COLUMNS, JA_COLUMNS, generateRows, parseQuery, queryParams, redactRows, withAccounts, withJapanese } from '../dist/data.js';
 import { renderFilterForm, renderPagination, renderTable, linkTo, esc } from '../dist/render.js';
 import { VanillaEngine } from '../dist/engine-vanilla.js';
 
@@ -18,13 +18,19 @@ const DEFAULT_ROWS = Number(arg('rows', 1000));
 const MAX_ROWS = 50000;
 
 const datasets = new Map();
-/** The rows and a server-side engine over them; with `redacted`, the account column whose values stay here. */
-export function dataset(n, redacted) {
-  const key = `${n}:${redacted ? 'redacted' : ''}`;
+/**
+ * The rows and a server-side engine over them; with `redacted`, the account column whose values stay here; with `ja`,
+ * the Japanese name columns (kanji with a kana reading as ruby, the hidden reading it sorts by, the romanised form).
+ */
+export function dataset(n, redacted, ja = false) {
+  const key = `${n}:${redacted ? 'redacted' : ''}:${ja ? 'ja' : ''}`;
   let d = datasets.get(key);
   if (!d) {
-    const columns = redacted ? [...COLUMNS, ACCOUNT_COLUMN] : COLUMNS;
-    const rows = redacted ? withAccounts(generateRows(n)) : generateRows(n);
+    let columns = ja ? [COLUMNS[0], ...JA_COLUMNS, ...COLUMNS.slice(1)] : [...COLUMNS];
+    if (redacted) columns = [...columns, ACCOUNT_COLUMN];
+    let rows = generateRows(n);
+    if (ja) rows = withJapanese(rows);
+    if (redacted) rows = withAccounts(rows);
     const engine = new VanillaEngine(); engine.setData(rows, columns);
     d = { rows, columns, engine }; datasets.set(key, d);
   }
@@ -32,9 +38,10 @@ export function dataset(n, redacted) {
 }
 const sizeOf = (params) => Math.min(MAX_ROWS, Math.max(1, Number(params.get('n')) || DEFAULT_ROWS));
 const isRedacted = (params) => params.get('redacted') === '1';
+const isJapanese = (params) => params.get('ja') === '1';
 
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 const INTRO = {
@@ -52,7 +59,8 @@ const SERVER_NAV = ['baseline', 'table', 'grid'];
 export function page({ pathname, params, variant, assets = '/', nav, title: customTitle }) {
   const n = sizeOf(params);
   const redacted = isRedacted(params);
-  const { rows, columns, engine } = dataset(n, redacted);
+  const ja = isJapanese(params);
+  const { rows, columns, engine } = dataset(n, redacted, ja);
   const facets = params.get('facets') !== '0';
   const query = parseQuery(params, columns, { facets });
   const view = engine.query(query);
@@ -72,7 +80,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
-    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}"`);
+    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
     if (frame) attrs.push('frame');
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
@@ -82,7 +90,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   const heading = customTitle ?? title;
   return `<!doctype html>
 <html lang="en">
@@ -113,6 +121,7 @@ export function index() {
 <li>Frame layout (header and pagination always on screen, the table scrolls between them): <a href="/baseline/?frame=1&size=250">baseline</a>, <a href="/table/?frame=1&size=250">table</a>, <a href="/grid/?frame=1&size=250">grid</a></li>
 <li>Grouped by country, then status, sorted by the amount total: <a href="/baseline/?g=country&g=status&sort=amount&dir=descending">baseline</a>, <a href="/table/?g=country&g=status&sort=amount&dir=descending">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending">grid (a treegrid)</a>; with the TanStack engine: <a href="/table/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">grid</a></li>
 <li>A redacted column (the account number stays on the server; the cells show "Ending 1234" and nothing can sort, search, group or edit it): <a href="/baseline/?redacted=1">baseline</a>, <a href="/table/?redacted=1">table</a>, <a href="/grid/?redacted=1">grid</a>, <a href="/table/?redacted=1&source=server">server-side pages</a></li>
+<li>Japanese names (kanji with the kana reading as ruby, sorted and searched by the reading, the romanised form in its own language): <a href="/baseline/?ja=1">baseline</a>, <a href="/table/?ja=1&sort=name_ja">table, sorted by reading</a>, <a href="/grid/?ja=1&g=name_ja&sort=name_ja">grid, grouped by name</a>, <a href="/table/?ja=1&engine=tanstack&sort=name_ja">TanStack engine</a></li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
 </ul></main></body></html>`;
@@ -138,7 +147,7 @@ export function createServer() {
       }
       if (p === '/rows.json') {
         const n = sizeOf(url.searchParams);
-        const { columns, engine } = dataset(n, isRedacted(url.searchParams));
+        const { columns, engine } = dataset(n, isRedacted(url.searchParams), isJapanese(url.searchParams));
         const view = engine.query(parseQuery(url.searchParams, columns, { facets: url.searchParams.get('facets') === '1' }));
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
         res.end(JSON.stringify({ ...view, rows: redactRows(view.rows, columns), count: n }));

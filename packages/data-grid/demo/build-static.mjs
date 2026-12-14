@@ -21,7 +21,8 @@ const PAGES = [
   ['grid', 'grid', '', 'Grid mode'],
   ['frame', 'grid', 'frame=1&size=250', 'Frame layout'],
   ['redacted', 'grid', 'redacted=1', 'A redacted column'],
-  ['tanstack', 'table', 'engine=tanstack', 'The TanStack engine']
+  ['tanstack', 'table', 'engine=tanstack', 'The TanStack engine'],
+  ['japanese', 'grid', 'ja=1', 'Japanese names']
 ];
 
 export function buildStatic(out = path.join(pkg, 'dist-static')) {
@@ -60,6 +61,7 @@ function landing() {
 <li><a href="grid/">Grid mode</a>: a WAI-ARIA grid with one tab stop, arrow keys between cells, Enter or F2 to edit, Space to select. Grouped, it is a <a href="grid/?g=country&amp;g=status&amp;sort=amount&amp;dir=descending">treegrid</a>: Right Arrow opens a group, Left Arrow closes it or climbs to it.</li>
 <li><a href="frame/">Frame layout</a>: the filter and the pagination stay on screen and the table scrolls between them, with 250 rows per page.</li>
 <li><a href="redacted/">A redacted column</a>: the account number stays on the server; the cells show “Ending 1234” and nothing can sort, search, group, facet or edit it.</li>
+<li><a href="japanese/">Japanese names</a>: kanji with the kana reading as ruby, <a href="japanese/?sort=name_ja">sorted by the reading</a> rather than by code point, searched by the hidden reading (try <a href="japanese/?q=やまだ">やまだ</a> or <a href="japanese/?q=yamada">yamada</a>), <a href="japanese/?g=name_ja&amp;sort=name_ja">grouped by name</a>, every cell in its own <code>lang</code>.</li>
 <li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/jpdevries/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
 </ul>
 <p><a href="../">The Eureka media browser demo</a> · <a href="https://github.com/jpdevries/eureka/tree/main/packages/data-grid#readme">Documentation</a> · <a href="https://github.com/jpdevries/eureka">Source</a></p>
