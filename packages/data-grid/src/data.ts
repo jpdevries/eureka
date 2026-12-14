@@ -1,5 +1,5 @@
 // The demo dataset (deterministic, any size) and the query-string protocol shared by the no-JS page and the element.
-import type { Action, Cell, Column, Query, Row, Sort, SortDir } from './types.js';
+import type { Action, Cell, Column, Query, QueryDefaults, Row, Sort, SortDir } from './types.js';
 
 export const COLUMNS: readonly Column[] = [
   { id: 'name', label: 'Name', type: 'text', sortable: true, editable: true },
@@ -154,7 +154,7 @@ export const DEFAULT_PAGE_SIZE = 50;
 
 export const MAX_GROUP_DEPTH = 3;
 /** Is this search param part of the query protocol (as opposed to a host's own knob)? */
-const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets'];
+const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets', 'tabs'];
 /**
  * Is `key` one of this grid's query parameters. A named grid (`<a11y-table name="orders">`) prefixes every parameter
  * with its name (`orders.sort`, `orders.f.status`), so two grids on one page keep separate state in one URL.
@@ -167,6 +167,16 @@ export const isQueryParam = (key: string, name?: string): boolean => {
 export const paramName = (key: string, name?: string): string => (name ? `${name}.${key}` : key);
 /** The control id prefix for a grid called `name`: ids are `orders-filter`, `orders-size`, `orders-g1`, `orders-f-status`. */
 export const idPrefix = (name?: string): string => (name ? `${name}-` : 'a11y-table-');
+/**
+ * The browsing-context name a link opens in: `_blank` for a column that wants a fresh tab every time, else the href
+ * itself behind an underscore (`_/orders/exc-0012/`). The destination is the only identity that cannot drift: a row id
+ * may name another row after the server's data changes, the href always names the same document, so a second click
+ * returns to that document's tab and no other. The underscore keeps the name apart from a host's own window names;
+ * browsers treat an underscored name that is not a keyword as a name like any other.
+ */
+export const linkTarget = (column: Column, href: string): string => (column.newTab === 'blank' ? '_blank' : `_${href}`);
+/** Does a link column open its own tab: its own `newTab` when set, else the grid's setting. */
+export const opensOwnTab = (column: Column, newTabs: boolean): boolean => (column.newTab === undefined ? newTabs : column.newTab !== false);
 /** The params that belong to a grid called `name`, with the prefix removed, so the parser reads them as plain keys. */
 const ownParams = (params: URLSearchParams, name?: string): URLSearchParams =>
   name ? new URLSearchParams([...params].filter(([k]) => isQueryParam(k, name)).map(([k, v]) => [k.slice(name.length + 1), v])) : params;
@@ -219,11 +229,13 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
     }
     if (v) filters[c.id] = v;
   }
-  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize };
+  const tabs = params.getAll('tabs').at(-1); // a form sends a hidden 0 then the checkbox's 1: the last one counts
+  const newTabs = tabs === '1' ? true : tabs === '0' ? false : defaults.newTabs ?? false;
+  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize, newTabs };
 }
 
-/** Write a query to search params, leaving out defaults so the clean URL stays clean. Other params are kept. */
-export function queryParams(q: Query, base: URLSearchParams = new URLSearchParams(), name?: string): URLSearchParams {
+/** Write a query to search params, leaving out defaults (the host's, for `tabs`) so the clean URL stays clean. Other params are kept. */
+export function queryParams(q: Query, base: URLSearchParams = new URLSearchParams(), name?: string, defaults: QueryDefaults = {}): URLSearchParams {
   const p = new URLSearchParams(base);
   for (const k of [...p.keys()]) if (isQueryParam(k, name)) p.delete(k);
   const set = (k: string, v: string) => p.set(paramName(k, name), v), append = (k: string, v: string) => p.append(paramName(k, name), v);
@@ -234,6 +246,7 @@ export function queryParams(q: Query, base: URLSearchParams = new URLSearchParam
   if (q.groupBy.length) { if (q.expanded === 'all') set('x', '*'); else for (const x of q.expanded) append('x', x); }
   if (q.page > 1) set('page', String(q.page));
   if (q.pageSize !== DEFAULT_PAGE_SIZE) set('size', q.pageSize === 0 ? 'all' : String(q.pageSize));
+  if (q.newTabs !== (defaults.newTabs ?? false)) set('tabs', q.newTabs ? '1' : '0');
   return p;
 }
 

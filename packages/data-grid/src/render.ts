@@ -1,7 +1,12 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, idPrefix, isActions, isRedacted, isTemporal, nextDir, normalizeColumn, paramName, parseRange, queryParams, toWallTime, toggleExpanded } from './data.js';
-import type { Action, Column, Facet, Query, Row, View } from './types.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleExpanded } from './data.js';
+import type { Action, Column, Facet, Query, QueryDefaults, Row, View } from './types.js';
+
+/** What a cell's markup depends on beyond the row and the column: the grid's own-tab setting (`name` is kept for hosts that pass it). */
+export interface CellOptions { newTabs?: boolean; name?: string }
+/** The text inside a link that opens its own tab, visually hidden, so the link's name says what it does. */
+export const OWN_TAB_TEXT = ' (opens in its own tab)';
 
 export function esc(s: unknown): string {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -10,8 +15,8 @@ const nf = new Intl.NumberFormat('en-US');
 export const num = (n: number): string => nf.format(n);
 
 /** A link to the same page with part of the query changed. Params outside the query protocol are kept. */
-export function linkTo(path: string, query: Query, patch: Partial<Query>, keep: URLSearchParams = new URLSearchParams(), name?: string): string {
-  const p = queryParams({ ...query, ...patch }, keep, name);
+export function linkTo(path: string, query: Query, patch: Partial<Query>, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults): string {
+  const p = queryParams({ ...query, ...patch }, keep, name, defaults);
   const s = p.toString();
   return s ? `${path}?${s}` : path;
 }
@@ -29,6 +34,8 @@ export interface TableOptions {
   locale?: string;
   /** Extra class on the table (the content-visibility experiment). */
   tableClass?: string;
+  /** The grid's name, for the link targets of a named grid. */
+  name?: string;
 }
 
 export function countText(view: View, query: Query, count: number): string {
@@ -63,7 +70,7 @@ export function renderHeaderCell(column: Column, query: Query, href: (patch: Par
   }
   const meta = `${column.sortable ? ' data-sortable' : ''}${column.editable ? ' data-editable' : ''}${column.groupable ? ' data-groupable' : ''}${column.aggregate ? ` data-aggregate="${column.aggregate}"` : ''}${column.facet ? ` data-facet="${column.facet}"` : ''}`
     + `${column.lang ? ` data-lang="${esc(column.lang)}"` : ''}${column.sortBy ? ` data-sort-by="${esc(column.sortBy)}"` : ''}${column.ruby ? ` data-ruby="${esc(column.ruby)}"` : ''}${column.hidden ? ' data-hidden hidden' : ''}`
-    + `${column.type === 'datetime' ? ` data-time-zone="${esc(column.timeZone)}"` : ''}${isActions(column) && column.context ? ` data-context="${esc(column.context)}"` : ''}`;
+    + `${column.type === 'datetime' ? ` data-time-zone="${esc(column.timeZone)}"` : ''}${isActions(column) && column.context ? ` data-context="${esc(column.context)}"` : ''}${column.type === 'link' && column.newTab !== undefined ? ` data-new-tab="${column.newTab}"` : ''}`;
   return `<th scope="col" data-column="${esc(column.id)}" data-type="${column.type}"${meta}${ariaSort}>${content}</th>`;
 }
 
@@ -83,13 +90,17 @@ const renderAction = (a: Action, context: string): string =>
  * datetime is a `<time>` with the machine value; a link column's text is a link to `row.links[column]`; an actions
  * column is its forms.
  */
-export function cellContent(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = []): string {
+export function cellContent(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = [], o: CellOptions = {}): string {
   if (isRedacted(column)) return esc(row.display?.[column.id] ?? '');
   if (isActions(column)) { const context = rowContext(row, column, columns, locale); return (row.actions?.[column.id] ?? []).map((a) => renderAction(a, context)).join(' '); }
   const value = row.cells[column.id] ?? null;
   let text = esc(formatCell(column, value, locale));
   if (text && isTemporal(column)) text = `<time datetime="${esc(value)}">${text}</time>`;
-  else if (text && column.type === 'link') { const href = row.links?.[column.id]; if (href) text = `<a href="${esc(href)}">${text}</a>`; }
+  else if (text && column.type === 'link') {
+    const href = row.links?.[column.id];
+    // its own tab: a target unique to the row, and the link says so
+    if (href) text = opensOwnTab(column, !!o.newTabs) ? `<a href="${esc(href)}" target="${esc(linkTarget(column, href))}">${text}<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>` : `<a href="${esc(href)}">${text}</a>`;
+  }
   const rubyColumn = column.ruby ? columns.find((c) => c.id === column.ruby && !isRedacted(c)) : undefined;
   const reading = rubyColumn ? formatCell(rubyColumn, row.cells[rubyColumn.id] ?? null, locale) : '';
   if (!text || !reading) return text;
@@ -99,13 +110,13 @@ export function cellContent(row: Row, column: Column, locale = 'en-US', columns:
 const langAttr = (row: Row, column: Column): string => { const l = cellLang(row, column); return l ? ` lang="${esc(l)}"` : ''; };
 
 /** A redacted cell shows the server's display text and carries no `data-value`; the value, if a row has one, is never read. */
-export function renderCell(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = []): string {
+export function renderCell(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = [], o: CellOptions = {}): string {
   if (column.hidden && !isRedacted(column)) return ''; // parsed and searched, never drawn
   if (isRedacted(column)) return `<td data-column="${esc(column.id)}"${langAttr(row, column)}>${cellContent(row, column, locale, columns)}</td>`;
   if (isActions(column)) return `<td data-column="${esc(column.id)}" class="a11y-table__actions">${cellContent(row, column, locale, columns)}</td>`;
   const v = row.cells[column.id] ?? null;
   const raw = column.type !== 'text' && column.type !== 'link' && v !== null ? ` data-value="${esc(v)}"` : '';
-  return `<td data-column="${esc(column.id)}"${raw}${langAttr(row, column)}>${cellContent(row, column, locale, columns)}</td>`;
+  return `<td data-column="${esc(column.id)}"${raw}${langAttr(row, column)}>${cellContent(row, column, locale, columns, o)}</td>`;
 }
 
 /** How group rows draw their toggle: a link to the toggled query (no JS) or a button the element handles. */
@@ -159,10 +170,10 @@ export function renderGroupRow(row: Row, columns: readonly Column[], index: numb
 }
 
 /** `index` is the row's 0-based position in the whole visible set; pass it when the table shows one page of more. */
-export function renderRow(row: Row, columns: readonly Column[], index: number | null, locale = 'en-US', group?: GroupRender): string {
+export function renderRow(row: Row, columns: readonly Column[], index: number | null, locale = 'en-US', group?: GroupRender, o: CellOptions = {}): string {
   if (row.group && group) return renderGroupRow(row, columns, index, locale, group);
   const ai = index === null ? '' : ` aria-rowindex="${index + 2}"`;
-  return `<tr data-id="${esc(row.id)}"${treeAttrs(row, group?.treegrid)}${ai}>${columns.map((c) => renderCell(row, c, locale, columns)).join('')}</tr>`;
+  return `<tr data-id="${esc(row.id)}"${treeAttrs(row, group?.treegrid)}${ai}>${columns.map((c) => renderCell(row, c, locale, columns, o)).join('')}</tr>`;
 }
 
 export function renderTable(o: TableOptions): string {
@@ -170,13 +181,14 @@ export function renderTable(o: TableOptions): string {
   const rowcount = paged ? ` aria-rowcount="${o.view.visible + 1}"` : '';
   const head = `<thead><tr>${o.columns.map((c) => renderHeaderCell(c, o.query, o.href)).join('')}</tr></thead>`;
   const g: GroupRender = { control: 'link', query: o.query, groupKeys: o.view.groupKeys ?? [], href: o.href };
-  const body = `<tbody>${o.view.rows.map((r, i) => renderRow(r, o.columns, paged ? o.view.start + i : null, o.locale, g)).join('\n')}</tbody>`;
+  const cells: CellOptions = { newTabs: o.query.newTabs, name: o.name };
+  const body = `<tbody>${o.view.rows.map((r, i) => renderRow(r, o.columns, paged ? o.view.start + i : null, o.locale, g, cells)).join('\n')}</tbody>`;
   const cls = ['a11y-table__table', o.tableClass].filter(Boolean).join(' ');
   return `<table class="${cls}"${rowcount}><caption>${esc(o.title)} <span class="a11y-table__summary">(${esc(countText(o.view, o.query, o.count))})</span></caption>${head}${body}</table>`;
 }
 
-function hidden(query: Query, except: string[], name?: string): string {
-  const p = queryParams(query, undefined, name);
+function hidden(query: Query, except: string[], name?: string, defaults?: QueryDefaults): string {
+  const p = queryParams(query, undefined, name, defaults);
   const bare = (k: string) => (name ? k.slice(name.length + 1) : k);
   for (const k of [...p.keys()]) if (except.includes(bare(k)) || (except.includes('f.*') && bare(k).startsWith('f.'))) p.delete(k);
   return [...p.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
@@ -239,26 +251,37 @@ export interface FilterFormOptions {
   locale?: string;
   /** The grid's name: prefixes control ids and field names so two grids share one page and one URL. */
   name?: string;
+  /** The host's defaults for what the URL does not say (the own-tab setting), so the form writes only what differs. */
+  defaults?: QueryDefaults;
+}
+
+/** Does the grid offer the own-tab checkbox: when some link column follows the setting rather than fixing its own. */
+export const offersOwnTab = (columns: readonly Column[]): boolean => columns.some((c) => c.type === 'link' && c.newTab === undefined && !c.hidden);
+/** The "Open links in their own tab" checkbox, with a hidden 0 before it so an unchecked box still says so. */
+export function renderTabsControl(query: Query, name?: string): string {
+  const id = `${idPrefix(name)}tabs`, field = paramName('tabs', name);
+  return `<p class="a11y-table__tabs"><input type="hidden" name="${field}" value="0"><input type="checkbox" id="${id}" name="${field}" value="1"${query.newTabs ? ' checked' : ''}> <label for="${id}">Open links in their own tab</label></p>`;
 }
 
 /** The filter: a GET form. Submitting it goes back to page 1; sort, size and expansion travel as hidden fields. */
 export function renderFilterForm(query: Query, action: string, keep: URLSearchParams = new URLSearchParams(), o: FilterFormOptions = {}): string {
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const facets = o.facets !== false;
-  const controls = o.columns ? renderGroupControls(query, o.columns, 'link', o.href, o.name) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale, o.name) : '') : '';
-  const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : [])] : ['q', 'page'];
+  const tabs = o.columns && offersOwnTab(o.columns);
+  const controls = o.columns ? (tabs ? renderTabsControl(query, o.name) : '') + renderGroupControls(query, o.columns, 'link', o.href, o.name) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale, o.name) : '') : '';
+  const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : []), ...(tabs ? ['tabs'] : [])] : ['q', 'page'];
   const id = idPrefix(o.name);
   const label = o.name ? ` aria-label="${esc(o.name)} filter"` : ''; // two named grids are two search landmarks, each named
-  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"> <button type="submit">Filter</button></p>${controls}</form>`;
+  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"> <button type="submit">Filter</button></p>${controls}</form>`;
 }
 
-export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string): string {
+export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults): string {
   const id = idPrefix(name);
   const prev = view.page > 1 ? `<a href="${esc(href({ page: view.page - 1 }))}" rel="prev nofollow" data-page="${view.page - 1}">Previous page</a>` : `<span aria-disabled="true">Previous page</span>`;
   const next = view.page < view.pageCount ? `<a href="${esc(href({ page: view.page + 1 }))}" rel="next nofollow" data-page="${view.page + 1}">Next page</a>` : `<span aria-disabled="true">Next page</span>`;
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const options = PAGE_SIZES.map((s) => `<option value="${s === 0 ? 'all' : s}"${s === query.pageSize ? ' selected' : ''}>${s === 0 ? 'All' : s}</option>`).join('');
-  const size = `<form method="get" action="${esc(action)}" class="a11y-table__size">${extra}${hidden(query, ['size', 'page'], name)}<label for="${id}size">Rows per page</label> <select id="${id}size" name="${paramName('size', name)}">${options}</select> <button type="submit">Show</button></form>`;
+  const size = `<form method="get" action="${esc(action)}" class="a11y-table__size">${extra}${hidden(query, ['size', 'page'], name, defaults)}<label for="${id}size">Rows per page</label> <select id="${id}size" name="${paramName('size', name)}">${options}</select> <button type="submit">Show</button></form>`;
   return `<nav class="a11y-table__pagination" aria-label="${name ? `${esc(name)} pagination` : 'Pagination'}">${prev} <span class="a11y-table__page">Page ${num(view.page)} of ${num(view.pageCount)}</span> ${next}</nav>${size}`;
 }
 

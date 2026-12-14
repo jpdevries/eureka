@@ -33,6 +33,13 @@ export interface Column {
   timeZone?: string;
   /** An `actions` column: the column whose text names the row inside each action's accessible name ("Resolve EXC-0004"). Default: the first drawn column. */
   context?: string;
+  /**
+   * A `link` column: whether its links open in their own tab. `true`: a tab per destination (`target="_{href}"`, so a
+   * second click on the same order returns to its tab, whatever row it is in by then); `'blank'`: a fresh tab every
+   * time (`_blank`); `false`: never. Unset, the column follows the grid's own-tab setting (the "Open links in their
+   * own tab" checkbox, `Query.newTabs`), which opens a tab per destination.
+   */
+  newTab?: boolean | 'blank';
 }
 export type Cell = string | number | null;
 /** One action in an `actions` cell: a small form. `action` is its URL; `fields` travel as hidden inputs. POST works without script. */
@@ -77,7 +84,11 @@ export interface Query {
   facets: boolean;
   page: number;
   pageSize: number;
+  /** Links of `link` columns without their own `newTab` open in their own tab. The URL carries it as `tabs=1` or `tabs=0` when it differs from the host's default. */
+  newTabs: boolean;
 }
+/** The host's defaults for what the URL does not say. */
+export interface QueryDefaults { newTabs?: boolean }
 
 export type Facet = { kind: 'values'; values: Array<[value: string, count: number]> } | { kind: 'range'; min: Cell; max: Cell };
 

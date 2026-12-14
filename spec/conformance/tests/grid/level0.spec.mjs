@@ -219,6 +219,29 @@ test('GRID-53,55 link cells link, action cells are forms named for the row, and 
   }
 });
 
+test('GRID-20,57 the own-tab checkbox gives every row its own underscored target and the link says so', async ({ page }) => {
+  const cols = await columns(page);
+  const name = await gridName(page);
+  const following = cols.filter((c) => c.type === 'link' && !c.hidden);
+  const box = grid(page).locator(`input[type="checkbox"][name="${param('tabs', name)}"]`);
+  test.skip(!following.length || !(await box.count()), 'no link column following the own-tab setting on this page');
+  await expect(box).toHaveAttribute('id', `${name ? `${name}-` : 'a11y-table-'}tabs`);
+  await expect(page.locator(`label[for="${await box.getAttribute('id')}"]`)).toHaveText('Open links in their own tab');
+  if (!(await box.isChecked())) { await box.check(); await grid(page).locator('form.a11y-table__filter').getByRole('button').first().click(); }
+  expect(new URL(page.url()).searchParams.getAll(param('tabs', name)).at(-1)).toBe('1');
+  for (const c of following) {
+    const links = table(page).locator(`tbody tr:not([data-group]) td[data-column="${c.id}"] a[href]`);
+    const pairs = await links.evaluateAll((as) => as.map((a) => [a.getAttribute('href'), a.getAttribute('target')]));
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const [href, t] of pairs) expect(t === '_blank' || t === `_${href}`, `${t} names ${href} or is _blank`).toBe(true); // the destination is the identity, never a row's position
+    await expect(links.first()).toHaveAccessibleName(/\(opens in its own tab\)$/);
+  }
+  await grid(page).locator(`input[type="checkbox"][name="${param('tabs', name)}"]`).uncheck();
+  await grid(page).locator('form.a11y-table__filter').getByRole('button').first().click();
+  expect(new URL(page.url()).searchParams.getAll(param('tabs', name)).at(-1)).toBe('0');
+  for (const c of following) expect(await table(page).locator(`tbody td[data-column="${c.id}"] a[target]`).count()).toBe(0);
+});
+
 test('GRID-80,82 column languages are on every cell; ruby readings carry their own language', async ({ page }) => {
   const cols = await columns(page);
   const langs = cols.filter((c) => c.lang && drawn(c));

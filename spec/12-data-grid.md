@@ -100,7 +100,12 @@ attributes listed here, which are the contract.
 ### The controls
 
 - **GRID-20** The filter is a `<form method="get" class="a11y-table__filter"
-  role="search">` whose action is the page. It holds a labelled
+  role="search">` whose action is the page. When a `link` column follows
+  the grid's own-tab setting (GRID-57), the form holds, before the other
+  controls, `<p class="a11y-table__tabs">` with a hidden input named
+  `tabs` of value `0` followed by a checkbox of the same name and value
+  `1`, id `…tabs`, labelled "Open links in their own tab", checked when
+  the setting is on. It holds a labelled
   `<input type="search">` named `q` (prefixed, GRID-33) with the current
   filter as its value, a submit button, and as hidden inputs every other
   parameter of the current state except `page` (and except the group and
@@ -157,7 +162,8 @@ attributes listed here, which are the contract.
   `f.{column}.min` and `.max` instead, and a server MUST read both forms);
   `g` repeated per grouping level in order; `x` repeated per expanded
   group key, or `x=*` for all; `page` (1-based); `size` (a number, or
-  `all`).
+  `all`); `tabs` (`1` or `0`, the own-tab setting, GRID-57; the last
+  value counts, since the form sends a `0` then the checkbox's `1`).
 - **GRID-31** A parameter that names an unknown column, a column that
   cannot do the thing (sort a non-sortable, group a redacted or actions
   column, filter a column without a facet), an unknown direction or an
@@ -165,7 +171,8 @@ attributes listed here, which are the contract.
   clamped to the last.
 - **GRID-32** Written URLs omit defaults: no `sort` when unsorted, no
   `page` for page 1, no `size` for the default page size, no `x` when
-  nothing is expanded. Parameters outside the protocol are kept as they
+  nothing is expanded, no `tabs` when the setting equals the host's
+  default. Parameters outside the protocol are kept as they
   are, so a host's own parameters survive every link and form.
 - **GRID-33** A named grid (`<a11y-table name="orders">`, or the same
   name given to the render functions) prefixes every parameter with
@@ -240,6 +247,21 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-53** `link`: the cell's text is its value (sorted, searched,
   grouped and faceted as text) and the cell content is `<a href="{row.links[column]}">{text}</a>`;
   without an href, the text alone. A link column is never editable.
+- **GRID-57** A `link` column's links open in their own tab when the
+  column's `newTab` is `true` or `'blank'`, or when it is unset and the
+  grid's own-tab setting is on (the `tabs` parameter, defaulting to the
+  host's choice: the element's `new-tabs` attribute, the renderer's
+  `defaults`). Such a link carries `target="_{href}"`, the href itself
+  behind an underscore (`_/orders/exc-0012/`): the destination is the
+  identity, never a row's id or position, so a second activation returns
+  to that document's tab whatever has been refetched since, and the
+  underscore keeps the name apart from a host's own window names. A
+  column with `newTab` `'blank'` uses `_blank` instead, a fresh tab on
+  every activation. Its text ends with " (opens in its own tab)",
+  visually hidden. A column with `newTab` false never opens its own tab.
+  The header carries a set `newTab` as `data-new-tab`
+  (`true | blank | false`). Enhanced, a change of the setting repaints
+  the link cells that follow it in place.
 - **GRID-54** `actions`: the column has no value and is never sortable,
   searchable, groupable, faceted, aggregated or editable. Its header has
   no sort control and MAY carry `data-context` naming the column whose
