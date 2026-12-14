@@ -97,7 +97,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
   const panel = params.get('layout') === 'panel'; // the filters beside the table, in a panel that collapses
   // `toggle=icon`: the panel toggle as an icon button, the way a design system with icon toggles would render it (GRID-27)
-  const toggleOpts = params.get('toggle') === 'icon' ? { label: 'Filters', icon: '<svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4L3 5z"/></svg>' } : {};
+  const toggleOpts = params.get('toggle') === 'icon' ? { label: 'Filters', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4L3 5z"/></svg>' } : {};
   const filterForm = renderFilterForm(query, pathname, keep, { columns, view, href, facets, defaults });
   const inner = `${panel ? renderPanel(query, filterForm, { href, ...toggleOpts }) : `<div class="a11y-table__head">${filterForm}</div>`}\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, undefined, defaults)}${select ? bulkForm(assets) : ''}</div>`;
   let body, title;

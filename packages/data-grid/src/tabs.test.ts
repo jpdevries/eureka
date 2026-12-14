@@ -45,6 +45,8 @@ describe('link targets', () => {
     expect(cellContent(row, order, 'en-US', [], { newTabs: true, name: 'orders' })).toBe(`<a href="/orders/12/" target="_/orders/12/">EXC-0012<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>`);
     expect(renderCell(row, always)).toContain('target="_/invoices/9/"');
     expect(renderCell(row, fresh)).toContain('href="/receipts/1/?print=1&amp;copy=2" target="_blank"');
+    expect(renderCell(row, fresh)).toContain('<span class="visually-hidden"> (opens in a new tab)</span>'); // a fresh tab each time, and the link says so
+    expect(renderCell(row, always)).toContain('<span class="visually-hidden"> (opens in its own tab)</span>');
     expect(renderCell(row, never, 'en-US', [], { newTabs: true })).not.toContain('target=');
     expect(renderHeaderCell(always, Q({}), () => '#')).toContain('data-type="link" data-sortable data-new-tab="true"');
     expect(renderHeaderCell(fresh, Q({}), () => '#')).toContain('data-new-tab="blank"');

@@ -165,7 +165,8 @@ button.a11y-table__paneltoggle { all: unset; cursor: pointer; font: inherit; fon
 .a11y-table__paneltoggle.a11y-table__paneltoggle--icon::before { content: none; }
 .a11y-table__paneltoggle--icon[aria-expanded="true"] { background: var(--_a11y-selected); }
 .a11y-table__panelicon { display: inline-flex; }
-.a11y-table__panelicon svg { inline-size: 1.25em; block-size: 1.25em; fill: currentColor; }
+.a11y-table__panelicon svg { inline-size: 1.25em; block-size: 1.25em; }
+.a11y-table__panelicon svg:not([fill]) { fill: currentColor; } /* an icon that names its own paint (fill="none" with a stroke, say) keeps it */
 @media (forced-colors: active) { .a11y-table__paneltoggle--icon[aria-expanded="true"] { outline: var(--_a11y-focus-width) solid; } }
 /* Reflow (WCAG 1.4.10): below 48em wide or 34em tall (320 CSS px at 400% zoom of a 1280 window) the frame releases
    unless it says so (`frame="always"`, `.a11y-table--frame-always`): the page scrolls again, the head stacks above the

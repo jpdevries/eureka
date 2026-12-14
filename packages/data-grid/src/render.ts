@@ -22,6 +22,8 @@ export interface Disclose {
 export const firstDrawn = (columns: readonly Column[]): Column | undefined => columns.find((c) => !(c.hidden && !isRedacted(c)));
 /** The text inside a link that opens its own tab, visually hidden, so the link's name says what it does. */
 export const OWN_TAB_TEXT = ' (opens in its own tab)';
+/** The same for a `newTab: 'blank'` column, whose links open a fresh tab every time. */
+export const NEW_TAB_TEXT = ' (opens in a new tab)';
 
 export function esc(s: unknown): string {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -190,7 +192,7 @@ export function cellContent(row: Row, column: Column, locale = 'en-US', columns:
   } else if (text && column.type === 'link') {
     const href = row.links?.[column.id];
     // its own tab: a target unique to the row, and the link says so
-    if (href) text = opensOwnTab(column, !!o.newTabs) ? `<a href="${esc(href)}" target="${esc(linkTarget(column, href))}">${text}<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>` : `<a href="${esc(href)}">${text}</a>`;
+    if (href) text = opensOwnTab(column, !!o.newTabs) ? `<a href="${esc(href)}" target="${esc(linkTarget(column, href))}">${text}<span class="visually-hidden">${column.newTab === 'blank' ? NEW_TAB_TEXT : OWN_TAB_TEXT}</span></a>` : `<a href="${esc(href)}">${text}</a>`;
   }
   const rubyColumn = column.ruby ? columns.find((c) => c.id === column.ruby && !isRedacted(c)) : undefined;
   const reading = rubyColumn ? formatCell(rubyColumn, row.cells[rubyColumn.id] ?? null, locale) : '';

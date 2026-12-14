@@ -171,7 +171,9 @@ attributes listed here, which are the contract.
   `<span class="a11y-table__panelicon" aria-hidden="true">` and the label
   as visually hidden text, drops the marker, is at least 24 by 24 CSS
   pixels, and shows the open state by a filled background (an outline
-  under forced colours). While collapsed the head is `hidden`. The panel adds no landmark of its own: the filter form inside
+  under forced colours). The icon's own paint stands: an `<svg>` with no
+  `fill` attribute is filled with the current colour, one that says
+  `fill="none"` and strokes its paths stays an outline. While collapsed the head is `hidden`. The panel adds no landmark of its own: the filter form inside
   it is the search landmark (GRID-20). Enhanced, the toggle hides or shows
   the head in place, writes `panel` to the URL, announces "Filters
   hidden." or "Filters shown.", and remembers the state for the session in
@@ -326,7 +328,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   underscore keeps the name apart from a host's own window names. A
   column with `newTab` `'blank'` uses `_blank` instead, a fresh tab on
   every activation. Its text ends with " (opens in its own tab)",
-  visually hidden. A column with `newTab` false never opens its own tab.
+  visually hidden; with `'blank'`, " (opens in a new tab)", since that
+  is what happens. A column with `newTab` false never opens its own tab.
   The header carries a set `newTab` as `data-new-tab`
   (`true | blank | false`). Enhanced, a change of the setting repaints
   the link cells that follow it in place.

@@ -95,6 +95,8 @@ test.describe('enhanced', () => {
     expect(await t.evaluate((el) => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height, marker: getComputedStyle(el, '::before').content, svg: !!el.querySelector('svg'), hidden: el.querySelector('.a11y-table__panelicon').getAttribute('aria-hidden') }))).toMatchObject({ marker: 'none', svg: true, hidden: 'true' });
     const box = await t.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(24); expect(box.height).toBeGreaterThanOrEqual(24);
+    // the demo's icon is a stroked outline (fill="none"): its own paint stands, the stroke is the button's colour
+    expect(await t.evaluate((el) => { const svg = el.querySelector('svg'); const s = getComputedStyle(svg); return { fill: s.fill, stroked: s.stroke === getComputedStyle(el).color }; })).toEqual({ fill: 'none', stroked: true });
     await t.click();
     await expect(head(page)).toBeHidden();
     await expect(t).toHaveAttribute('aria-expanded', 'false');
