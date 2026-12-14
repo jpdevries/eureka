@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { page } from './server.mjs';
+import { page, twoPage } from './server.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = path.resolve(here, '..');
@@ -32,12 +32,15 @@ export function buildStatic(out = path.join(pkg, 'dist-static')) {
   fs.mkdirSync(out, { recursive: true });
   // the bundle, its chunks and maps, and the stylesheet, at the root of the static demo
   for (const f of fs.readdirSync(dist)) if (/^(a11y-table\.(js|js\.map|css)|chunk-.*\.(js|js\.map))$/.test(f)) fs.copyFileSync(path.join(dist, f), path.join(out, f));
+  fs.copyFileSync(path.join(here, 'demo.css'), path.join(out, 'demo.css'));
   const nav = (current) => PAGES.map(([dir, , , label]) => [label, `../${dir}/`, dir === current]);
   for (const [dir, variant, knobs, title] of PAGES) {
     const html = page({ pathname: '', params: new URLSearchParams(knobs), variant, assets: '../', nav: [['All demos', '../', false], ...nav(dir)], title });
     fs.mkdirSync(path.join(out, dir), { recursive: true });
     fs.writeFileSync(path.join(out, dir, 'index.html'), html);
   }
+  fs.mkdirSync(path.join(out, 'two'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'two', 'index.html'), twoPage({ pathname: '', params: new URLSearchParams('n=120'), assets: '../' }));
   fs.writeFileSync(path.join(out, 'index.html'), landing());
   return out;
 }
@@ -50,6 +53,7 @@ function landing() {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>a11y-table · the Eureka data grid</title>
 <link rel="stylesheet" href="a11y-table.css">
+<link rel="stylesheet" href="demo.css">
 <style>main{max-width:48rem;margin:2rem auto;padding:0 1rem;line-height:1.5}li{margin-block:.5rem}</style>
 </head>
 <body>
@@ -62,6 +66,7 @@ function landing() {
 <li><a href="frame/">Frame layout</a>: the filter and the pagination stay on screen and the table scrolls between them, with 250 rows per page.</li>
 <li><a href="redacted/">A redacted column</a>: the account number stays on the server; the cells show “Ending 1234” and nothing can sort, search, group, facet or edit it.</li>
 <li><a href="japanese/">Japanese names</a>: kanji with the kana reading as ruby, <a href="japanese/?sort=name_ja">sorted by the reading</a> rather than by code point, searched by the hidden reading (try <a href="japanese/?q=やまだ">やまだ</a> or <a href="japanese/?q=yamada">yamada</a>), <a href="japanese/?g=name_ja&amp;sort=name_ja">grouped by name</a>, every cell in its own <code>lang</code>.</li>
+<li><a href="two/">Two grids on one page</a>: each with a <code>name</code>, so control ids and query parameters stay apart in one URL.</li>
 <li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/jpdevries/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
 </ul>
 <p><a href="../">The Eureka media browser demo</a> · <a href="https://github.com/jpdevries/eureka/tree/main/packages/data-grid#readme">Documentation</a> · <a href="https://github.com/jpdevries/eureka">Source</a></p>

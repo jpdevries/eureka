@@ -45,6 +45,18 @@ const css = require.resolve('@mrktps/eureka-data-grid/a11y-table.css');
 
 Node 22 or later for the server side; any browser with ES modules and custom elements for the client.
 
+### The stylesheet and theming
+
+`a11y-table.css` styles the grid and nothing else: no `body`, `html` or `:root` rules, and no `color-scheme`. Its
+colours follow the host page's colour scheme through `light-dark()`, so a light-only page gets a light grid whatever
+the operating system prefers, and a page that declares `color-scheme: light dark` gets both. Its selectors key off
+the grid's root: the `<a11y-table>` element, or on a page without the element a wrapper with class `a11y-table` (or
+`a11y-table--frame`) around the head, table and foot.
+
+Theming is custom properties, read from any ancestor, `:root` included: `--a11y-table-border`, `--a11y-table-head`,
+`--a11y-table-stripe`, `--a11y-table-focus`, `--a11y-table-selected`, and `--a11y-table-font` (unset, the grid
+inherits the page's font). A host value always wins over the defaults.
+
 ## Use
 
 ```html
@@ -142,6 +154,7 @@ creates the live region itself.
 
 | Attribute | Meaning |
 |---|---|
+| `name` | Prefixes the grid's query parameters (`orders.sort`, `orders.f.status`) and control ids (`orders-filter`), so two or more grids share one page and one URL. The server renders with the same name (see [Two grids on one page](#two-grids-on-one-page)) |
 | `page-size` | Rows per page (`all` for every row); the default when the URL has no `size` |
 | `count` | The number of rows in the whole table, for the caption and `aria-rowcount` when rows are fetched |
 | `src` | The URL that answers views as JSON (see above); without it the rows come from the inline JSON block |
@@ -164,6 +177,14 @@ creates the live region itself.
 All three bubble. Properties: `query` (the current `Query`), `view` (the last `View`), `selected` (row ids),
 `engineName`, and `ready` (a promise that resolves once the element has hydrated).
 
+`ready` exists only once the element has upgraded. A page that loads the bundle late, for instance after a framework
+has hydrated, must wait for the definition first, or `await el.ready` resolves at once on an `undefined`:
+
+```js
+await customElements.whenDefined('a11y-table');
+await document.querySelector('a11y-table').ready;
+```
+
 ## The query protocol
 
 The URL is the state, on the server and in the browser alike:
@@ -179,6 +200,26 @@ The URL is the state, on the server and in the browser alike:
 
 Anything else in the URL is kept as it is on every link and form. `parseQuery(params, columns, defaults)` and
 `queryParams(query)` convert between a `URLSearchParams` and a `Query`.
+
+### Two grids on one page
+
+Give each grid a `name`. Every parameter above is then prefixed with it (`orders.sort`, `orders.q`,
+`orders.f.status`), every control id too (`orders-filter`, `orders-size`, `orders-g1`, `orders-f-status`), and each
+grid reads and writes only its own parameters while keeping the rest of the URL, the other grid's state included, as
+it is at that moment. On the server, pass the name everywhere the query is parsed or rendered:
+
+```js
+const name = 'orders';
+const query = parseQuery(url.searchParams, columns, { facets: true, name });
+const keep = new URLSearchParams([...url.searchParams].filter(([k]) => !isQueryParam(k, name)));
+const href = (patch) => linkTo(url.pathname, query, patch, keep, name);
+renderFilterForm(query, url.pathname, keep, { columns, view, href, facets: true, name });
+renderPagination(view, query, href, url.pathname, keep, name);
+// … inside <a11y-table name="orders">
+```
+
+Without a name the parameters and ids are the bare ones, as in the rest of this document. The demo's `/two/` page
+shows two named grids, one in table mode and one in grid mode.
 
 ## Grouping and facets
 

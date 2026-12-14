@@ -1,6 +1,6 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, isRedacted, nextDir, normalizeColumn, parseRange, queryParams, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, idPrefix, isRedacted, nextDir, normalizeColumn, paramName, parseRange, queryParams, toggleExpanded } from './data.js';
 import type { Column, Facet, Query, Row, View } from './types.js';
 
 export function esc(s: unknown): string {
@@ -10,8 +10,8 @@ const nf = new Intl.NumberFormat('en-US');
 export const num = (n: number): string => nf.format(n);
 
 /** A link to the same page with part of the query changed. Params outside the query protocol are kept. */
-export function linkTo(path: string, query: Query, patch: Partial<Query>, keep: URLSearchParams = new URLSearchParams()): string {
-  const p = queryParams({ ...query, ...patch }, keep);
+export function linkTo(path: string, query: Query, patch: Partial<Query>, keep: URLSearchParams = new URLSearchParams(), name?: string): string {
+  const p = queryParams({ ...query, ...patch }, keep, name);
   const s = p.toString();
   return s ? `${path}?${s}` : path;
 }
@@ -157,16 +157,18 @@ export function renderTable(o: TableOptions): string {
   return `<table class="${cls}"${rowcount}><caption>${esc(o.title)} <span class="a11y-table__summary">(${esc(countText(o.view, o.query, o.count))})</span></caption>${head}${body}</table>`;
 }
 
-function hidden(query: Query, except: string[]): string {
-  const p = queryParams(query);
-  for (const k of [...p.keys()]) if (except.includes(k) || (except.includes('f.*') && k.startsWith('f.'))) p.delete(k);
+function hidden(query: Query, except: string[], name?: string): string {
+  const p = queryParams(query, undefined, name);
+  const bare = (k: string) => (name ? k.slice(name.length + 1) : k);
+  for (const k of [...p.keys()]) if (except.includes(bare(k)) || (except.includes('f.*') && bare(k).startsWith('f.'))) p.delete(k);
   return [...p.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
 }
 
 const option = (value: string, text: string, selected: boolean) => `<option value="${esc(value)}"${selected ? ' selected' : ''}>${esc(text)}</option>`;
 
 /** The group-by selects: one per level in use plus an empty one, and expand/collapse-all once grouped. */
-export function renderGroupControls(query: Query, columns: readonly Column[], control: 'link' | 'button' = 'link', href?: (patch: Partial<Query>) => string): string {
+export function renderGroupControls(query: Query, columns: readonly Column[], control: 'link' | 'button' = 'link', href?: (patch: Partial<Query>) => string, name?: string): string {
+  const id = idPrefix(name);
   const groupable = columns.filter((c) => c.groupable && !isRedacted(c) && !c.hidden);
   if (!groupable.length) return '';
   const levels = Math.min(MAX_GROUP_DEPTH, query.groupBy.length + 1);
@@ -174,7 +176,7 @@ export function renderGroupControls(query: Query, columns: readonly Column[], co
   for (let i = 0; i < levels; i++) {
     const current = query.groupBy[i] ?? '';
     const options = [option('', i === 0 ? 'None' : 'No further grouping', current === ''), ...groupable.filter((c) => c.id === current || !query.groupBy.includes(c.id)).map((c) => option(c.id, c.label, c.id === current))].join('');
-    selects.push(`<label for="a11y-table-g${i + 1}">${i === 0 ? 'Group by' : 'then by'}</label> <select id="a11y-table-g${i + 1}" name="g" data-level="${i}">${options}</select>`);
+    selects.push(`<label for="${id}g${i + 1}">${i === 0 ? 'Group by' : 'then by'}</label> <select id="${id}g${i + 1}" name="${paramName('g', name)}" data-level="${i}">${options}</select>`);
   }
   let all = '';
   if (query.groupBy.length) {
@@ -186,25 +188,25 @@ export function renderGroupControls(query: Query, columns: readonly Column[], co
 }
 
 /** The per-column filters: a select with counts for a `values` facet, two inputs for a `range` facet. */
-export function renderFacetControls(query: Query, columns: readonly Column[], facets: Record<string, Facet> | undefined, locale = 'en-US'): string {
+export function renderFacetControls(query: Query, columns: readonly Column[], facets: Record<string, Facet> | undefined, locale = 'en-US', name?: string): string {
   const faceted = columns.filter((c) => c.facet && !isRedacted(c) && !c.hidden);
   if (!faceted.length) return '';
   const controls = faceted.map((c) => {
-    const id = `a11y-table-f-${c.id}`;
+    const id = `${idPrefix(name)}f-${c.id}`;
     const facet = facets?.[c.id];
     const current = query.filters[c.id] ?? '';
     if (c.facet === 'values') {
       const values = facet?.kind === 'values' ? facet.values : [];
       const opts = [option('', `Any ${c.label.toLowerCase()}`, current === ''), ...values.map(([v, n]) => option(v, `${v === '' ? '(blank)' : v} (${num(n)})`, v === current))];
       if (current && !values.some(([v]) => v === current)) opts.push(option(current, `${current} (0)`, true));
-      return `<span class="a11y-table__facet"><label for="${id}">${esc(c.label)}</label> <select id="${id}" name="f.${esc(c.id)}">${opts.join('')}</select></span>`;
+      return `<span class="a11y-table__facet"><label for="${id}">${esc(c.label)}</label> <select id="${id}" name="${esc(paramName(`f.${c.id}`, name))}">${opts.join('')}</select></span>`;
     }
     const [min, max] = parseRange(current);
     const range = facet?.kind === 'range' ? facet : null;
     const type = c.type === 'date' ? 'date' : 'number';
     const ph = (v: Row['cells'][string] | undefined) => (v === null || v === undefined ? '' : ` placeholder="${esc(v)}"`);
     const step = c.type === 'number' ? ' step="any"' : '';
-    return `<span class="a11y-table__facet a11y-table__range"><span class="a11y-table__facetlabel" id="${id}-label">${esc(c.label)}</span> <label for="${id}-min"><span class="visually-hidden">${esc(c.label)} </span>from</label> <input type="${type}"${step} id="${id}-min" name="f.${esc(c.id)}.min" value="${esc(min)}"${ph(range?.min ?? null)}> <label for="${id}-max"><span class="visually-hidden">${esc(c.label)} </span>to</label> <input type="${type}"${step} id="${id}-max" name="f.${esc(c.id)}.max" value="${esc(max)}"${ph(range?.max ?? null)}></span>`;
+    return `<span class="a11y-table__facet a11y-table__range"><span class="a11y-table__facetlabel" id="${id}-label">${esc(c.label)}</span> <label for="${id}-min"><span class="visually-hidden">${esc(c.label)} </span>from</label> <input type="${type}"${step} id="${id}-min" name="${esc(paramName(`f.${c.id}.min`, name))}" value="${esc(min)}"${ph(range?.min ?? null)}> <label for="${id}-max"><span class="visually-hidden">${esc(c.label)} </span>to</label> <input type="${type}"${step} id="${id}-max" name="${esc(paramName(`f.${c.id}.max`, name))}" value="${esc(max)}"${ph(range?.max ?? null)}></span>`;
   });
   return `<fieldset class="a11y-table__facets"><legend>Filter by field</legend>${controls.join(' ')}</fieldset>`;
 }
@@ -216,24 +218,29 @@ export interface FilterFormOptions {
   view?: View;
   href?: (patch: Partial<Query>) => string;
   locale?: string;
+  /** The grid's name: prefixes control ids and field names so two grids share one page and one URL. */
+  name?: string;
 }
 
 /** The filter: a GET form. Submitting it goes back to page 1; sort, size and expansion travel as hidden fields. */
 export function renderFilterForm(query: Query, action: string, keep: URLSearchParams = new URLSearchParams(), o: FilterFormOptions = {}): string {
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const facets = o.facets !== false;
-  const controls = o.columns ? renderGroupControls(query, o.columns, 'link', o.href) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale) : '') : '';
+  const controls = o.columns ? renderGroupControls(query, o.columns, 'link', o.href, o.name) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale, o.name) : '') : '';
   const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : [])] : ['q', 'page'];
-  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search">${extra}${hidden(query, except)}<p class="a11y-table__search"><label for="a11y-table-filter">Filter rows</label> <input type="search" id="a11y-table-filter" name="q" value="${esc(query.filter)}" autocomplete="off"> <button type="submit">Filter</button></p>${controls}</form>`;
+  const id = idPrefix(o.name);
+  const label = o.name ? ` aria-label="${esc(o.name)} filter"` : ''; // two named grids are two search landmarks, each named
+  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"> <button type="submit">Filter</button></p>${controls}</form>`;
 }
 
-export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams()): string {
+export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string): string {
+  const id = idPrefix(name);
   const prev = view.page > 1 ? `<a href="${esc(href({ page: view.page - 1 }))}" rel="prev nofollow" data-page="${view.page - 1}">Previous page</a>` : `<span aria-disabled="true">Previous page</span>`;
   const next = view.page < view.pageCount ? `<a href="${esc(href({ page: view.page + 1 }))}" rel="next nofollow" data-page="${view.page + 1}">Next page</a>` : `<span aria-disabled="true">Next page</span>`;
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const options = PAGE_SIZES.map((s) => `<option value="${s === 0 ? 'all' : s}"${s === query.pageSize ? ' selected' : ''}>${s === 0 ? 'All' : s}</option>`).join('');
-  const size = `<form method="get" action="${esc(action)}" class="a11y-table__size">${extra}${hidden(query, ['size', 'page'])}<label for="a11y-table-size">Rows per page</label> <select id="a11y-table-size" name="size">${options}</select> <button type="submit">Show</button></form>`;
-  return `<nav class="a11y-table__pagination" aria-label="Pagination">${prev} <span class="a11y-table__page">Page ${num(view.page)} of ${num(view.pageCount)}</span> ${next}</nav>${size}`;
+  const size = `<form method="get" action="${esc(action)}" class="a11y-table__size">${extra}${hidden(query, ['size', 'page'], name)}<label for="${id}size">Rows per page</label> <select id="${id}size" name="${paramName('size', name)}">${options}</select> <button type="submit">Show</button></form>`;
+  return `<nav class="a11y-table__pagination" aria-label="${name ? `${esc(name)} pagination` : 'Pagination'}">${prev} <span class="a11y-table__page">Page ${num(view.page)} of ${num(view.pageCount)}</span> ${next}</nav>${size}`;
 }
 
 export { DEFAULT_PAGE_SIZE };

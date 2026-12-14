@@ -122,7 +122,22 @@ export const DEFAULT_PAGE_SIZE = 50;
 
 export const MAX_GROUP_DEPTH = 3;
 /** Is this search param part of the query protocol (as opposed to a host's own knob)? */
-export const isQueryParam = (key: string): boolean => ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets'].includes(key) || key.startsWith('f.');
+const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets'];
+/**
+ * Is `key` one of this grid's query parameters. A named grid (`<a11y-table name="orders">`) prefixes every parameter
+ * with its name (`orders.sort`, `orders.f.status`), so two grids on one page keep separate state in one URL.
+ */
+export const isQueryParam = (key: string, name?: string): boolean => {
+  if (name) return key.startsWith(`${name}.`) && isQueryParam(key.slice(name.length + 1));
+  return PARAM_KEYS.includes(key) || key.startsWith('f.');
+};
+/** The parameter name for `key` in a grid called `name`: `orders.q`, or `q` for an unnamed grid. */
+export const paramName = (key: string, name?: string): string => (name ? `${name}.${key}` : key);
+/** The control id prefix for a grid called `name`: ids are `orders-filter`, `orders-size`, `orders-g1`, `orders-f-status`. */
+export const idPrefix = (name?: string): string => (name ? `${name}-` : 'a11y-table-');
+/** The params that belong to a grid called `name`, with the prefix removed, so the parser reads them as plain keys. */
+const ownParams = (params: URLSearchParams, name?: string): URLSearchParams =>
+  name ? new URLSearchParams([...params].filter(([k]) => isQueryParam(k, name)).map(([k, v]) => [k.slice(name.length + 1), v])) : params;
 
 /** A group key: `country:France>status:active`; values are URI-encoded so `>` and `:` in data cannot split a key. */
 export const groupKey = (parent: string | null, columnId: string, value: Cell): string =>
@@ -145,7 +160,8 @@ export const parseRange = (text: string): [string, string] => { const i = text.i
  * `f.amount=10..500` (or `f.amount.min` / `f.amount.max`, as a form sends them) for column filters. Whether facets are
  * computed is the host's choice (`defaults.facets`), not the URL's; the remote source sends it as `facets=1`.
  */
-export function parseQuery(params: URLSearchParams, columns: readonly Column[], defaults: Partial<Query> = {}): Query {
+export function parseQuery(params: URLSearchParams, columns: readonly Column[], defaults: Partial<Query> & { name?: string } = {}): Query {
+  params = ownParams(params, defaults.name);
   const sortId = params.get('sort');
   const dir = params.get('dir');
   const col = columns.find((c) => c.id === sortId && c.sortable && !isRedacted(c));
@@ -174,16 +190,17 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
 }
 
 /** Write a query to search params, leaving out defaults so the clean URL stays clean. Other params are kept. */
-export function queryParams(q: Query, base: URLSearchParams = new URLSearchParams()): URLSearchParams {
+export function queryParams(q: Query, base: URLSearchParams = new URLSearchParams(), name?: string): URLSearchParams {
   const p = new URLSearchParams(base);
-  for (const k of [...p.keys()]) if (isQueryParam(k)) p.delete(k);
-  if (q.sort) { p.set('sort', q.sort.id); p.set('dir', q.sort.dir); }
-  if (q.filter) p.set('q', q.filter);
-  for (const [id, v] of Object.entries(q.filters)) if (v) p.set(`f.${id}`, v);
-  for (const g of q.groupBy) p.append('g', g);
-  if (q.groupBy.length) { if (q.expanded === 'all') p.set('x', '*'); else for (const x of q.expanded) p.append('x', x); }
-  if (q.page > 1) p.set('page', String(q.page));
-  if (q.pageSize !== DEFAULT_PAGE_SIZE) p.set('size', q.pageSize === 0 ? 'all' : String(q.pageSize));
+  for (const k of [...p.keys()]) if (isQueryParam(k, name)) p.delete(k);
+  const set = (k: string, v: string) => p.set(paramName(k, name), v), append = (k: string, v: string) => p.append(paramName(k, name), v);
+  if (q.sort) { set('sort', q.sort.id); set('dir', q.sort.dir); }
+  if (q.filter) set('q', q.filter);
+  for (const [id, v] of Object.entries(q.filters)) if (v) set(`f.${id}`, v);
+  for (const g of q.groupBy) append('g', g);
+  if (q.groupBy.length) { if (q.expanded === 'all') set('x', '*'); else for (const x of q.expanded) append('x', x); }
+  if (q.page > 1) set('page', String(q.page));
+  if (q.pageSize !== DEFAULT_PAGE_SIZE) set('size', q.pageSize === 0 ? 'all' : String(q.pageSize));
   return p;
 }
 
