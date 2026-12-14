@@ -8,9 +8,10 @@ import type { Column, Query, Row } from './types.js';
 
 const order: Column = { id: 'order', label: 'Order', type: 'link', sortable: true };
 const always: Column = { ...order, id: 'invoice', label: 'Invoice', newTab: true };
+const fresh: Column = { ...order, id: 'receipt', label: 'Receipt', newTab: 'blank' };
 const never: Column = { ...order, id: 'customer', label: 'Customer', newTab: false };
 const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, ...p });
-const row: Row = { id: 'r12', cells: { order: 'EXC-0012', invoice: 'INV-9', customer: 'Ada' }, links: { order: '/orders/12/', invoice: '/invoices/9/', customer: '/customers/ada/' } };
+const row: Row = { id: 'r12', cells: { order: 'EXC-0012', invoice: 'INV-9', customer: 'Ada', receipt: 'R-1' }, links: { order: '/orders/12/', invoice: '/invoices/9/', customer: '/customers/ada/', receipt: '/receipts/1/?print=1&copy=2' } };
 
 describe('the own-tab setting in the URL', () => {
   it('reads tabs=1 and tabs=0 (the last one wins, as a form sends them), else the host default', () => {
@@ -32,19 +33,21 @@ describe('the own-tab setting in the URL', () => {
 });
 
 describe('link targets', () => {
-  it('are unique to the row and the column, underscored, and prefixed by the grid', () => {
-    expect(linkTarget(order, row)).toBe('_a11y-table-order-r12');
-    expect(linkTarget(order, row, 'orders')).toBe('_orders-order-r12');
-    expect(linkTarget(always, row)).toBe('_a11y-table-invoice-r12');
+  it('name the destination itself, underscored, so a row that changes identity between fetches cannot steal a tab; or _blank', () => {
+    expect(linkTarget(order, '/orders/12/')).toBe('_/orders/12/');
+    expect(linkTarget(always, 'https://example.com/invoices/9/?print=1')).toBe('_https://example.com/invoices/9/?print=1');
+    expect(linkTarget(fresh, '/receipts/1/')).toBe('_blank');
     expect(opensOwnTab(order, false)).toBe(false); expect(opensOwnTab(order, true)).toBe(true);
-    expect(opensOwnTab(always, false)).toBe(true); expect(opensOwnTab(never, true)).toBe(false); // the column's own setting wins
+    expect(opensOwnTab(always, false)).toBe(true); expect(opensOwnTab(never, true)).toBe(false); expect(opensOwnTab(fresh, false)).toBe(true); // the column's own setting wins
   });
   it('a link that opens its own tab carries the target and says so; the column setting is in the header', () => {
     expect(cellContent(row, order)).toBe('<a href="/orders/12/">EXC-0012</a>');
-    expect(cellContent(row, order, 'en-US', [], { newTabs: true, name: 'orders' })).toBe(`<a href="/orders/12/" target="_orders-order-r12">EXC-0012<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>`);
-    expect(renderCell(row, always)).toContain('target="_a11y-table-invoice-r12"');
+    expect(cellContent(row, order, 'en-US', [], { newTabs: true, name: 'orders' })).toBe(`<a href="/orders/12/" target="_/orders/12/">EXC-0012<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>`);
+    expect(renderCell(row, always)).toContain('target="_/invoices/9/"');
+    expect(renderCell(row, fresh)).toContain('href="/receipts/1/?print=1&amp;copy=2" target="_blank"');
     expect(renderCell(row, never, 'en-US', [], { newTabs: true })).not.toContain('target=');
     expect(renderHeaderCell(always, Q({}), () => '#')).toContain('data-type="link" data-sortable data-new-tab="true"');
+    expect(renderHeaderCell(fresh, Q({}), () => '#')).toContain('data-new-tab="blank"');
     expect(renderHeaderCell(never, Q({}), () => '#')).toContain('data-new-tab="false"');
     expect(renderHeaderCell(order, Q({}), () => '#')).not.toContain('data-new-tab');
   });
@@ -52,7 +55,7 @@ describe('link targets', () => {
     const e = new VanillaEngine(); const rows = generateRows(3).map((r, i) => ({ ...r, cells: { ...r.cells, order: `O${i}` }, links: { order: `/o/${i}/` } }));
     const columns = [order, ...COLUMNS]; e.setData(rows, columns);
     const html = renderTable({ title: 'T', columns, view: e.query(Q({ newTabs: true })), query: Q({ newTabs: true }), count: 3, href: () => '#', name: 'orders' });
-    expect(html.match(/target="_orders-order-r\d"/g)).toHaveLength(3);
+    expect(html.match(/target="_\/o\/\d\/"/g)).toHaveLength(3);
     expect(renderTable({ title: 'T', columns, view: e.query(Q({})), query: Q({}), count: 3, href: () => '#' })).not.toContain('target=');
   });
 });

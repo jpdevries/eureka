@@ -196,17 +196,17 @@ test.describe('links in their own tab', () => {
     expect(new URL(page.url()).searchParams.getAll('tabs')).toEqual(['0', '1']); // the hidden 0, then the box
     const t = await targets(page);
     expect(t).toHaveLength(10);
-    expect(new Set(t).size).toBe(10); // one tab per row
-    for (const x of t) expect(x).toMatch(/^_a11y-table-order-r\d+$/);
+    expect(new Set(t).size).toBe(10); // one tab per destination
+    for (const x of t) expect(x).toMatch(/^_\/orders\/exc-\d{4}\/$/); // the href itself, so a refetch that renumbers rows cannot mix tabs up
     await expect(page.locator('tbody td[data-column="order"] a').first()).toHaveAccessibleName(/^EXC-\d{4} \(opens in its own tab\)$/);
     await expect(page.getByLabel('Open links in their own tab')).toBeChecked();
     await page.getByRole('link', { name: 'Next page' }).click(); // the setting travels with the other links
     expect(new URL(page.url()).searchParams.get('tabs')).toBe('1');
-    expect((await targets(page))[0]).toMatch(/^_a11y-table-order-r\d+$/);
+    expect((await targets(page))[0]).toMatch(/^_\/orders\//);
     // default on: the clean URL opens tabs; unchecking sends tabs=0
     await page.goto('/baseline/?cells=1&n=30&size=10&newtabs=1');
     await expect(page.getByLabel('Open links in their own tab')).toBeChecked();
-    expect((await targets(page))[0]).toMatch(/^_a11y-table-order-/);
+    expect((await targets(page))[0]).toMatch(/^_\/orders\//);
     await page.getByLabel('Open links in their own tab').uncheck();
     await page.getByRole('button', { name: 'Filter' }).click();
     expect(new URL(page.url()).searchParams.getAll('tabs')).toEqual(['0']);
@@ -229,7 +229,7 @@ test.describe('links in their own tab', () => {
     expect(await page.locator('tbody a:not([tabindex="-1"])').count()).toBe(0);
     expect(await page.locator('table [tabindex="0"]').count()).toBe(1); // the current cell is still the one tab stop
     await afterView(page, () => page.getByRole('button', { name: 'Next page' }).click()); // rows the server never drew
-    expect((await targets(page)).every((x) => /^_a11y-table-order-r\d+$/.test(x))).toBe(true);
+    expect((await targets(page)).every((x) => /^_\/orders\/exc-\d{4}\/$/.test(x))).toBe(true);
     await afterView(page, () => page.getByLabel('Open links in their own tab').uncheck());
     expect(new URL(page.url()).searchParams.has('tabs')).toBe(false);
     expect(await targets(page)).toEqual(new Array(10).fill(null));
@@ -238,7 +238,7 @@ test.describe('links in their own tab', () => {
     await page.goto('/grid/?cells=1&n=30&size=10&newtabs=1');
     await ready(page, 'vanilla');
     await expect(page.getByLabel('Open links in their own tab')).toBeChecked();
-    expect((await targets(page))[0]).toMatch(/^_a11y-table-order-/);
+    expect((await targets(page))[0]).toMatch(/^_\/orders\//);
     await afterView(page, () => page.getByLabel('Open links in their own tab').uncheck());
     expect(new URL(page.url()).searchParams.get('tabs')).toBe('0');
     expect(await targets(page)).toEqual(new Array(10).fill(null));

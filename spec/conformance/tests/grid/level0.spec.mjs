@@ -231,10 +231,9 @@ test('GRID-20,57 the own-tab checkbox gives every row its own underscored target
   expect(new URL(page.url()).searchParams.getAll(param('tabs', name)).at(-1)).toBe('1');
   for (const c of following) {
     const links = table(page).locator(`tbody tr:not([data-group]) td[data-column="${c.id}"] a[href]`);
-    const targets = await links.evaluateAll((as) => as.map((a) => a.getAttribute('target')));
-    expect(targets.length).toBeGreaterThan(0);
-    expect(new Set(targets).size).toBe(targets.length);
-    for (const t of targets) expect(t).toMatch(/^_[^\s]+$/);
+    const pairs = await links.evaluateAll((as) => as.map((a) => [a.getAttribute('href'), a.getAttribute('target')]));
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const [href, t] of pairs) expect(t === '_blank' || t === `_${href}`, `${t} names ${href} or is _blank`).toBe(true); // the destination is the identity, never a row's position
     await expect(links.first()).toHaveAccessibleName(/\(opens in its own tab\)$/);
   }
   await grid(page).locator(`input[type="checkbox"][name="${param('tabs', name)}"]`).uncheck();

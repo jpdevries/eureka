@@ -3,7 +3,7 @@
 import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleExpanded } from './data.js';
 import type { Action, Column, Facet, Query, QueryDefaults, Row, View } from './types.js';
 
-/** What a cell's markup depends on beyond the row and the column: the grid's own-tab setting and its name (for link targets). */
+/** What a cell's markup depends on beyond the row and the column: the grid's own-tab setting (`name` is kept for hosts that pass it). */
 export interface CellOptions { newTabs?: boolean; name?: string }
 /** The text inside a link that opens its own tab, visually hidden, so the link's name says what it does. */
 export const OWN_TAB_TEXT = ' (opens in its own tab)';
@@ -99,7 +99,7 @@ export function cellContent(row: Row, column: Column, locale = 'en-US', columns:
   else if (text && column.type === 'link') {
     const href = row.links?.[column.id];
     // its own tab: a target unique to the row, and the link says so
-    if (href) text = opensOwnTab(column, !!o.newTabs) ? `<a href="${esc(href)}" target="${esc(linkTarget(column, row, o.name))}">${text}<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>` : `<a href="${esc(href)}">${text}</a>`;
+    if (href) text = opensOwnTab(column, !!o.newTabs) ? `<a href="${esc(href)}" target="${esc(linkTarget(column, href))}">${text}<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>` : `<a href="${esc(href)}">${text}</a>`;
   }
   const rubyColumn = column.ruby ? columns.find((c) => c.id === column.ruby && !isRedacted(c)) : undefined;
   const reading = rubyColumn ? formatCell(rubyColumn, row.cells[rubyColumn.id] ?? null, locale) : '';

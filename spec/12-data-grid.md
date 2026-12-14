@@ -248,17 +248,20 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   grouped and faceted as text) and the cell content is `<a href="{row.links[column]}">{text}</a>`;
   without an href, the text alone. A link column is never editable.
 - **GRID-57** A `link` column's links open in their own tab when the
-  column's `newTab` is true, or when it is unset and the grid's own-tab
-  setting is on (the `tabs` parameter, defaulting to the host's choice:
-  the element's `new-tabs` attribute, the renderer's `defaults`). Such a
-  link carries `target="_{prefix}{column}-{row id}"` (`_a11y-table-order-r12`,
-  or `_orders-order-r12` in a named grid): unique to the row and the
-  column within the page, so a second activation reuses the tab, and
-  underscored to stay apart from a host's own window names. Its text ends
-  with " (opens in its own tab)", visually hidden. A column with `newTab`
-  false never opens its own tab. The header carries a set `newTab` as
-  `data-new-tab`. Enhanced, a change of the setting repaints the link
-  cells that follow it in place.
+  column's `newTab` is `true` or `'blank'`, or when it is unset and the
+  grid's own-tab setting is on (the `tabs` parameter, defaulting to the
+  host's choice: the element's `new-tabs` attribute, the renderer's
+  `defaults`). Such a link carries `target="_{href}"`, the href itself
+  behind an underscore (`_/orders/exc-0012/`): the destination is the
+  identity, never a row's id or position, so a second activation returns
+  to that document's tab whatever has been refetched since, and the
+  underscore keeps the name apart from a host's own window names. A
+  column with `newTab` `'blank'` uses `_blank` instead, a fresh tab on
+  every activation. Its text ends with " (opens in its own tab)",
+  visually hidden. A column with `newTab` false never opens its own tab.
+  The header carries a set `newTab` as `data-new-tab`
+  (`true | blank | false`). Enhanced, a change of the setting repaints
+  the link cells that follow it in place.
 - **GRID-54** `actions`: the column has no value and is never sortable,
   searchable, groupable, faceted, aggregated or editable. Its header has
   no sort control and MAY carry `data-context` naming the column whose

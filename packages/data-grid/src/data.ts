@@ -168,13 +168,15 @@ export const paramName = (key: string, name?: string): string => (name ? `${name
 /** The control id prefix for a grid called `name`: ids are `orders-filter`, `orders-size`, `orders-g1`, `orders-f-status`. */
 export const idPrefix = (name?: string): string => (name ? `${name}-` : 'a11y-table-');
 /**
- * The browsing-context name a row's link opens in: `_orders-order-r12`. Unique to the row and the column within the
- * page, so a second click reuses the tab; the underscore keeps it apart from a host's own window names (browsers
- * treat it as a name all the same).
+ * The browsing-context name a link opens in: `_blank` for a column that wants a fresh tab every time, else the href
+ * itself behind an underscore (`_/orders/exc-0012/`). The destination is the only identity that cannot drift: a row id
+ * may name another row after the server's data changes, the href always names the same document, so a second click
+ * returns to that document's tab and no other. The underscore keeps the name apart from a host's own window names;
+ * browsers treat an underscored name that is not a keyword as a name like any other.
  */
-export const linkTarget = (column: Column, row: Pick<Row, 'id'>, name?: string): string => `_${idPrefix(name)}${column.id}-${row.id}`;
+export const linkTarget = (column: Column, href: string): string => (column.newTab === 'blank' ? '_blank' : `_${href}`);
 /** Does a link column open its own tab: its own `newTab` when set, else the grid's setting. */
-export const opensOwnTab = (column: Column, newTabs: boolean): boolean => column.newTab ?? newTabs;
+export const opensOwnTab = (column: Column, newTabs: boolean): boolean => (column.newTab === undefined ? newTabs : column.newTab !== false);
 /** The params that belong to a grid called `name`, with the prefix removed, so the parser reads them as plain keys. */
 const ownParams = (params: URLSearchParams, name?: string): URLSearchParams =>
   name ? new URLSearchParams([...params].filter(([k]) => isQueryParam(k, name)).map(([k, v]) => [k.slice(name.length + 1), v])) : params;

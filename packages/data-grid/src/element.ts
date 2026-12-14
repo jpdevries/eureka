@@ -164,7 +164,7 @@ export class A11yTable extends HTMLElement {
       ...(th.dataset.lang ? { lang: th.dataset.lang } : {}), ...(th.dataset.sortBy ? { sortBy: th.dataset.sortBy } : {}), ...(th.dataset.ruby ? { ruby: th.dataset.ruby } : {}), ...(th.hasAttribute('data-hidden') ? { hidden: true } : {}),
       // a datetime header without a zone takes the element's, else the browser's; the server's renderer always writes one
       ...(th.dataset.type === 'datetime' ? { timeZone: th.dataset.timeZone || this.getAttribute('time-zone') || Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(th.dataset.context ? { context: th.dataset.context } : {}),
-      ...(th.dataset.newTab !== undefined ? { newTab: th.dataset.newTab === 'true' } : {})
+      ...(th.dataset.newTab !== undefined ? { newTab: th.dataset.newTab === 'blank' ? 'blank' : th.dataset.newTab === 'true' } : {})
     }));
     this.#redacted = this.#columns.filter(isRedacted).map((c) => c.id);
     const url = new URL(location.href);

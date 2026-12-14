@@ -163,7 +163,7 @@ The element reads its configuration from the table the server rendered; there is
 | `<th>` | `data-hidden` (with `hidden`) | Parsed, searched and sortable, never drawn: no body cells. Rows must arrive as JSON |
 | `<th>` | `data-time-zone` | A `datetime` column's IANA zone; the server's renderer always writes one (UTC unless the column says otherwise) |
 | `<th>` | `data-context` | An `actions` column: the column whose text names the row inside each action's accessible name |
-| `<th>` | `data-new-tab` | A `link` column fixed to open its own tab (`true`) or never (`false`); absent, the column follows the grid's setting (see [Links in their own tab](#links-in-their-own-tab)) |
+| `<th>` | `data-new-tab` | A `link` column fixed to open a tab per destination (`true`), a fresh tab every time (`blank`) or never (`false`); absent, the column follows the grid's setting (see [Links in their own tab](#links-in-their-own-tab)) |
 | `<tr>` | `data-id` | The row's id |
 | `<td>` | `data-value` | The raw value of a number, date or datetime cell; the text content is the formatted value, inside `<time datetime>` for the temporal types |
 | `<td>` | `<a href>` | A `link` cell: the text is the value, the href is `row.links[columnId]` |
@@ -332,16 +332,17 @@ the href, the instant in `data-value` and each form's fields when it builds its 
 
 ### Links in their own tab
 
-A `link` column can open each row's link in a tab of its own: `target="_orders-order-r12"`, a name unique to the row
-and the column within the grid, so a second click on the same order returns to the tab already open rather than
-opening another. Browsers treat an underscored name that is not `_blank`, `_self`, `_parent` or `_top` as an
-ordinary window name, and the underscore keeps it apart from a host's own. The link's text gains, visually hidden,
-"(opens in its own tab)", so its name says what it does.
+A `link` column can open its links in tabs of their own: `target="_/orders/exc-0012/"`, the href itself behind an
+underscore. The destination is the one identity that cannot drift: a row id may name another row after the server's
+data changes and a refetch, the href always names the same document, so a second click on an order returns to that
+order's tab and never to another's. Browsers treat an underscored name that is not `_blank`, `_self`, `_parent` or
+`_top` as an ordinary window name, and the underscore keeps it apart from a host's own. The link's text gains,
+visually hidden, "(opens in its own tab)", so its name says what it does.
 
 Who decides is layered:
 
-- A column with `newTab: true` always opens its own tab; with `newTab: false` never. The header carries it as
-  `data-new-tab`.
+- A column with `newTab: true` always opens a tab per destination; with `newTab: 'blank'` a fresh tab on every
+  click (`target="_blank"`); with `newTab: false` never. The header carries it as `data-new-tab`.
 - A column without it follows the grid's setting, which the user controls through an "Open links in their own tab"
   checkbox the filter form renders whenever such a column exists. The setting travels in the URL as `tabs=1` or
   `tabs=0`, so it works without script and survives every link and form.
