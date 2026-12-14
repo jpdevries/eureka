@@ -1,7 +1,7 @@
 // The vanilla engine: sort with a collator, filter by substring and per column, facet, group with aggregates, slice a
 // page. The baseline the TanStack engine is measured against; the comparator and aggregate functions are shared with it
 // so the two engines order ties and unknowns alike.
-import { collation, companions, groupKey, isRedacted, normalizeColumn, parseRange, sortKeyColumn, toInstant, withoutRedacted } from './data.js';
+import { collation, companions, groupKey, haystackOf, isRedacted, matchesSearch, normalizeColumn, parseRange, parseSearch, sortKeyColumn, toInstant, withoutRedacted } from './data.js';
 import type { Aggregate, Cell, Column, Engine, Facet, Query, Row, Sort, TreeInfo, View } from './types.js';
 
 const collators = new Map<string, Intl.Collator>();
@@ -117,7 +117,7 @@ export class VanillaEngine implements Engine {
 
   #haystack(row: Row): string {
     let h = this.#haystacks.get(row.id);
-    if (h === undefined) { h = this.#searchable.map((c) => String(row.cells[c.id] ?? '')).join('\u0000').toLowerCase(); this.#haystacks.set(row.id, h); }
+    if (h === undefined) { h = haystackOf(row, this.#searchable); this.#haystacks.set(row.id, h); }
     return h;
   }
 
@@ -126,11 +126,12 @@ export class VanillaEngine implements Engine {
   // ---- filtering ---------------------------------------------------------------
   /** The predicate for the text filter plus every column filter except `exclude` (a facet leaves its own column out). */
   #predicate(q: Query, exclude?: string): ((r: Row) => boolean) | null {
-    const text = q.filter.trim().toLowerCase();
+    const search = parseSearch(q.filter, this.#columns);
+    const searching = search.terms.length > 0 || search.fields.length > 0;
     const active = Object.entries(q.filters).filter(([id, v]) => v && id !== exclude && this.#column(id)).map(([id, v]) => [this.#column(id)!, v] as const);
-    if (!text && !active.length) return null;
+    if (!searching && !active.length) return null;
     return (r) => {
-      if (text && !this.#haystack(r).includes(text)) return false;
+      if (searching && !matchesSearch(this.#haystack(r), r, search)) return false;
       for (const [c, v] of active) if (!matchesColumnFilter(r.cells[c.id], c, v)) return false;
       return true;
     };

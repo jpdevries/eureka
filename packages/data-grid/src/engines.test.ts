@@ -25,7 +25,7 @@ describe('the two engines agree', () => {
   const [v, t] = make();
   const queries: Query[] = [];
   for (const c of COLUMNS) for (const dir of ['ascending', 'descending'] as const) queries.push(Q({ sort: { id: c.id, dir } }));
-  for (const filter of ['', 'ada', 'LONDON', 'xyz-nothing', '2019-0']) for (const page of [1, 2, 99]) for (const pageSize of [25, 50, 0]) queries.push(Q({ sort: { id: 'amount', dir: 'descending' }, filter, page, pageSize }));
+  for (const filter of ['', 'ada', 'LONDON', 'xyz-nothing', '2019-0', 'ada lovelace', 'status:active', 'country:"united kingdom" ada', 'amount:100..5000 -status:closed', 'joined:2019', 'orders:12', 'City:london', 'nothing:here', 'http://x']) for (const page of [1, 2, 99]) for (const pageSize of [25, 50, 0]) queries.push(Q({ sort: { id: 'amount', dir: 'descending' }, filter, page, pageSize }));
   queries.push(Q({ filter: 'liskov', pageSize: 10, page: 2 }));
   it.each(queries.map((q) => [JSON.stringify(q), q] as const))('%s', (_, q) => {
     expect(ids(t!, q)).toEqual(ids(v!, q));

@@ -149,6 +149,80 @@ export function redactRows(rows: readonly Row[], columns: readonly Column[]): Ro
   return rows.map((r) => { const cells = { ...r.cells }; for (const id of ids) delete cells[id]; return { ...r, cells }; });
 }
 
+// ---- the search syntax --------------------------------------------------------------------------------------------
+// `q` is words and phrases, every one of which must occur somewhere in the row, plus `column:value` terms that narrow
+// one column (GitHub-issues style): `status:active amount:100..500 name:"ada l" -city:london`.
+/** One `column:value` term of a search: the column it names, the value, and whether it is negated. */
+export interface SearchField { column: Column; value: string; negate: boolean }
+export interface Search { terms: string[]; fields: SearchField[] }
+
+/** Splits on whitespace outside double quotes; quotes group and are removed. */
+export function tokenize(text: string): string[] {
+  const out: string[] = [];
+  let cur = '', quoted = false, any = false;
+  for (const ch of text) {
+    if (ch === '"') { quoted = !quoted; any = true; continue; }
+    if (!quoted && /\s/.test(ch)) { if (cur || any) out.push(cur); cur = ''; any = false; continue; }
+    cur += ch;
+  }
+  if (cur || any) out.push(cur);
+  return out;
+}
+/** The column a search key names: its id or its label, case-insensitively; never a redacted or actions column (nothing to search), so such a key stays plain text. */
+export function searchColumn(key: string, columns: readonly Column[]): Column | undefined {
+  const k = key.toLowerCase();
+  return columns.find((c) => !isRedacted(c) && !isActions(c) && (c.id.toLowerCase() === k || c.label.toLowerCase() === k));
+}
+const KEYED = /^(-?)([^\s:"]+):(.*)$/su;
+/**
+ * Reads `q`: `column:value` (or `-column:value`) narrows that column, where the key is a column id or label; anything
+ * else is a term that must occur in the row. A key that names no searchable column is a plain term, so a URL or a
+ * time keeps its colon. Quotes group words in a term or a value and are removed.
+ */
+export function parseSearch(text: string, columns: readonly Column[]): Search {
+  const terms: string[] = [], fields: SearchField[] = [];
+  for (const token of tokenize(text)) {
+    const m = KEYED.exec(token);
+    const column = m ? searchColumn(m[2]!, columns) : undefined;
+    if (m && column) { if (m[3]) fields.push({ column, value: m[3], negate: m[1] === '-' }); }
+    else if (token) terms.push(token.toLowerCase());
+  }
+  return { terms, fields };
+}
+/**
+ * Does a cell satisfy a `column:value` term (before negation). A column with a `values` facet matches its value
+ * exactly, case-insensitively; text and links by substring; a number exactly, or a `min..max` range; a date or
+ * datetime by prefix of its day or, for a datetime, its wall-clock time in the column's zone (`joined:2020-05`,
+ * `when:2026-03-01T23`), or a `min..max` range read as the range facet reads it.
+ */
+export function matchesSearchField(value: Cell | undefined, column: Column, text: string): boolean {
+  if (value === null || value === undefined || value === '') return false;
+  const v = String(value), t = text.toLowerCase();
+  if (column.facet === 'values') return v.toLowerCase() === t;
+  if (column.type === 'number') {
+    if (text.includes('..')) return matchesRange(value, column, text);
+    const n = Number(text.replace(/,/g, '')); return !Number.isNaN(n) && Number(value) === n;
+  }
+  if (column.type === 'date') return text.includes('..') ? matchesRange(value, column, text) : v.toLowerCase().startsWith(t);
+  if (column.type === 'datetime') return text.includes('..') ? matchesRange(value, column, text) : toWallTime(value, column.timeZone).toLowerCase().startsWith(t);
+  return v.toLowerCase().includes(t);
+}
+/** The text a row is searched in: its searchable cells joined, lowercased. */
+export const haystackOf = (row: Row, searchable: readonly Column[]): string => searchable.map((c) => String(row.cells[c.id] ?? '')).join('\u0000').toLowerCase();
+/** Does a row satisfy a search: every term occurs in its haystack, every `column:value` holds (or, negated, does not). */
+export function matchesSearch(haystack: string, row: Row, search: Search): boolean {
+  for (const term of search.terms) if (!haystack.includes(term)) return false;
+  for (const f of search.fields) if (matchesSearchField(row.cells[f.column.id], f.column, f.value) === f.negate) return false;
+  return true;
+}
+/** A `min..max` term on a number, date or datetime column, with the range facet's rules (either side may be empty). */
+function matchesRange(value: Cell, column: Column, text: string): boolean {
+  const [min, max] = parseRange(text);
+  if (column.type === 'number') { const n = Number(value), lo = Number(min), hi = Number(max); return !(min && !Number.isNaN(lo) && n < lo) && !(max && !Number.isNaN(hi) && n > hi); }
+  if (column.type === 'datetime') { const ms = new Date(String(value)).getTime(), lo = min ? toInstant(min, column.timeZone) : NaN, hi = max ? toInstant(max, column.timeZone, true) : NaN; return !(min && !Number.isNaN(lo) && ms < lo) && !(max && !Number.isNaN(hi) && ms > hi); }
+  const v = String(value); return !(min && v < min) && !(max && v > max);
+}
+
 export const PAGE_SIZES = [25, 50, 100, 250, 0] as const;
 export const DEFAULT_PAGE_SIZE = 50;
 

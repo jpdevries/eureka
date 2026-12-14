@@ -14,6 +14,9 @@ export function esc(s: unknown): string {
 const nf = new Intl.NumberFormat('en-US');
 export const num = (n: number): string => nf.format(n);
 
+/** The search syntax in one sentence, shown under the filter and read as the input's description. */
+export const SEARCH_HINT = 'Words match anywhere; column:value narrows a column (status:active, amount:100..500, joined:2024); quotes group words; -column:value excludes.';
+
 /** A link to the same page with part of the query changed. Params outside the query protocol are kept. */
 export function linkTo(path: string, query: Query, patch: Partial<Query>, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults): string {
   const p = queryParams({ ...query, ...patch }, keep, name, defaults);
@@ -272,7 +275,7 @@ export function renderFilterForm(query: Query, action: string, keep: URLSearchPa
   const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : []), ...(tabs ? ['tabs'] : [])] : ['q', 'page'];
   const id = idPrefix(o.name);
   const label = o.name ? ` aria-label="${esc(o.name)} filter"` : ''; // two named grids are two search landmarks, each named
-  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"> <button type="submit">Filter</button></p>${controls}</form>`;
+  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off" aria-describedby="${id}filter-hint"> <button type="submit">Filter</button></p><p class="a11y-table__hint" id="${id}filter-hint">${SEARCH_HINT}</p>${controls}</form>`;
 }
 
 export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults): string {

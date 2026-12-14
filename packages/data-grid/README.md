@@ -227,7 +227,7 @@ The URL is the state, on the server and in the browser alike:
 | Parameter | Meaning |
 |---|---|
 | `sort`, `dir` | Column id and `ascending` or `descending` |
-| `q` | Text filter, a case-insensitive substring match across every text, number and date column |
+| `q` | The search: words that must occur somewhere in the row and `column:value` terms that narrow one column (see [Search syntax](#search-syntax)) |
 | `f.<column>` | A field filter: the exact value for a `values` facet, `min..max` for a `range` (either end may be blank; forms send `f.<column>.min` and `.max`) |
 | `g` | A column to group by, repeated for nested levels (at most three) |
 | `x` | An expanded group's key, repeated; `x=*` expands all. A key is `country:France>status:active`, values URI-encoded |
@@ -256,6 +256,25 @@ renderPagination(view, query, href, url.pathname, keep, name);
 
 Without a name the parameters and ids are the bare ones, as in the rest of this document. The demo's `/two/` page
 shows two named grids, one in table mode and one in grid mode.
+
+## Search syntax
+
+The filter box takes words, phrases and `column:value` terms, GitHub-issues style, and the same syntax works in the
+URL's `q` and without script, since both engines share one parser:
+
+| Term | Matches rows where |
+|---|---|
+| `ada` | "ada" occurs in any searchable cell, case-insensitively; several words must all occur, anywhere |
+| `"ada lovelace"` | the phrase occurs; quotes group words in a term or in a value |
+| `status:active` | the column (by id, or by a one-word label, case-insensitively) has that exact value, for a column with a `values` facet; text and link columns match by substring |
+| `amount:100..500`, `amount:..100`, `orders:12` | a number is in the range (either end open) or equal |
+| `joined:2024-05`, `when:2026-03-01T23` | a date, or a datetime's wall-clock time in the column's zone, starts with the text; `joined:2024-01-01..2024-06-30` is a range as the facet reads it |
+| `-city:london` | the term does not hold |
+
+A key that names no searchable column stays plain text (`http://x` searches for that), so nothing is eaten by
+mistake; a redacted or actions column is never a key. The hint under the box (`.a11y-table__hint`, also the input's
+description) says this in a sentence; style or hide it as the page needs. The facet controls write their own
+`f.<column>` parameters and combine with the search by AND.
 
 ## Grouping and facets
 

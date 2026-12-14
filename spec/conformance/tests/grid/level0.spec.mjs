@@ -169,6 +169,24 @@ test('GRID-21,22,30,34 group-by and facet controls, when the header declares the
   }
 });
 
+test('GRID-36 column:value in the search narrows a column, -column:value excludes, and the input is described by a hint', async ({ page }) => {
+  const cols = await columns(page);
+  const name = await gridName(page);
+  const input = grid(page).locator(`input[name="${param('q', name)}"]`);
+  const hint = page.locator(`#${await input.getAttribute('aria-describedby')}`);
+  await expect(hint).toContainText('column:value');
+  const values = cols.find((c) => c.facet === 'values' && !c.hidden && c.type !== 'redacted');
+  test.skip(!values, 'no column with a values facet on this page');
+  const [total] = (await counts(page)).slice(-1);
+  const [value, text] = await grid(page).locator(`select[name="${param(`f.${values.id}`, name)}"] option`).nth(1).evaluate((o) => [o.value, o.textContent]);
+  const n = Number(/\(([\d,]+)\)$/.exec(text)[1].replace(/,/g, ''));
+  const search = async (q) => { const url = new URL(page.url()); url.searchParams.set(param('q', name), q); await page.goto(url.toString()); return (await counts(page))[0]; };
+  expect(await search(`${values.id}:"${value}"`)).toBe(n); // the same rows the facet counts
+  expect(await search(`-${values.id}:"${value}"`)).toBe(total - n);
+  if (!/\s/.test(values.label)) expect(await search(`${values.label}:"${value}"`)).toBe(n); // a one-word label is a key too
+  expect(await search(`zz-no-such-column:"${value}"`)).toBe(0); // an unknown key is plain text
+});
+
 test('GRID-45,46,47 a redacted column shows text only, has no sort control, and ignores sort, group and filter parameters', async ({ page }) => {
   const cols = await columns(page);
   const name = await gridName(page);
