@@ -1,5 +1,23 @@
 # @mrktps/eureka-server
 
+## 3.0.0-alpha.3
+
+### Minor Changes
+
+- [#169](https://github.com/jpdevries/eureka/pull/169) [`1473270`](https://github.com/jpdevries/eureka/commit/1473270904db4721a3f94b281b9a7ed5dd37c455) Thanks [@jpdevries](https://github.com/jpdevries)! - Hosting the Level 0 page inside another app's layout. `renderFragment(ctx, options)` renders the Level 0 form alone,
+  or inside `<eureka-browser>` with `enhance`, for a host's own `renderPage`; `createDefaultRenderer` is now that
+  fragment inside `renderDocument`, and takes `mainId` (as `renderDocument` does) so a skip link can target `<main>`.
+  The handler reads a `application/x-www-form-urlencoded` POST on the page route as it reads the multipart form, so a
+  test client or a host form without files is recognised.
+
+### Patch Changes
+
+- Updated dependencies [[`1473270`](https://github.com/jpdevries/eureka/commit/1473270904db4721a3f94b281b9a7ed5dd37c455)]:
+  - @mrktps/eureka-html@3.0.0-alpha.3
+  - @mrktps/eureka@3.0.0-alpha.3
+  - @mrktps/eureka-core@3.0.0-alpha.3
+  - @mrktps/eureka-css@3.0.0-alpha.3
+
 ## 3.0.0-alpha.2
 
 ### Patch Changes

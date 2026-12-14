@@ -13,8 +13,17 @@
     "@mrktps/eureka-spec-conformance": "3.0.0-draft.1"
   },
   "changesets": [
+    "data-grid-cell-types",
+    "data-grid-host-fixes",
     "data-grid-joins-eureka-3",
     "data-grid-languages",
-    "first-alpha-of-eureka-3"
+    "data-grid-link-targets",
+    "data-grid-search-syntax",
+    "data-grid-spec",
+    "data-grid-theming-tokens",
+    "data-grid-update-row",
+    "data-grid-windowing",
+    "first-alpha-of-eureka-3",
+    "server-host-layout"
   ]
 }

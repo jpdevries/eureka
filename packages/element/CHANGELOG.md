@@ -1,5 +1,14 @@
 # @mrktps/eureka
 
+## 3.0.0-alpha.3
+
+### Patch Changes
+
+- Updated dependencies [[`1473270`](https://github.com/jpdevries/eureka/commit/1473270904db4721a3f94b281b9a7ed5dd37c455)]:
+  - @mrktps/eureka-html@3.0.0-alpha.3
+  - @mrktps/eureka-core@3.0.0-alpha.3
+  - @mrktps/eureka-css@3.0.0-alpha.3
+
 ## 3.0.0-alpha.2
 
 ### Patch Changes
