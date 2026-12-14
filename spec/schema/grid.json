@@ -25,6 +25,7 @@
         "hidden": { "type": "boolean" },
         "ruby": { "type": "string" },
         "timeZone": { "type": "string", "description": "An IANA zone; `datetime` columns. UTC when absent." },
+        "format": { "type": "object", "description": "`date` and `datetime` columns: `Intl.DateTimeFormat` options for the visible text (`{ \"dateStyle\": \"medium\" }` for a date alone); the full form stays with the cell (GRID-51a)." },
         "context": { "type": "string", "description": "`actions` columns: the column whose text names the row in each action's accessible name." }
       },
       "additionalProperties": false

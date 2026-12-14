@@ -2,7 +2,7 @@
 // filtering and paging detach and reattach them, and only rows the server never sent (a later page in server mode)
 // are created, with the same render functions the server used. Table mode keeps the native table; the `interactive`
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
-import { DEFAULT_PAGE_SIZE, formatCell, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleDetail, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, formatCellFull, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleDetail, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { RowWindow, type Anchor } from './window.js';
 import { cellContent, countText, discloseIn, num, renderDetailRow, renderFacetControls, renderGroupControls, renderRow, statusText, type CellOptions, type GroupRender } from './render.js';
@@ -54,6 +54,10 @@ function actionFromForm(form: HTMLFormElement): Action {
   if (form.dataset.primary !== undefined) a.primary = true;
   if (button?.classList.contains('dangerous')) a.dangerous = true;
   return a;
+}
+/** A header's `data-format` (GRID-51a): JSON `Intl.DateTimeFormat` options; anything else is no format. */
+function parseFormat(json: string): Intl.DateTimeFormatOptions | undefined {
+  try { const o: unknown = JSON.parse(json); return o && typeof o === 'object' && !Array.isArray(o) ? o as Intl.DateTimeFormatOptions : undefined; } catch { return undefined; }
 }
 const mark = (name: string) => performance.mark(`a11y-table:${name}:start`);
 const measure = (name: string) => { performance.mark(`a11y-table:${name}:end`); performance.measure(`a11y-table:${name}`, `a11y-table:${name}:start`, `a11y-table:${name}:end`); };
@@ -230,6 +234,7 @@ export class A11yTable extends HTMLElement {
       ...(th.dataset.lang ? { lang: th.dataset.lang } : {}), ...(th.dataset.sortBy ? { sortBy: th.dataset.sortBy } : {}), ...(th.dataset.ruby ? { ruby: th.dataset.ruby } : {}), ...(th.hasAttribute('data-hidden') ? { hidden: true } : {}),
       // a datetime header without a zone takes the element's, else the browser's; the server's renderer always writes one
       ...(th.dataset.type === 'datetime' ? { timeZone: th.dataset.timeZone || this.getAttribute('time-zone') || Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(th.dataset.context ? { context: th.dataset.context } : {}),
+      ...(th.dataset.format ? { format: parseFormat(th.dataset.format) } : {}),
       ...(th.dataset.newTab !== undefined ? { newTab: th.dataset.newTab === 'blank' ? 'blank' : th.dataset.newTab === 'true' } : {})
     }));
     this.#redacted = this.#columns.filter(isRedacted).map((c) => c.id);
@@ -1091,7 +1096,8 @@ export class A11yTable extends HTMLElement {
 
   #startEdit(td: HTMLTableCellElement, initial?: string): void {
     const column = this.#column(td)!;
-    const previous = cellText(td); // the value's text: a ruby reading is not part of it
+    // the value's text: a ruby reading is not part of it; a formatted date (GRID-51a) opens with its full form, so the time is not lost
+    const previous = column.format && td.dataset.value !== undefined ? formatCellFull(column, td.dataset.value, this.#locale) : cellText(td);
     const html = td.innerHTML;
     const input = document.createElement('input');
     input.type = 'text'; input.value = initial ?? previous; input.setAttribute('aria-label', `${column.label}, editing`);
@@ -1125,7 +1131,7 @@ export class A11yTable extends HTMLElement {
     const { td, input, previous, html } = this.#editing!;
     const column = this.#column(td)!;
     const value = parseCell(column, input.value);
-    const text = formatCell(column, value, this.#locale);
+    const text = formatCellFull(column, value, this.#locale);
     this.#endEdit();
     if (text === previous) { td.innerHTML = html; td.focus(); return; }
     const tr = td.parentElement as HTMLTableRowElement;

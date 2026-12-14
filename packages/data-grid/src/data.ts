@@ -119,6 +119,7 @@ export function normalizeColumn(column: Column): Column {
   else if (c.type === 'link' && c.editable) c = { ...c, editable: false };
   else if (c.type === 'datetime' && !c.timeZone) c = { ...c, timeZone: 'UTC' };
   if (c.hidden) { const { facet: _f, ...rest } = c; c = { ...rest, editable: false, groupable: false }; }
+  if (c.format && !isTemporal(c)) { const { format: _fm, ...rest } = c; c = rest; } // only a date has a date format
   return c;
 }
 /** A temporal column: `date` or `datetime`. */
@@ -384,10 +385,18 @@ export function toWallTime(value: Cell, zone = 'UTC'): string {
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
+/** A formatter per locale, zone and options; one is built the first time a combination is seen, never per cell. */
+function dateFormat(locale: string, zone: string, kind: 'date' | 'datetime', options: Intl.DateTimeFormatOptions, format: Intl.DateTimeFormatOptions | undefined): Intl.DateTimeFormat | null {
+  const key = `${locale}|${zone}|${kind}|${format ? JSON.stringify(format) : ''}`; // a date and a datetime differ in their defaults, so the kind is part of the key
+  let f = dateFormats.get(key);
+  if (!f) { try { f = new Intl.DateTimeFormat(locale, { ...(format ?? options), timeZone: zone }); } catch { return null; } dateFormats.set(key, f); } // bad options: the value's own text
+  return f;
+}
 /**
  * The display text of a cell. Numbers and dates are formatted for the locale, a datetime in its column's zone with
- * the zone's short name ("Mar 1, 2026, 11:30 PM PST"); the raw value travels in `data-value`. A redacted column has
- * no value to format: its text is `row.display`. An actions column has no text.
+ * the zone's short name ("Mar 1, 2026, 11:30 PM PST"), or as the column's `format` says ("Mar 1, 2026" from
+ * `{ dateStyle: 'medium' }`, GRID-51a); the raw value travels in `data-value`. A redacted column has no value to
+ * format: its text is `row.display`. An actions column has no text.
  */
 export function formatCell(column: Column, value: Cell, locale = 'en-US'): string {
   if (value === null || value === undefined || value === '' || isRedacted(column) || isActions(column)) return '';
@@ -397,17 +406,20 @@ export function formatCell(column: Column, value: Cell, locale = 'en-US'): strin
   }
   if (column.type === 'date') {
     const d = new Date(String(value)); if (Number.isNaN(d.getTime())) return String(value);
-    let f = dateFormats.get(locale); if (!f) { f = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }); dateFormats.set(locale, f); }
-    return f.format(d);
+    return dateFormat(locale, 'UTC', 'date', { dateStyle: 'medium' }, column.format)?.format(d) ?? String(value);
   }
   if (column.type === 'datetime') {
     const d = new Date(String(value)); if (Number.isNaN(d.getTime())) return String(value);
     const zone = column.timeZone && isTimeZone(column.timeZone) ? column.timeZone : 'UTC';
-    const key = `${locale}|${zone}`;
-    let f = dateFormats.get(key); if (!f) { f = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'short' }); dateFormats.set(key, f); }
-    return f.format(d);
+    return dateFormat(locale, zone, 'datetime', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }, column.format)?.format(d) ?? String(value);
   }
   return String(value);
+}
+/** The full form of a cell's text: what `formatCell` gives without the column's `format` (the same text for every other column). */
+export function formatCellFull(column: Column, value: Cell, locale = 'en-US'): string {
+  if (!column.format) return formatCell(column, value, locale);
+  const { format: _f, ...rest } = column;
+  return formatCell(rest, value, locale);
 }
 
 /** Parse what a user typed into a cell back into the column's value type. A datetime typed without an offset is read in the column's zone. */
