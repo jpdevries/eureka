@@ -9,7 +9,7 @@ import path from 'node:path';
 import { normalizeGotoPath, normalizePath, parentPath, sourceAllows, splitSourcePath, type Entry, type MutationKind, type Source, type TreeNode } from '@mrktps/eureka-core';
 import { PathError, clampDepth, DEFAULT_TREE_DEPTH, type MediaSource } from './fs-source.js';
 import { withThumbnails, type ThumbnailOptions } from './thumbs/thumbnailer.js';
-import { first, parseMultipart, readBody } from './multipart.js';
+import { first, parseForm, parseMultipart, readBody } from './multipart.js';
 import { renameItem, transferItem } from './transfer.js';
 
 export interface PageContext {
@@ -143,9 +143,9 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
     } catch (err) { if (err instanceof PathError && err.status === 404) return page(req, res, url, { sourceId: state.sourceId, path: '/', requested: false }); return fail(res, err); }
   }
 
-  /** The Level 0 POST (03 NOJS-30..33). */
+  /** The Level 0 POST (03 NOJS-30..33). The form itself posts multipart; a urlencoded body (a test client, a host's own form) is read the same way, minus files. */
   async function formPost(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-    const { fields, files } = parseMultipart(await readBody(req, maxUpload), req.headers['content-type']);
+    const { fields, files } = parseForm(await readBody(req, maxUpload), req.headers['content-type']);
     const sourceId = first(fields.eureka__mediaSourceId);
     const uploadDir = normalizePath(first(fields['eureka__upload-dir']) ?? '/');
     const source = (sourceId !== undefined ? bySourceId(sourceId) : undefined) ?? opts.sources[0];

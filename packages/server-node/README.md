@@ -105,6 +105,36 @@ await startServer({
   (`/assets/css/eureka.css`, `/assets/js/eureka-browser.js`,
   `/assets/i18n/{lang}.json`); the CLI's `--render` and `--enhance` use them.
 
+## Inside your own page
+
+`createDefaultRenderer` gives a whole document. A host with a layout of its own (a header, navigation, a skip
+link) renders the Level 0 form as a fragment from its own `renderPage` and puts it where it belongs:
+
+```ts
+import { createEurekaHandler, createFilesystemSource, renderFragment } from '@mrktps/eureka-server';
+
+const handle = createEurekaHandler({
+  sources: [createFilesystemSource({ id: 0, name: 'filesystem', root: './media' })],
+  basePath: '/admin/media/',
+  renderPage: (ctx) => myLayout({
+    title: 'Media',
+    stylesheets: ['/static/eureka/css/eureka.css'],      // cssAssets(): the stylesheet and the icon sprite
+    scripts: ['/static/eureka/js/eureka-browser.js'],   // elementAssets(), when enhancing
+    main: renderFragment(ctx, { enhance: true, assetsBasePath: '/static/eureka/' })
+  })
+});
+```
+
+`renderFragment(ctx, options)` returns the `<form>` of spec 03 (NOJS-01), or with `enhance` the form inside
+`<eureka-browser>` with its `api`, `assets` and `lang` attributes set (add more through `elementAttributes`).
+`assetsBasePath` is where the icon sprite is served (default `/assets/`); `catalog` overrides where translations come
+from. The host adds the stylesheet and, when enhancing, the element bundle. To keep the default document but give its
+`<main>` an id for a skip link, pass `mainId` to `createDefaultRenderer`.
+
+The Level 0 form posts `multipart/form-data`, since it carries uploads. The handler also reads an
+`application/x-www-form-urlencoded` body on that route (a test client, or a host's own form without files), so a
+navigate or choose posted either way is recognised.
+
 `test/server.test.ts` is the contract test: it validates every response
 against the spec schemas and exercises the no-JS protocol.
 `test/s3-source.test.ts` runs the same contract over `test/fake-s3.ts`, an

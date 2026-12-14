@@ -12,6 +12,8 @@ export interface DocumentOptions {
   /** Classes on <body>, e.g. the accessible theme names. */
   bodyClass?: string;
   dir?: 'ltr' | 'rtl' | 'auto';
+  /** An id for the <main> element, so a host's skip link can target it. */
+  mainId?: string;
 }
 
 export function renderDocument(o: DocumentOptions): string {
@@ -27,7 +29,7 @@ ${(o.stylesheets ?? []).map((href) => html`<link rel="stylesheet" href="${href}"
 ${o.head ? raw(String(o.head)) : ''}
 </head>
 <body${attr('class', o.bodyClass)}>
-<main>
+<main${attr('id', o.mainId)}>
 <h1 class="visually-hidden">${o.title ?? 'Eureka Media Browser'}</h1>
 <div id="root" class="eureka-root">${typeof o.body === 'string' ? raw(o.body) : o.body}</div>
 </main>
