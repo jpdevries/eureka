@@ -224,7 +224,8 @@ creates the live region itself.
 | `interactive` | Grid mode: `role="grid"` and the key map below. Can be toggled at runtime |
 | `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`). A [selection column](#selecting-rows-for-a-bulk-action) implies both |
-| `page-step` | Rows moved by Page Up and Page Down in grid mode (default 10) |
+| `page-step` | Rows moved by Page Up and Page Down in grid mode and rows mode (default 10) |
+| `rows` | Rows mode: the rows are one tab stop, as the media browser's listing, with each row's actions on a line under it (see [Rows like the media browser's listing](#rows-like-the-media-browsers-listing)). Grid mode (`interactive`) takes precedence while set |
 | `panel` | The filter panel layout: the head beside the table in a start-side column, collapsible with the toggle `renderPanel` renders (see [Filters in a side panel](#filters-in-a-side-panel)). Without the element, `.a11y-table--panel` on the wrapper. Combines with `frame` |
 | `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper |
 | `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM |
@@ -525,6 +526,29 @@ Escape and Tab close it and return focus to where it came from, and an item runs
 so `a11y-table-action` fires as it would for a click. On the markup, an action's form carries `data-keys` and
 `data-primary` and its button the class `dangerous`, which is also how rows read from the table get them back.
 
+### Rows like the media browser's listing
+
+A queue with two or three actions per row spends a column on them, and in table mode every row's toolbar is a tab
+stop. The `rows` attribute gives the grid the media browser's listing instead (spec 12 GRID-56d; 02 HTML-60 and
+HTML-63, 05 KEY-B1 and KEY-B2). The table becomes a `role="grid"` with a one-sentence usage note, every row is named
+by its context column ("EXC-0004"), and the rows are one tab stop with a roving tabindex: Up and Down move between
+rows, Home and End to the ends, Right Arrow enters the row's controls (its checkbox, detail toggle, links and
+actions), Left and Right move along them, Left on the first and Escape return to the row, Up and Down from a control
+go to the adjacent row, Enter runs the row's primary action, Space selects it, and Shift+F10 opens its menu. Tab from
+the row goes to its one roving control, then out: two stops however long the page is.
+
+```html
+<a11y-table rows page-size="25" count="120">…</a11y-table>
+```
+
+The stylesheet lays each row out as a grid whose columns are the table's (CSS subgrid) and whose last line is the
+actions cell, spanning the row and drawn while the pointer or focus is on it; the Actions header is visually hidden
+and the column is gone. `--a11y-table-rows-columns` sets the column tracks (the default is `repeat(n, auto)`). In a
+browser without subgrid the table stays a table and the keys work the same. Level 0 is untouched: a plain table with
+every action visible. Grid mode (`interactive`) keeps its cell model and takes precedence while set; rows mode
+returns when it is removed. Group rows and detail rows are rows too: Enter toggles a group (Right expands, Left
+collapses), and Down from a row with its details shown moves into them. The demo's `?rows=1` pages show it.
+
 ## Redacted columns
 
 `<th data-column="account" data-type="redacted">` marks a display-only column: an account number, a national or tax
@@ -574,6 +598,20 @@ Grid mode (`interactive`) is one tab stop:
 
 A visually hidden help text, referenced by `aria-describedby`, says the same in words. Clicking a row with Shift,
 Control or Command toggles its selection.
+
+Rows mode (`rows`, table mode only) is two tab stops, the current row and one of its controls:
+
+| Key | Does |
+|---|---|
+| Up Arrow, Down Arrow | Move between rows (from a control too); a shown detail row is a row of its own |
+| Home, End | First or last row; on a control, the row's first or last control |
+| Page Up, Page Down | Move `page-step` rows |
+| Right Arrow | Into the row's controls, then along them (wrapping); on a collapsed group row, expand it |
+| Left Arrow | Back along the controls; on the first, back to the row; on an expanded group row, collapse it |
+| Escape | From a control back to the row |
+| Enter | Run the row's primary action; on a group row, toggle it |
+| Space | Select or deselect the row; on a group row, toggle it |
+| Shift+F10, Menu key, an action's `keys` | As above; the menu returns focus to the row |
 
 ## Specification and conformance
 

@@ -162,8 +162,10 @@ test('GRID-53,55,56 links and action forms survive a redraw; submitting dispatch
   const sortable = cols.find(canSort);
   if (sortable) { await afterView(page, () => table(page).locator(`thead th[data-column="${sortable.id}"] button`).click()); await afterView(page, () => table(page).locator(`thead th[data-column="${sortable.id}"] button`).click()); }
   for (const c of links) await expect(table(page).locator(`tbody td[data-column="${c.id}"] a[href]`).first()).toBeVisible();
+  const rowsMode = await page.locator('a11y-table').first().evaluate((el) => el.hasAttribute('rows') && !el.hasAttribute('interactive'));
   for (const c of actions) {
     const form = table(page).locator(`tbody td[data-column="${c.id}"] form.a11y-table__action`).first();
+    if (rowsMode) await form.locator('xpath=ancestor::tr[1]').focus(); // rows mode draws the actions line while the row has focus or the pointer (GRID-56d)
     await expect(form).toBeVisible();
     await page.evaluate(() => { window.__actions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__actions.push(e.detail); e.preventDefault(); }); });
     const url = page.url();
@@ -179,10 +181,12 @@ test('GRID-56a,56b,56c row actions, where the page has them: a toolbar per row w
   const cols = await columns(page);
   const actions = cols.filter((c) => c.type === 'actions');
   test.skip(!actions.length, 'no actions column on this page');
-  const grid = (await table(page).getAttribute('role')) !== null;
+  const rows = await page.locator('a11y-table').first().evaluate((el) => el.hasAttribute('rows') && !el.hasAttribute('interactive')); // rows mode (GRID-56d) is a role="grid" too
+  const grid = !rows && (await table(page).getAttribute('role')) !== null;
   const name = await gridName(page);
   const td = table(page).locator(`tbody td[data-column="${actions[0].id}"]`).filter({ has: page.locator('form.a11y-table__action') }).first();
   test.skip((await td.count()) === 0, 'no row with actions on this page');
+  if (rows) await td.locator('xpath=ancestor::tr[1]').focus(); // rows mode: the actions line is drawn while the row has focus
   const bar = td.getByRole('toolbar');
   await expect(bar).toHaveAttribute('aria-label', /^Actions for /);
   const forms = bar.locator('form.a11y-table__action');
@@ -193,7 +197,8 @@ test('GRID-56a,56b,56c row actions, where the page has them: a toolbar per row w
   await expect(mb).toHaveAccessibleName(/^Actions for /);
   const controls = bar.locator('button, a[href]');
   const stops = await controls.evaluateAll((els) => els.filter((e) => e.tabIndex === 0).length);
-  expect(stops).toBe(grid ? 0 : 1); // one tab stop per toolbar in table mode; none in grid mode (GRID-71)
+  if (rows) expect(stops).toBeLessThanOrEqual(1); // rows mode: the current row's one roving control may be in its toolbar (GRID-56d)
+  else expect(stops).toBe(grid ? 0 : 1); // one tab stop per toolbar in table mode; none in grid mode (GRID-71)
   for (const f of await forms.all()) {
     const keys = await f.getAttribute('data-keys');
     if (keys) { await expect(f.locator('button')).toHaveAttribute('aria-keyshortcuts', keys.trim().split(/\s+/).join(' ')); await expect(f.locator('button kbd')).toHaveAttribute('aria-hidden', 'true'); }
@@ -222,6 +227,42 @@ test('GRID-56a,56b,56c row actions, where the page has them: a toolbar per row w
   await items.first().click();
   await expect(menu).toBeHidden();
   expect(await page.evaluate(() => window.__menuActions)).toHaveLength(1);
+});
+
+test('GRID-56d rows mode, where the element has `rows`: the table a grid with a usage note, the rows one tab stop with one roving control, Up and Down between rows, Right into the controls and Left back, Enter for the primary action', async ({ page }) => {
+  const el = page.locator('a11y-table').first();
+  test.skip(!(await el.evaluate((e) => e.hasAttribute('rows') && !e.hasAttribute('interactive'))), 'the element is not in rows mode');
+  await expect(table(page)).toHaveAttribute('role', 'grid');
+  const help = page.locator('#' + await table(page).getAttribute('aria-describedby'));
+  await expect(help).toContainText(/up and down arrow keys/);
+  const body = table(page).locator('tbody');
+  const current = body.locator(':scope > tr[tabindex="0"]');
+  await expect(current).toHaveCount(1);
+  expect(await body.locator('[tabindex="0"]').count()).toBeLessThanOrEqual(2); // the row and at most one control in it
+  await expect(current).toHaveAttribute('role', 'row');
+  await expect(current).toHaveAttribute('aria-label', /./);
+  expect(await body.locator(':scope > tr:not([tabindex="0"]):not(.a11y-table__spacer)').evaluateAll((trs) => trs.every((tr) => tr.tabIndex === -1))).toBe(true);
+  await current.focus();
+  const id = await current.getAttribute('data-id');
+  await page.keyboard.press('ArrowDown');
+  const second = await page.evaluate(() => document.activeElement.closest('tr')?.dataset.id);
+  expect(second).not.toBe(id);
+  await expect(body.locator(':scope > tr[tabindex="0"]')).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
+  const inRow = await page.evaluate(() => { const a = document.activeElement; return a.tagName !== 'TR' && a.closest('tr')?.dataset.id; });
+  if (inRow) {
+    expect(inRow).toBe(second);
+    await page.keyboard.press('ArrowLeft');
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('TR');
+  }
+  const primary = body.locator('tr[data-id] form.a11y-table__action[data-primary]').first();
+  if (await primary.count()) {
+    const tr = primary.locator('xpath=ancestor::tr[1]');
+    await page.evaluate(() => { window.__rowActions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__rowActions.push(e.detail.rowId); e.preventDefault(); }); });
+    await tr.focus();
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.__rowActions)).toEqual([await tr.getAttribute('data-id')]);
+  }
 });
 
 test('GRID-68 updateRow repaints a row in place and tells the engine; refresh runs the query again', async ({ page }) => {
