@@ -74,6 +74,11 @@ export interface Row {
   links?: Record<string, string>;
   /** The forms of each `actions` column's cell. */
   actions?: Record<string, Action[]>;
+  /**
+   * The row's detail (GRID-59): markup your server rendered (escape your data), shown in a disclosure row under the
+   * row while its id is in `Query.details`. A row with a detail gets a toggle in its first data cell.
+   */
+  detail?: string;
   /** Present on a group row; its cells are the aggregates (and the group value in the grouping column). */
   group?: GroupInfo;
   /** Present on every row when the view is grouped. */
@@ -100,6 +105,8 @@ export interface Query {
   pageSize: number;
   /** Links of `link` columns without their own `newTab` open in their own tab. The URL carries it as `tabs=1` or `tabs=0` when it differs from the host's default. */
   newTabs: boolean;
+  /** The rows whose detail row is shown (`d` repeated, GRID-59). */
+  details: string[];
 }
 /** The host's defaults for what the URL does not say. */
 export interface QueryDefaults { newTabs?: boolean }

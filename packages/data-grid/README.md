@@ -167,6 +167,9 @@ The element reads its configuration from the table the server rendered; there is
 | `<th>` | `data-select` | The selection column's header, first in the row (no `data-column`): the checkboxes' name, with `data-select-form` (the host form's id) and `data-select-context` (the column that names the row); see [Selecting rows for a bulk action](#selecting-rows-for-a-bulk-action) |
 | `<tr>` | `data-id` | The row's id |
 | `<td>` | `.a11y-table__select` | A row's selection cell: `<input type="checkbox" name value="{row id}" form>` in a `<label>` whose hidden text is "Select {row}"; empty on a group row |
+| `<td>` | `.a11y-table__disclose` | First in the first data cell of a row with a detail: the toggle (a link without script, a button with), `aria-expanded`, `aria-controls` naming the detail row, hidden name "Details for {row}"; see [Detail rows](#detail-rows) |
+| `<tr>` | `.a11y-table__detail`, `data-detail-of` | The detail row under a row whose detail is shown: one `<td colspan>` holding the row's `detail` markup |
+| `<table>` | `data-detail-context` | The column whose text names the row in each detail toggle's name |
 | `<td>` | `data-value` | The raw value of a number, date or datetime cell; the text content is the formatted value, inside `<time datetime>` for the temporal types |
 | `<td>` | `<a href>` | A `link` cell: the text is the value, the href is `row.links[columnId]` |
 | `<td>` | `form.a11y-table__action` | An `actions` cell: one small form per action, hidden fields and a submit button |
@@ -203,16 +206,17 @@ creates the live region itself.
 | `a11y-table-view` | after each render: `{ query, total, visible, page, pageCount, rows, drawn }` (`rows` is the page's row count, `drawn` how many have nodes, fewer when windowed) |
 | `a11y-table-change` | after a cell edit: `{ rowId, columnId, value, previous }`. The element updates its engine; persisting the change is the host's job |
 | `a11y-table-select` | when the selection changes: `{ selected }`, the selected row ids |
+| `a11y-table-detail` | when a row's detail is shown or hidden: `{ rowId, open }` |
 | `a11y-table-action` | when an action form is submitted: `{ rowId, columnId, label, action, method, fields }`. Cancelable: `preventDefault()` keeps the form from submitting, for a host that sends the request itself |
 
-All four bubble. Properties: `query` (the current `Query`), `view` (the last `View`), `selected` (row ids),
+All five bubble. Properties: `query` (the current `Query`), `view` (the last `View`), `selected` (row ids),
 `engineName`, and `ready` (a promise that resolves once the element has hydrated).
 
 Methods, for a host that changes rows outside the grid:
 
 | Method | Does |
 |---|---|
-| `updateRow(id, { cells?, links?, actions?, display?, lang? })` | Replaces those parts of the row, tells the engine, and repaints the row's node in place with the same markup the server used. The row keeps its place until the next query. A redacted column's value is never taken, only its `display` text. Returns `false` for a row the grid does not have |
+| `updateRow(id, { cells?, links?, actions?, display?, lang?, detail? })` | Replaces those parts of the row, tells the engine, and repaints the row's node in place with the same markup the server used (a shown detail row too). The row keeps its place until the next query. A redacted column's value is never taken, only its `display` text. Returns `false` for a row the grid does not have |
 | `refresh()` | Runs the current query again and redraws: with `src`, a fresh fetch; with an engine, a re-sort and re-filter over the rows as they are now. Resolves when drawn |
 
 `ready` exists only once the element has upgraded. A page that loads the bundle late, for instance after a framework
@@ -236,6 +240,7 @@ The URL is the state, on the server and in the browser alike:
 | `x` | An expanded group's key, repeated; `x=*` expands all. A key is `country:France>status:active`, values URI-encoded |
 | `page`, `size` | The page number and rows per page (`all`) |
 | `tabs` | `1` or `0`: links of `link` columns that follow the setting open their own tab, or not. Written only when it differs from the host's default; a form sends a hidden `0` and then the checkbox's `1`, and the last one counts |
+| `d` | A row whose detail row is shown, repeated (see [Detail rows](#detail-rows)) |
 
 Anything else in the URL is kept as it is on every link and form. `parseQuery(params, columns, defaults)` and
 `queryParams(query)` convert between a `URLSearchParams` and a `Query`.
@@ -428,6 +433,28 @@ filtered or paged out has no checkbox in the document, so the element adds it to
 (the `formdata` event); the selection the element reports and the one the form submits are always the same.
 Without script, a selection does not survive a page change, since each page is a new GET.
 
+### Detail rows
+
+A queue often needs a few more fields per row, or a short history, without leaving the table. Give a row a `detail`,
+markup your server rendered (escape your data as you would anywhere), and its first data cell starts with a toggle
+that shows the detail in a row under it, spanning the table:
+
+```js
+rows.map((r) => ({ ...r, detail: `<dl><dt>Email</dt><dd>${esc(r.email)}</dd><dt>History</dt><dd>${esc(r.history)}</dd></dl>` }));
+renderTable({ ..., detail: { context: 'order' } });   // the column that names the row: "Details for EXC-0012"
+```
+
+Without script the toggle is a link and the URL carries `d=r12` per shown row, so a shown detail survives a sort or
+a page change and can be linked to. Enhanced, the toggle is a button that redraws in place without a new query,
+announces "Details for EXC-0012 shown." and dispatches `a11y-table-detail` (`{ rowId, open }`). A detail that is
+costly to render can be fetched when first opened: send the row with `detail: ''`, listen for the event, and hand
+the markup back with `updateRow(id, { detail })`. Rows read from the table itself (no rows block, no `src`) know
+only the details the page shows, so a page with details should carry the rows as JSON.
+
+In grid mode the detail row is part of the keyboard path: Down Arrow on a row whose detail is shown moves into the
+detail cell, Up Arrow returns to the row in the same column, Down goes on to the next row, and Enter focuses the
+first link or button inside the detail (the arrow keys then move between several, Escape returns to the cell).
+
 ## Redacted columns
 
 `<th data-column="account" data-type="redacted">` marks a display-only column: an account number, a national or tax
@@ -469,6 +496,7 @@ Grid mode (`interactive`) is one tab stop:
 | Enter, F2, or typing | Edit the cell (`editable` and a `data-editable` column); Enter in a cell with a control activates it |
 | Escape | Leave the edit (cancelled) and return to the cell; Enter commits, Tab commits and leaves the grid |
 | Space | Select or deselect the row (`selectable`, or a selection column, whose checkbox follows); on a group row, toggle it |
+| Down Arrow on a row with its details shown | Into the detail cell; Up Arrow returns; Enter there reaches what is inside |
 | Right Arrow, Left Arrow on a group row | Expand, collapse; Left Arrow on a row inside a group moves to its group |
 
 A visually hidden help text, referenced by `aria-describedby`, says the same in words. Clicking a row with Shift,

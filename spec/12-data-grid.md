@@ -17,7 +17,7 @@ enabled.
 
 Requirement ids are `GRID-nn`. Ranges: 01–09 levels, 10–29 the HTML
 contract, 30–39 the URL protocol, 40–44 rows and views as JSON, 45–49
-redaction, 50–59 cell types and the selection column, 60–69 the enhanced behaviour, 70–79 grid
+redaction, 50–59 cell types, the selection column and detail rows, 60–69 the enhanced behaviour, 70–79 grid
 mode, 80–84 languages, 90–94 theming.
 
 ## 1. Levels
@@ -167,7 +167,8 @@ attributes listed here, which are the contract.
   `g` repeated per grouping level in order; `x` repeated per expanded
   group key, or `x=*` for all; `page` (1-based); `size` (a number, or
   `all`); `tabs` (`1` or `0`, the own-tab setting, GRID-57; the last
-  value counts, since the form sends a `0` then the checkbox's `1`).
+  value counts, since the form sends a `0` then the checkbox's `1`); `d`
+  repeated per row whose detail row is shown (GRID-59).
 - **GRID-31** A parameter that names an unknown column, a column that
   cannot do the thing (sort a non-sortable, group a redacted or actions
   column, filter a column without a facet), an unknown direction or an
@@ -213,11 +214,12 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 `conformance/validate-schemas.mjs`.
 
 - **GRID-40** A row is `{ id, cells, display?, lang?, links?, actions?,
-  group?, tree? }`: `cells` maps column ids to a string, a number or
+  detail?, group?, tree? }`: `cells` maps column ids to a string, a number or
   `null` (an ISO date or instant for the temporal types); `display` the
   text of a redacted column's cell; `lang` a cell's language where it
   differs from its column's; `links` a `link` column's href; `actions`
-  an `actions` column's forms; `group` and `tree` are present on group
+  an `actions` column's forms; `detail` the row's detail as markup
+  (GRID-59); `group` and `tree` are present on group
   rows and in grouped views (schema).
 - **GRID-41** A view is `{ rows, total, visible, pageCount, page, start,
   groupKeys?, facets? }` (schema). A server answering the element's `src`
@@ -247,7 +249,7 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-49** There is no client-side reveal. Display text SHOULD be
   words ("Ending 4821", "Hidden"), not symbol characters.
 
-## 6. Cell types and the selection column
+## 6. Cell types, the selection column and detail rows
 
 - **GRID-50** `date` is a calendar day, `YYYY-MM-DD`, formatted for the
   locale with no time and no zone, compared as a day.
@@ -315,6 +317,31 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   every selected row id whose checkbox is not in the document, so a row
   selected and then filtered or paged out is still submitted. Without
   script a selection does not outlive the page.
+- **GRID-59** A row MAY carry a `detail`: markup the server rendered,
+  shown in a detail row under the row while the row's id is among the
+  `d` parameters (GRID-30). Such a row's first drawn data cell starts
+  with the toggle, `class="a11y-table__disclose"`, carrying
+  `aria-expanded` and `aria-controls="{detail row id}"` and the visually
+  hidden name "Details for {row}" (the row named by the renderer's
+  `detail.context` column, written on the table as
+  `data-detail-context`, else the first drawn column, else its id): at
+  Level 0 an `<a href rel="nofollow">` to the URL with the row's `d`
+  toggled, enhanced a `<button type="button" data-detail="{row id}">`.
+  The detail row is `<tr class="a11y-table__detail" id="{prefix}d-{row
+  id}" data-detail-of="{row id}">` (the id with characters outside
+  `[\w.-]` escaped; `data-depth` as its row's) right after its row,
+  holding one `<td colspan>` across every drawn column and the selection
+  column, whose content is the detail markup. Group rows have no detail.
+  Enhanced, a toggle redraws the same view in place (no new query), keeps
+  focus on the toggle (on the current cell in grid mode), announces
+  "Details for {row} shown." or "hidden.", writes `d` to the URL and
+  dispatches `a11y-table-detail` (`{ rowId, open }`); `updateRow`
+  accepts `detail`, so a detail may be fetched when first opened. In grid
+  mode the detail cell is reached with Down Arrow from its row (Up from
+  the row below), Up Arrow returns to the row in the same column, Down
+  goes on to the next row, Home, End and the Page keys act as from the
+  row, and Enter focuses the first control inside it. Windowed, a detail
+  row is drawn with its row and measured as part of its block.
 
 ## 7. The enhanced behaviour
 
@@ -353,11 +380,12 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-66** The element dispatches, bubbling: `a11y-table-view` after
   every render (`{ query, total, visible, page, pageCount, rows, drawn }`),
   `a11y-table-change` after an edit (`{ rowId, columnId, value, previous
-  }`), `a11y-table-select` when the selection changes (`{ selected }`) and
-  `a11y-table-action` (GRID-56). It exposes `query`, `view`, `selected`,
-  `engineName` and `ready`.
+  }`), `a11y-table-select` when the selection changes (`{ selected }`),
+  `a11y-table-detail` when a detail is shown or hidden (`{ rowId, open }`,
+  GRID-59) and `a11y-table-action` (GRID-56). It exposes `query`, `view`,
+  `selected`, `engineName` and `ready`.
 - **GRID-68** Methods: `updateRow(id, { cells?, links?, actions?, display?,
-  lang? })` replaces those parts of a row the grid has, tells the engine,
+  lang?, detail? })` replaces those parts of a row the grid has, tells the engine,
   and repaints the row's node in place with the contract markup (never
   taking a redacted column's value, only its display text), returning
   `false` for an unknown row; the row keeps its place until the next
@@ -405,7 +433,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   cell of a row inside a group, or its selection cell, Left Arrow moves
   to its group; Space toggles a group row or, with `selectable` or a
   selection column, selects or deselects a data row (`aria-selected`,
-  and its checkbox, GRID-58); Enter
+  and its checkbox, GRID-58); Down Arrow on a row whose detail is shown
+  moves into the detail cell and Up Arrow from it returns (GRID-59); Enter
   on a cell with one button presses it, on a cell with a link or with
   several controls focuses the first, and inside a cell with several
   controls Right and Left Arrow move between them and Escape returns to

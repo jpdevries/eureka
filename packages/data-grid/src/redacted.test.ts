@@ -13,7 +13,7 @@ const ACCOUNT: Column = { id: 'account', label: 'Account', type: 'redacted', sor
 const columns: Column[] = [...COLUMNS, ACCOUNT];
 // the server's rows: the raw value in `cells`, the text it shows in `display`
 const rows: Row[] = generateRows(200).map((r, i) => ({ ...r, cells: { ...r.cells, account: `${RAW}-${i + 1}` }, display: { account: `Ending ${String(i).padStart(4, '0')}` } }));
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, details: [], ...p });
 function make(): Engine[] { const v = new VanillaEngine(), t = new TanStackEngine(); v.setData(rows, columns); t.setData(rows, columns); return [v, t]; }
 const shape = (v: View) => ({ ids: v.rows.map((r) => r.id), groups: v.rows.filter((r) => r.group).map((r) => r.group!.key), total: v.total, visible: v.visible, facets: v.facets && Object.keys(v.facets).sort() });
 const engines = make().map((e) => [e.name, e] as const);

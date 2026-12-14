@@ -72,6 +72,7 @@
         "lang": { "type": "object", "additionalProperties": { "type": "string" } },
         "links": { "type": "object", "additionalProperties": { "type": "string" } },
         "actions": { "type": "object", "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/action" } } },
+        "detail": { "type": "string", "description": "The row's detail as markup, shown in a detail row under it on demand (GRID-59)." },
         "group": { "$ref": "#/$defs/group" },
         "tree": { "$ref": "#/$defs/tree" }
       },
@@ -95,7 +96,9 @@
         "expanded": { "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "const": "all" }] },
         "facets": { "type": "boolean" },
         "page": { "type": "integer", "minimum": 1 },
-        "pageSize": { "type": "integer", "minimum": 0 }
+        "pageSize": { "type": "integer", "minimum": 0 },
+        "newTabs": { "type": "boolean", "description": "Links of link columns without their own newTab open in their own tab (GRID-57)." },
+        "details": { "type": "array", "items": { "type": "string" }, "description": "Rows whose detail row is shown (GRID-59)." }
       },
       "additionalProperties": false
     },

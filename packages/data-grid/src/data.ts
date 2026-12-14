@@ -228,7 +228,7 @@ export const DEFAULT_PAGE_SIZE = 50;
 
 export const MAX_GROUP_DEPTH = 3;
 /** Is this search param part of the query protocol (as opposed to a host's own knob)? */
-const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets', 'tabs'];
+const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets', 'tabs', 'd'];
 /**
  * Is `key` one of this grid's query parameters. A named grid (`<a11y-table name="orders">`) prefixes every parameter
  * with its name (`orders.sort`, `orders.f.status`), so two grids on one page keep separate state in one URL.
@@ -266,6 +266,11 @@ export function toggleExpanded(expanded: string[] | 'all', key: string, allKeys:
   if (expanded === 'all') return allKeys.filter((k) => k !== key);
   return expanded.includes(key) ? expanded.filter((k) => k !== key) : [...expanded, key];
 }
+
+/** The shown details after toggling one row's. */
+export const toggleDetail = (details: readonly string[], id: string): string[] => (details.includes(id) ? details.filter((d) => d !== id) : [...details, id]);
+/** The id of a row's detail row (`a11y-table-d-r12`, `orders-d-r12`): the row id with anything outside `[\w.-]` escaped, so it is one token for `aria-controls`. */
+export const detailId = (rowId: string, name?: string): string => `${idPrefix(name)}d-${rowId.replace(/[^\w.-]/g, (c) => `_${c.codePointAt(0)!.toString(16)}_`)}`;
 
 /** A range filter `min..max`; either side may be empty. */
 export const parseRange = (text: string): [string, string] => { const i = text.indexOf('..'); return i < 0 ? [text, ''] : [text.slice(0, i), text.slice(i + 2)]; };
@@ -305,7 +310,8 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
   }
   const tabs = params.getAll('tabs').at(-1); // a form sends a hidden 0 then the checkbox's 1: the last one counts
   const newTabs = tabs === '1' ? true : tabs === '0' ? false : defaults.newTabs ?? false;
-  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize, newTabs };
+  const details = [...new Set(params.getAll('d').filter(Boolean))];
+  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize, newTabs, details: details.length ? details : defaults.details ?? [] };
 }
 
 /** Write a query to search params, leaving out defaults (the host's, for `tabs`) so the clean URL stays clean. Other params are kept. */
@@ -321,6 +327,7 @@ export function queryParams(q: Query, base: URLSearchParams = new URLSearchParam
   if (q.page > 1) set('page', String(q.page));
   if (q.pageSize !== DEFAULT_PAGE_SIZE) set('size', q.pageSize === 0 ? 'all' : String(q.pageSize));
   if (q.newTabs !== (defaults.newTabs ?? false)) set('tabs', q.newTabs ? '1' : '0');
+  for (const d of q.details ?? []) append('d', d); // a hand-built query may lack it
   return p;
 }
 

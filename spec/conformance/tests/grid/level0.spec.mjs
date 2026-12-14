@@ -1,6 +1,6 @@
 // Spec 12, Level 0: the server-rendered grid with JavaScript disabled. Everything here is read from the page's own
 // header, so it holds for any data; a requirement about a feature the page lacks is skipped and says so.
-import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, caption, counts, selection } from './helpers.mjs';
+import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, caption, counts, selection, disclosable } from './helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await page.goto(GRID_URL); });
 
@@ -20,6 +20,31 @@ test('GRID-10,11,14 a table with a caption and a count sentence, typed headers, 
   const first = table(page).locator('tbody tr:not([data-group])').first();
   expect(await first.locator('td[data-column]').evaluateAll((tds) => tds.map((td) => td.dataset.column))).toEqual(cols.filter(drawn).map((c) => c.id));
   expect(await table(page).locator('thead th:not([data-column]):not([data-select])').count(), 'every header is a column or the selection column').toBe(0);
+});
+
+test('GRID-59 detail rows, where a row has one: a link toggle named for the row, the URL carries d, the detail row follows the row and spans the table', async ({ page }) => {
+  const tr = await disclosable(page);
+  test.skip(!tr, 'no row with a detail on this page');
+  const id = await tr.getAttribute('data-id');
+  const name = await gridName(page);
+  const toggle = tr.locator('.a11y-table__disclose');
+  expect(await toggle.evaluate((el) => el.tagName)).toBe('A');
+  await expect(toggle).toHaveAttribute('rel', /nofollow/);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(await toggle.evaluate((el) => el.closest('td').dataset.column)).toBe((await columns(page)).filter(drawn)[0].id);
+  await expect(toggle).toHaveAccessibleName(/^Details for \S/);
+  const controls = await toggle.getAttribute('aria-controls');
+  expect(await toggle.evaluate((el) => el.closest('td').firstElementChild === el), 'the toggle comes first in the cell').toBe(true);
+  await toggle.click();
+  expect(new URL(page.url()).searchParams.getAll(param('d', name))).toEqual([id]);
+  const row = table(page).locator(`tr.a11y-table__detail[data-detail-of="${id}"]`);
+  await expect(row).toHaveAttribute('id', controls);
+  expect(await row.evaluate((tr) => tr.previousElementSibling.dataset.id)).toBe(id);
+  expect(await row.locator('td').getAttribute('colspan')).toBe(String(await table(page).locator('thead th:not([hidden])').count()));
+  await expect(table(page).locator(`tr[data-id="${id}"] .a11y-table__disclose`)).toHaveAttribute('aria-expanded', 'true');
+  await table(page).locator(`tr[data-id="${id}"] .a11y-table__disclose`).click();
+  expect(new URL(page.url()).searchParams.getAll(param('d', name))).toEqual([]);
+  await expect(table(page).locator(`tr.a11y-table__detail[data-detail-of="${id}"]`)).toHaveCount(0);
 });
 
 test('GRID-58 the selection column, where the table has one: first, a labelled checkbox per data row valued with the row id, empty on group rows', async ({ page }) => {
@@ -272,7 +297,7 @@ test('GRID-20,57 the own-tab checkbox gives every row its own underscored target
   if (!(await box.isChecked())) { await box.check(); await grid(page).locator('form.a11y-table__filter').getByRole('button').first().click(); }
   expect(new URL(page.url()).searchParams.getAll(param('tabs', name)).at(-1)).toBe('1');
   for (const c of following) {
-    const links = table(page).locator(`tbody tr:not([data-group]) td[data-column="${c.id}"] a[href]`);
+    const links = table(page).locator(`tbody tr:not([data-group]) td[data-column="${c.id}"] a[href]:not(.a11y-table__disclose)`); // a detail toggle (GRID-59) is not the column's link
     const pairs = await links.evaluateAll((as) => as.map((a) => [a.getAttribute('href'), a.getAttribute('target')]));
     expect(pairs.length).toBeGreaterThan(0);
     for (const [href, t] of pairs) expect(t === '_blank' || t === `_${href}`, `${t} names ${href} or is _blank`).toBe(true); // the destination is the identity, never a row's position

@@ -1,13 +1,25 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, detailId, formatCell, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleDetail, toggleExpanded } from './data.js';
 import type { Action, Column, Facet, Query, QueryDefaults, Row, Selection, View } from './types.js';
 
 /**
  * What a row's markup depends on beyond the row and the columns: the grid's own-tab setting, the selection column and
  * which rows are selected (`selected` wins over `select.selected`; `name` is kept for hosts that pass it).
  */
-export interface CellOptions { newTabs?: boolean; name?: string; select?: Selection; selected?: ReadonlySet<string> }
+export interface CellOptions { newTabs?: boolean; name?: string; select?: Selection; selected?: ReadonlySet<string>; disclose?: Disclose }
+/** How rows with a `detail` draw their toggle (GRID-59): a link to the toggled query (no JS) or a button the element handles; `span` is the detail cell's colspan. */
+export interface Disclose {
+  control: 'link' | 'button';
+  query: Query;
+  href?: (patch: Partial<Query>) => string;
+  /** Drawn columns plus the selection column: what the detail cell spans. */
+  span: number;
+  /** The column whose text names the row in the toggle's accessible name ("Details for EXC-0004"). Default: the first drawn column. */
+  context?: string;
+}
+/** The first drawn column: the one whose cell holds a row's detail toggle. */
+export const firstDrawn = (columns: readonly Column[]): Column | undefined => columns.find((c) => !(c.hidden && !isRedacted(c)));
 /** The text inside a link that opens its own tab, visually hidden, so the link's name says what it does. */
 export const OWN_TAB_TEXT = ' (opens in its own tab)';
 
@@ -71,6 +83,8 @@ export interface TableOptions {
   name?: string;
   /** The selection column (GRID-58), first in every row. */
   select?: Selection;
+  /** Detail rows (GRID-59) for rows that carry a `detail`: the column that names the row in each toggle's name. */
+  detail?: { context?: string };
 }
 
 export function countText(view: View, query: Query, count: number): string {
@@ -129,6 +143,27 @@ export function renderSelectCell(row: Row, columns: readonly Column[], select: S
   return `<td class="a11y-table__select"><label><input type="checkbox" name="${esc(select.name)}" value="${esc(row.id)}"${select.form ? ` form="${esc(select.form)}"` : ''}${checked ? ' checked' : ''}><span class="visually-hidden">Select ${esc(context)}</span></label></td>`;
 }
 const isSelected = (row: Row, o: CellOptions): boolean => (o.selected ? o.selected.has(row.id) : !!o.select?.selected?.includes(row.id));
+/** Is this row's detail shown. */
+export const detailOpen = (row: Row, o: CellOptions): boolean => row.detail !== undefined && !row.group && !!o.disclose?.query.details.includes(row.id);
+/**
+ * A row's detail toggle, for the first data cell: a link to the URL with the detail toggled (no JS) or a button, with
+ * `aria-expanded`, `aria-controls` naming the detail row, and the visually hidden name "Details for {row}". Nothing
+ * for a row without a detail.
+ */
+export function renderDisclose(row: Row, columns: readonly Column[], locale = 'en-US', o: CellOptions = {}): string {
+  const d = o.disclose;
+  if (!d || row.detail === undefined || row.group) return '';
+  const open = d.query.details.includes(row.id);
+  const label = `<span class="visually-hidden">Details for ${esc(contextText(row, d.context, columns, locale) || row.id)}</span>`;
+  const attrs = `class="a11y-table__disclose" aria-expanded="${open}" aria-controls="${esc(detailId(row.id, o.name))}"`;
+  return d.control === 'link'
+    ? `<a href="${esc(d.href!({ details: toggleDetail(d.query.details, row.id) }))}" rel="nofollow" ${attrs}>${label}</a>`
+    : `<button type="button" data-detail="${esc(row.id)}" ${attrs}>${label}</button>`;
+}
+/** The detail row under a row whose detail is shown: one cell across the table holding the row's own markup. */
+export function renderDetailRow(row: Row, o: CellOptions): string {
+  return `<tr class="a11y-table__detail" id="${esc(detailId(row.id, o.name))}" data-detail-of="${esc(row.id)}"${row.tree ? ` data-depth="${row.tree.depth}"` : ''}><td colspan="${o.disclose?.span ?? 1}">${row.detail ?? ''}</td></tr>`;
+}
 /** One action as a small form: hidden fields and a submit button named "Label row" ("Resolve EXC-0004") through visually hidden text. */
 const renderAction = (a: Action, context: string): string =>
   `<form method="${a.method === 'get' ? 'get' : 'post'}" action="${esc(a.action)}" class="a11y-table__action">${Object.entries(a.fields ?? {}).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}<button type="submit">${esc(a.label)}${context ? `<span class="visually-hidden"> ${esc(context)}</span>` : ''}</button></form>`;
@@ -161,12 +196,15 @@ const langAttr = (row: Row, column: Column): string => { const l = cellLang(row,
 /** A redacted cell shows the server's display text and carries no `data-value`; the value, if a row has one, is never read. */
 export function renderCell(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = [], o: CellOptions = {}): string {
   if (column.hidden && !isRedacted(column)) return ''; // parsed and searched, never drawn
-  if (isRedacted(column)) return `<td data-column="${esc(column.id)}"${langAttr(row, column)}>${cellContent(row, column, locale, columns)}</td>`;
+  if (isRedacted(column)) return `<td data-column="${esc(column.id)}"${langAttr(row, column)}>${discloseIn(row, column, columns, locale, o)}${cellContent(row, column, locale, columns)}</td>`;
   if (isActions(column)) return `<td data-column="${esc(column.id)}" class="a11y-table__actions">${cellContent(row, column, locale, columns)}</td>`;
   const v = row.cells[column.id] ?? null;
   const raw = column.type !== 'text' && column.type !== 'link' && v !== null ? ` data-value="${esc(v)}"` : '';
-  return `<td data-column="${esc(column.id)}"${raw}${langAttr(row, column)}>${cellContent(row, column, locale, columns, o)}</td>`;
+  return `<td data-column="${esc(column.id)}"${raw}${langAttr(row, column)}>${discloseIn(row, column, columns, locale, o)}${cellContent(row, column, locale, columns, o)}</td>`;
 }
+/** The detail toggle when `column` is the first drawn column of a row with a detail, else nothing. */
+export const discloseIn = (row: Row, column: Column, columns: readonly Column[], locale: string, o: CellOptions): string =>
+  (o.disclose && row.detail !== undefined && firstDrawn(columns) === column ? renderDisclose(row, columns, locale, o) : '');
 
 /** How group rows draw their toggle: a link to the toggled query (no JS) or a button the element handles. */
 export interface GroupRender {
@@ -232,10 +270,13 @@ export function renderTable(o: TableOptions): string {
   const rowcount = paged ? ` aria-rowcount="${o.view.visible + 1}"` : '';
   const head = `<thead><tr>${o.select ? renderSelectHeader(o.select) : ''}${o.columns.map((c) => renderHeaderCell(c, o.query, o.href)).join('')}</tr></thead>`;
   const g: GroupRender = { control: 'link', query: o.query, groupKeys: o.view.groupKeys ?? [], href: o.href };
-  const cells: CellOptions = { newTabs: o.query.newTabs, name: o.name, ...(o.select ? { select: o.select, selected: new Set(o.select.selected) } : {}) };
-  const body = `<tbody>${o.view.rows.map((r, i) => renderRow(r, o.columns, paged ? o.view.start + i : null, o.locale, g, cells)).join('\n')}</tbody>`;
+  const span = o.columns.filter((c) => !(c.hidden && !isRedacted(c))).length + (o.select ? 1 : 0);
+  const disclose: Disclose = { control: 'link', query: o.query, href: o.href, span, ...(o.detail?.context ? { context: o.detail.context } : {}) };
+  const cells: CellOptions = { newTabs: o.query.newTabs, name: o.name, disclose, ...(o.select ? { select: o.select, selected: new Set(o.select.selected) } : {}) };
+  const body = `<tbody>${o.view.rows.map((r, i) => renderRow(r, o.columns, paged ? o.view.start + i : null, o.locale, g, cells) + (detailOpen(r, cells) ? '\n' + renderDetailRow(r, cells) : '')).join('\n')}</tbody>`;
   const cls = ['a11y-table__table', o.tableClass].filter(Boolean).join(' ');
-  return `<table class="${cls}"${rowcount}><caption>${esc(o.title)} <span class="a11y-table__summary">(${esc(countText(o.view, o.query, o.count))})</span></caption>${head}${body}</table>`;
+  const detailContext = o.detail?.context ? ` data-detail-context="${esc(o.detail.context)}"` : '';
+  return `<table class="${cls}"${rowcount}${detailContext}><caption>${esc(o.title)} <span class="a11y-table__summary">(${esc(countText(o.view, o.query, o.count))})</span></caption>${head}${body}</table>`;
 }
 
 function hidden(query: Query, except: string[], name?: string, defaults?: QueryDefaults): string {

@@ -4,8 +4,8 @@ import { test as base, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const DEMO = `http://localhost:${process.env.GRID_PORT ?? 3106}`;
-export const GRID_URL = process.env.GRID_URL ?? `${DEMO}/table/?cells=1&redacted=1&ja=1&select=1&n=120&size=25`;
-export const GRID_INTERACTIVE_URL = process.env.GRID_INTERACTIVE_URL ?? (process.env.GRID_URL ? null : `${DEMO}/grid/?cells=1&redacted=1&ja=1&select=1&n=120&size=25`);
+export const GRID_URL = process.env.GRID_URL ?? `${DEMO}/table/?cells=1&redacted=1&ja=1&select=1&detail=1&n=120&size=25`;
+export const GRID_INTERACTIVE_URL = process.env.GRID_INTERACTIVE_URL ?? (process.env.GRID_URL ? null : `${DEMO}/grid/?cells=1&redacted=1&ja=1&select=1&detail=1&n=120&size=25`);
 
 export const test = base;
 export { expect };
@@ -29,6 +29,8 @@ export async function columns(page) {
 /** The columns as the grid may treat them (GRID-13, GRID-47, GRID-54, GRID-83). */
 export const canSort = (c) => c.sortable && !['redacted', 'actions'].includes(c.type) && !c.hidden;
 export const drawn = (c) => !(c.hidden && c.type !== 'redacted');
+/** The first row with a detail toggle (GRID-59), or null when the page has none. */
+export const disclosable = async (page) => { const tr = table(page).locator('tbody tr:not([data-group]):has(.a11y-table__disclose)').first(); return (await tr.count()) ? tr : null; };
 /** The selection column (GRID-58), from its header; null when the table has none. */
 export const selection = (page) => table(page).locator('thead th[data-select]').evaluateAll((ths) => ths.length ? { name: ths[0].dataset.select, form: ths[0].dataset.selectForm, context: ths[0].dataset.selectContext } : null);
 

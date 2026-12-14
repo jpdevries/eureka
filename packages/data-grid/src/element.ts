@@ -2,10 +2,10 @@
 // filtering and paging detach and reattach them, and only rows the server never sent (a later page in server mode)
 // are created, with the same render functions the server used. Table mode keeps the native table; the `interactive`
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
-import { DEFAULT_PAGE_SIZE, formatCell, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, formatCell, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleDetail, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { RowWindow, type Anchor } from './window.js';
-import { cellContent, countText, num, renderFacetControls, renderGroupControls, renderRow, statusText, type CellOptions, type GroupRender } from './render.js';
+import { cellContent, countText, discloseIn, num, renderDetailRow, renderFacetControls, renderGroupControls, renderRow, statusText, type CellOptions, type GroupRender } from './render.js';
 import type { Action, Aggregate, Cell, Column, ColumnType, Engine, Query, QueryDefaults, Row, Selection, View } from './types.js';
 
 interface Source { query(q: Query): Promise<View> | View }
@@ -96,9 +96,15 @@ export class A11yTable extends HTMLElement {
   #pin: number | null = null;
   /** The selection column (GRID-58), read from its header; its checkboxes and `#selected` are kept the same. */
   #select: Selection | null = null;
+  // detail rows (GRID-59): one node per row whose detail is shown, under the row; `#detailSrc` records what each was drawn from
+  #detailNodes = new Map<string, HTMLTableRowElement>();
+  #detailSrc = new WeakMap<Element, string>();
+  #detailContext: string | undefined;
+  #lastDetails: string[] = [];
   // grid mode
   #grid = false;
-  #cur: { row: number; col: number } = { row: 0, col: 0 }; // row 0 is the header row, row k the view's row k-1, drawn or not
+  /** Row 0 is the header row, row k the view's row k-1, drawn or not; `detail` puts the current cell in that row's detail row. */
+  #cur: { row: number; col: number; detail?: boolean } = { row: 0, col: 0 };
   #selected = new Set<string>();
   #editing: { td: HTMLTableCellElement; input: HTMLInputElement; previous: string; html: string } | null = null;
   #pending: Promise<void> = Promise.resolve();
@@ -124,7 +130,7 @@ export class A11yTable extends HTMLElement {
    * markup the server used; it stays where it is until the next query or `refresh()`. A redacted column's value is
    * never taken, only its display text. Returns false for a row the grid does not have.
    */
-  updateRow(id: string, patch: Partial<Pick<Row, 'cells' | 'links' | 'actions' | 'display' | 'lang'>>): boolean {
+  updateRow(id: string, patch: Partial<Pick<Row, 'cells' | 'links' | 'actions' | 'display' | 'lang' | 'detail'>>): boolean {
     const tr = this.#rowNodes.get(id);
     const current = this.#view?.rows.find((r) => r.id === id && !r.group);
     if (!tr && !current) return false;
@@ -137,6 +143,7 @@ export class A11yTable extends HTMLElement {
     if (patch.actions) row.actions = { ...row.actions, ...patch.actions };
     if (patch.display) row.display = { ...row.display, ...patch.display };
     if (patch.lang) row.lang = { ...row.lang, ...patch.lang };
+    if (patch.detail !== undefined) row.detail = patch.detail;
     if (tr) { this.#repaintRow(tr, row); if (!this.#engine) tr.dataset.sig = JSON.stringify(row); }
     return true;
   }
@@ -151,13 +158,20 @@ export class A11yTable extends HTMLElement {
       if (c.type !== 'text' && c.type !== 'link' && !isRedacted(c) && !isActions(c) && v !== null) td.dataset.value = String(v); else delete td.dataset.value;
       const l = row.lang?.[c.id] ?? c.lang;
       if (l) td.setAttribute('lang', l); else td.removeAttribute('lang');
-      td.innerHTML = cellContent(row, c, this.#locale, this.#columns, this.#cellOptions());
+      td.innerHTML = this.#cellHtml(row, c);
     }
+    const d = this.#detailNodes.get(row.id);
+    if (d?.isConnected && row.detail !== undefined && this.#detailSrc.get(d) !== row.detail) { d.cells[0]!.innerHTML = row.detail; this.#detailSrc.set(d, row.detail); if (this.#grid) this.#prepareGridRow(d); }
     if (this.#grid) { this.#prepareGridRow(tr); this.#settleCurrentCell(); }
   }
+  /** A cell's content as the row has it now: the detail toggle, when this is the first drawn column of a row with a detail, then the value. */
+  #cellHtml(row: Row, c: Column): string { const o = this.#cellOptions(); return discloseIn(row, c, this.#columns, this.#locale, o) + cellContent(row, c, this.#locale, this.#columns, o); }
 
   /** What a row's markup depends on right now: the own-tab setting, the selection column and the selected rows. */
-  #cellOptions(): CellOptions { return { newTabs: this.#query.newTabs, name: this.#name, ...(this.#select ? { select: this.#select, selected: this.#selected } : {}) }; }
+  #cellOptions(): CellOptions {
+    const span = this.#columns.filter((c) => !(c.hidden && !isRedacted(c))).length + (this.#select ? 1 : 0);
+    return { newTabs: this.#query.newTabs, name: this.#name, disclose: { control: 'button', query: this.#query, span, ...(this.#detailContext ? { context: this.#detailContext } : {}) }, ...(this.#select ? { select: this.#select, selected: this.#selected } : {}) };
+  }
   /** Rows can be selected: the `selectable` attribute, or a selection column. */
   #selectable(): boolean { return this.hasAttribute('selectable') || !!this.#select; }
   /** Several rows at once: `multiselect`, or a selection column (checkboxes are many). */
@@ -211,7 +225,12 @@ export class A11yTable extends HTMLElement {
     const pageSize = sizeAttr === 'all' ? 0 : sizeAttr ? Number(sizeAttr) : DEFAULT_PAGE_SIZE;
     this.#query = parseQuery(url.searchParams, this.#columns, { pageSize, facets: !!this.querySelector('.a11y-table__facets'), name: this.#name, ...this.#defaults }); // facets only when there are controls to show them
     this.#lastTabs = this.#query.newTabs;
-    for (const tr of this.#tbody.rows) if (tr.dataset.id && !tr.hasAttribute('data-group')) this.#rowNodes.set(tr.dataset.id, tr);
+    this.#lastDetails = this.#query.details;
+    this.#detailContext = table.dataset.detailContext || this.getAttribute('detail-context') || undefined;
+    for (const tr of this.#tbody.rows) {
+      if (tr.dataset.detailOf) { this.#detailNodes.set(tr.dataset.detailOf, tr); this.#detailSrc.set(tr, tr.cells[0]?.innerHTML ?? ''); }
+      else if (tr.dataset.id && !tr.hasAttribute('data-group')) this.#rowNodes.set(tr.dataset.id, tr);
+    }
 
     const src = this.getAttribute('src');
     const json = this.querySelector<HTMLScriptElement>('script[type="application/json"][data-rows]');
@@ -256,6 +275,8 @@ export class A11yTable extends HTMLElement {
       if (l && l !== c.lang) (lang ??= {})[c.id] = l;
     }
     const row: Row = { id: tr.dataset.id!, cells };
+    const d = this.#detailNodes.get(row.id); // a shown detail row is the detail; a toggle without one says there is a detail the page did not send
+    if (d) row.detail = this.#detailSrc.get(d) ?? d.cells[0]?.innerHTML ?? ''; else if (tr.querySelector('.a11y-table__disclose')) row.detail = '';
     if (display) row.display = display;
     if (lang) row.lang = lang;
     if (links) row.links = links;
@@ -284,6 +305,13 @@ export class A11yTable extends HTMLElement {
       btn.type = 'button'; btn.dataset.sort = th.dataset.column!; btn.textContent = (a ?? th).textContent!.trim();
       if (a) a.replaceWith(btn); else th.replaceChildren(btn);
     }
+    // detail toggles become buttons with the same name and state: no navigation (GRID-59)
+    for (const a of this.#tbody.querySelectorAll<HTMLAnchorElement>('a.a11y-table__disclose')) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'a11y-table__disclose'; btn.dataset.detail = a.closest('tr')?.dataset.id ?? '';
+      for (const attr of ['aria-expanded', 'aria-controls']) { const v = a.getAttribute(attr); if (v !== null) btn.setAttribute(attr, v); }
+      btn.replaceChildren(...a.childNodes); a.replaceWith(btn);
+    }
     // an action form submits as it would without script unless the host handles the event and prevents it
     this.#table.addEventListener('submit', (e) => {
       const form = (e.target as Element).closest<HTMLFormElement>('form.a11y-table__action');
@@ -305,10 +333,11 @@ export class A11yTable extends HTMLElement {
       form?.addEventListener('formdata', (e) => { const name = this.#select!.name; const present = new Set(e.formData.getAll(name)); for (const id of this.#selected) if (!present.has(id)) e.formData.append(name, id); });
     }
     this.#table.addEventListener('click', (e) => {
-      const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-sort], button[data-toggle]');
+      const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-sort], button[data-toggle], button[data-detail]');
       if (!btn) return;
       e.preventDefault();
-      if (btn.dataset.toggle !== undefined) this.#toggleGroup(btn.dataset.toggle, 'button');
+      if (btn.dataset.detail !== undefined) this.#toggleDetail(btn.dataset.detail, this.#grid ? 'cell' : 'button');
+      else if (btn.dataset.toggle !== undefined) this.#toggleGroup(btn.dataset.toggle, 'button');
       else if (this.#columnById(btn.dataset.sort!)?.sortable) this.#run({ sort: { id: btn.dataset.sort!, dir: nextDir(this.#query.sort, btn.dataset.sort!) }, page: 1 });
     });
     // the filter form submits in place; keystrokes filter as they come; the group-by and facet controls apply on change
@@ -378,6 +407,18 @@ export class A11yTable extends HTMLElement {
     });
   }
 
+  /** Show or hide a row's detail (GRID-59): the same view redrawn with the detail row under it; focus stays on the toggle, or on the current cell in grid mode. */
+  #toggleDetail(id: string, focus: 'button' | 'cell'): Promise<void> {
+    const open = !this.#query.details.includes(id);
+    const label = this.#rowNodes.get(id)?.querySelector('.a11y-table__disclose')?.textContent?.trim() || `Details for ${id}`;
+    this.#nextAnnouncement = `${label} ${open ? 'shown' : 'hidden'}.`;
+    return this.#run({ details: toggleDetail(this.#query.details, id) }, false).then(() => {
+      if (focus === 'cell' && this.#grid) this.#cellAt(this.#cur.row, this.#cur.col)?.focus();
+      else this.#rowNodes.get(id)?.querySelector<HTMLButtonElement>('button[data-detail]')?.focus();
+      this.dispatchEvent(new CustomEvent('a11y-table-detail', { bubbles: true, detail: { rowId: id, open } }));
+    });
+  }
+
   /** Redraw the group-by and facet controls for the new view, keeping focus (and the caret) where it was. */
   #syncControls(view: View): void {
     const q = this.#query;
@@ -400,13 +441,13 @@ export class A11yTable extends HTMLElement {
     this.#facetBox = swap(this.#facetBox, renderFacetControls(q, this.#columns, view.facets, this.#locale, this.#name));
   }
 
-  /** Apply a change to the query, ask the source, draw and announce. Calls are serialised so a slow fetch never draws over a newer one. */
-  #run(patch: Partial<Query>): Promise<void> {
+  /** Apply a change to the query, ask the source (unless the change needs no new view: a detail toggled), draw and announce. Calls are serialised so a slow fetch never draws over a newer one. */
+  #run(patch: Partial<Query>, requery = true): Promise<void> {
     const q = { ...this.#query, ...patch };
     this.#pending = this.#pending.then(async () => {
       this.#query = q;
       mark('query');
-      const view = this.#scrubView(await this.#source.query(q));
+      const view = requery || !this.#view ? this.#scrubView(await this.#source.query(q)) : this.#view;
       measure('query');
       if (this.#query !== q) return; // superseded
       this.#view = view;
@@ -443,6 +484,12 @@ export class A11yTable extends HTMLElement {
     const g: GroupRender = { control: 'button', query: q, groupKeys: view.groupKeys ?? [], treegrid: this.#grid };
     const cells = this.#cellOptions();
     const tabsChanged = q.newTabs !== this.#lastTabs; this.#lastTabs = q.newTabs;
+    if (!replan && q.details !== this.#lastDetails) {
+      // the shown details changed: the toggles of the rows that opened or closed say so (rows drawn below take it from their markup)
+      const was = new Set(this.#lastDetails), now = new Set(q.details);
+      for (const id of [...was, ...now]) if (was.has(id) !== now.has(id)) this.#rowNodes.get(id)?.querySelector('.a11y-table__disclose')?.setAttribute('aria-expanded', String(now.has(id)));
+      this.#lastDetails = q.details;
+    }
     const usedGroups = new Set<string>();
     const spacer = (k: number, height: number): HTMLTableRowElement | null => {
       if (!(height > 0)) return null;
@@ -487,7 +534,7 @@ export class A11yTable extends HTMLElement {
           tr.dataset.sig = sig;
         } else if (tabsChanged) {
           // the own-tab setting changed: the link cells that follow it get or lose their targets
-          for (const c of this.#columns) if (c.type === 'link' && c.newTab === undefined) { const td = tr.querySelector<HTMLTableCellElement>(`td[data-column="${c.id}"]`); if (td) td.innerHTML = cellContent(row, c, this.#locale, this.#columns, cells); }
+          for (const c of this.#columns) if (c.type === 'link' && c.newTab === undefined) { const td = tr.querySelector<HTMLTableCellElement>(`td[data-column="${c.id}"]`); if (td) td.innerHTML = this.#cellHtml(row, c); }
           if (this.#grid) this.#prepareGridRow(tr);
         }
         if (row.tree) tr.dataset.depth = String(row.tree.depth); else delete tr.dataset.depth;
@@ -497,6 +544,20 @@ export class A11yTable extends HTMLElement {
       if (paged || windowed) tr.setAttribute('aria-rowindex', String(view.start + i + 2)); else tr.removeAttribute('aria-rowindex');
       if (windowed) tr.dataset.index = String(i); else delete tr.dataset.index;
       wanted.push(tr);
+      if (!row.group && row.detail !== undefined && q.details.includes(row.id)) {
+        // the detail row under its row: drawn once, redrawn when the row's detail changed
+        let d = this.#detailNodes.get(row.id);
+        if (!d || this.#detailSrc.get(d) !== row.detail) {
+          tpl ??= document.createElement('template');
+          tpl.innerHTML = renderDetailRow(row, cells);
+          const fresh = tpl.content.firstElementChild as HTMLTableRowElement;
+          if (d?.isConnected) d.replaceWith(fresh);
+          d = fresh; this.#detailNodes.set(row.id, d); this.#detailSrc.set(d, row.detail);
+          if (this.#grid) this.#prepareGridRow(d);
+        }
+        if (row.tree) d.dataset.depth = String(row.tree.depth); else delete d.dataset.depth;
+        wanted.push(d);
+      }
     }
     { const sp = spacer(plan.ranges.length, plan.spacers[plan.ranges.length]!); if (sp) wanted.push(sp); }
     if (!replan) for (const key of this.#groupNodes.keys()) if (!usedGroups.has(key) && !this.#groupNodes.get(key)!.isConnected) this.#groupNodes.delete(key);
@@ -570,13 +631,14 @@ export class A11yTable extends HTMLElement {
       let help = this.querySelector<HTMLElement>('.a11y-table__help');
       if (!help) {
         help = document.createElement('p'); help.className = 'a11y-table__help visually-hidden'; help.id = `a11y-table-help-${Math.random().toString(36).slice(2, 8)}`;
-        help.textContent = 'Use the arrow keys to move between cells, Home and End within a row, Control Home and Control End across the grid, Page Up and Page Down by rows.' + (this.hasAttribute('editable') ? ' Press Enter or F2 to edit a cell and Escape to stop editing.' : '') + (this.#selectable() ? ' Press Space to select a row.' : '') + (this.#columns.some((c) => c.groupable) ? ' On a group row, Right Arrow expands it and Left Arrow collapses it; Left Arrow on a row inside a group moves to its group.' : '');
+        help.textContent = 'Use the arrow keys to move between cells, Home and End within a row, Control Home and Control End across the grid, Page Up and Page Down by rows.' + (this.hasAttribute('editable') ? ' Press Enter or F2 to edit a cell and Escape to stop editing.' : '') + (this.#selectable() ? ' Press Space to select a row.' : '') + (this.#columns.some((c) => c.groupable) ? ' On a group row, Right Arrow expands it and Left Arrow collapses it; Left Arrow on a row inside a group moves to its group.' : '') + (t.querySelector('.a11y-table__disclose') ? ' Enter on a row\'s details toggle shows its details; Down Arrow moves into them.' : '');
         t.insertAdjacentElement('beforebegin', help);
       }
       t.setAttribute('aria-describedby', help.id);
       for (const th of t.tHead?.rows[0]?.cells ?? []) { th.tabIndex = -1; th.querySelector('button')?.setAttribute('tabindex', '-1'); }
       for (const tr of this.#rowNodes.values()) this.#prepareGridRow(tr);
       for (const tr of this.#groupNodes.values()) this.#prepareGridRow(tr);
+      for (const tr of this.#detailNodes.values()) this.#prepareGridRow(tr);
       this.#cur = { row: 0, col: 0 };
       this.#settleCurrentCell();
       t.addEventListener('keydown', this.#onKeydown);
@@ -586,7 +648,7 @@ export class A11yTable extends HTMLElement {
       t.removeAttribute('role'); t.removeAttribute('aria-multiselectable'); t.removeAttribute('aria-describedby');
       for (const th of t.tHead?.rows[0]?.cells ?? []) { th.removeAttribute('tabindex'); th.querySelector('button')?.removeAttribute('tabindex'); }
       for (const tr of this.#rowNodes.values()) { tr.removeAttribute('aria-selected'); for (const td of tr.cells) td.removeAttribute('tabindex'); for (const w of tr.querySelectorAll('[tabindex="-1"]')) w.removeAttribute('tabindex'); }
-      for (const tr of this.#groupNodes.values()) { for (const td of tr.cells) td.removeAttribute('tabindex'); for (const w of tr.querySelectorAll('[tabindex="-1"]')) w.removeAttribute('tabindex'); }
+      for (const tr of [...this.#groupNodes.values(), ...this.#detailNodes.values()]) { for (const td of tr.cells) td.removeAttribute('tabindex'); for (const w of tr.querySelectorAll('[tabindex="-1"]')) w.removeAttribute('tabindex'); }
       t.removeEventListener('keydown', this.#onKeydown);
       t.removeEventListener('click', this.#onClick);
       t.removeEventListener('focusin', this.#onFocusin);
@@ -597,7 +659,7 @@ export class A11yTable extends HTMLElement {
   #prepareGridRow(tr: HTMLTableRowElement): void {
     for (const td of tr.cells) td.tabIndex = -1;
     for (const w of tr.querySelectorAll<HTMLElement>(INTERACTIVE)) w.setAttribute('tabindex', '-1'); // links and action buttons are reached from their cell, not by Tab
-    if (tr.hasAttribute('data-group')) return;
+    if (tr.hasAttribute('data-group') || tr.dataset.detailOf) return;
     if (this.#selectable()) tr.setAttribute('aria-selected', String(this.#selected.has(tr.dataset.id!)));
   }
 
@@ -615,8 +677,15 @@ export class A11yTable extends HTMLElement {
   /** The position of a row's node: 0 for the header, else its index in the view plus one; -1 for a spacer or a stale node. */
   #indexOfNode(tr: HTMLTableRowElement): number {
     if (tr.parentElement === this.#table.tHead) return 0;
-    const i = tr.dataset.id ? this.#indexOf.get(tr.dataset.id) : undefined;
+    const id = tr.dataset.id ?? tr.dataset.detailOf; // a detail row sits at its row's position
+    const i = id ? this.#indexOf.get(id) : undefined;
     return i === undefined ? -1 : i + 1;
+  }
+  /** The drawn detail row under the row at a position, if its detail is shown. */
+  #detailAt(row: number): HTMLTableRowElement | null {
+    const r = this.#view?.rows[row - 1]; if (!r || r.group) return null;
+    const d = this.#detailNodes.get(r.id);
+    return d?.isConnected ? d : null;
   }
   /** The node at a position, if it is drawn. */
   #nodeAt(row: number): HTMLTableRowElement | null {
@@ -638,7 +707,9 @@ export class A11yTable extends HTMLElement {
     this.#cur.row = Math.max(0, Math.min(this.#cur.row, this.#rowCount() - 1));
     const node = this.#nodeAt(this.#cur.row);
     this.#cur.col = Math.max(0, Math.min(this.#cur.col, (node?.cells.length ?? 1) - 1));
-    const current = node?.cells[this.#cur.col] ?? null;
+    const detail = this.#cur.detail ? this.#detailAt(this.#cur.row) : null; // a detail row that went away hands the tab stop back to its row
+    if (!detail) delete this.#cur.detail;
+    const current = detail ? detail.cells[0]! : node?.cells[this.#cur.col] ?? null;
     for (const td of this.#table.querySelectorAll<HTMLTableCellElement>('td[tabindex="0"], th[tabindex="0"]')) if (td !== current) td.tabIndex = -1;
     if (current) current.tabIndex = 0;
   }
@@ -651,13 +722,23 @@ export class A11yTable extends HTMLElement {
     this.#settleCurrentCell();
     if (focus) node?.cells[col]?.focus();
   }
+  /** Into the detail row under a row (GRID-59); false when there is none shown. The column is remembered for the way back up. */
+  #moveToDetail(row: number): boolean {
+    const d = this.#detailAt(row); if (!d) return false;
+    this.#cur = { row, col: this.#cur.col, detail: true };
+    this.#settleCurrentCell();
+    d.cells[0]!.focus();
+    return true;
+  }
 
   #onFocusin = (e: FocusEvent): void => {
     const cell = (e.target as Element).closest<HTMLTableCellElement>('td, th');
     if (!cell || this.#editing) return;
     const tr = cell.parentElement as HTMLTableRowElement;
     const row = this.#indexOfNode(tr), col = cell.cellIndex;
-    if (row >= 0 && (row !== this.#cur.row || col !== this.#cur.col)) { this.#cur = { row, col }; this.#settleCurrentCell(); }
+    if (row < 0) return;
+    if (tr.dataset.detailOf) { if (!this.#cur.detail || row !== this.#cur.row) { this.#cur = { row, col: this.#cur.col, detail: true }; this.#settleCurrentCell(); } return; }
+    if (row !== this.#cur.row || col !== this.#cur.col || this.#cur.detail) { this.#cur = { row, col }; this.#settleCurrentCell(); }
   };
 
   #onClick = (e: MouseEvent): void => {
@@ -666,6 +747,7 @@ export class A11yTable extends HTMLElement {
     if ((e.target as Element).closest(INTERACTIVE)) return; // the sort button handles itself
     const tr = cell.parentElement as HTMLTableRowElement;
     const at = this.#indexOfNode(tr); if (at < 0) return;
+    if (tr.dataset.detailOf) { this.#moveToDetail(at); return; }
     this.#moveTo(at, cell.cellIndex);
     if (tr.parentElement === this.#tbody && !tr.hasAttribute('data-group') && this.#selectable() && (e.shiftKey || e.ctrlKey || e.metaKey)) this.#toggleSelect(tr);
   };
@@ -684,6 +766,21 @@ export class A11yTable extends HTMLElement {
     const expanded = tr.dataset.expanded === 'true';
     const first = this.#first; // the group toggle's cell; a selection cell sits before it
     let handled = true;
+    if (tr.dataset.detailOf && !inWidget) {
+      // the detail cell (GRID-59): Up returns to its row, Down goes on to the next; Enter reaches what is inside
+      switch (e.key) {
+        case 'ArrowUp': this.#moveTo(row, col); break;
+        case 'ArrowDown': this.#moveTo(row + 1, col); break;
+        case 'Home': ctrl ? this.#moveTo(0, 0) : this.#moveTo(row, 0); break;
+        case 'End': ctrl ? this.#moveTo(this.#rowCount() - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
+        case 'PageDown': this.#moveTo(row + step, col); break;
+        case 'PageUp': this.#moveTo(row - step, col); break;
+        case 'Enter': { const w = cell.querySelector<HTMLElement>(INTERACTIVE); if (w) w.focus(); else handled = false; break; }
+        default: handled = false;
+      }
+      if (handled) e.preventDefault();
+      return;
+    }
     switch (e.key) {
       // treegrid: on a group's first cell Right Arrow opens a closed group and Left Arrow closes an open one;
       // Left Arrow on the first cell of a row inside a group goes to the group
@@ -696,8 +793,8 @@ export class A11yTable extends HTMLElement {
         if (parent !== null) this.#moveTo(parent, first); else this.#moveTo(row, col - 1); // to the group's toggle cell
         break;
       }
-      case 'ArrowDown': this.#moveTo(row + 1, col); break;
-      case 'ArrowUp': this.#moveTo(row - 1, col); break;
+      case 'ArrowDown': if (tr.dataset.detailOf || !this.#moveToDetail(row)) this.#moveTo(row + 1, col); break; // through a shown detail
+      case 'ArrowUp': if (tr.dataset.detailOf || row < 2 || !this.#moveToDetail(row - 1)) this.#moveTo(row - 1, col); break;
       case 'Home': ctrl ? this.#moveTo(0, 0) : this.#moveTo(row, 0); break;
       case 'End': ctrl ? this.#moveTo(this.#rowCount() - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
       case 'PageDown': this.#moveTo(row + step, col); break;
@@ -799,7 +896,7 @@ export class A11yTable extends HTMLElement {
     this.#engine?.update(tr.dataset.id!, column.id, value); // the engine re-sorts on the next query; the row stays put now
     // repaint from the row so a ruby reading and the cell's language survive the edit
     const row = this.#view?.rows.find((r) => r.id === tr.dataset.id);
-    if (row) { row.cells[column.id] = value; td.innerHTML = cellContent(row, column, this.#locale, this.#columns, this.#cellOptions()); } else td.textContent = text;
+    if (row) { row.cells[column.id] = value; td.innerHTML = this.#cellHtml(row, column); } else td.textContent = text;
     td.focus();
     this.dispatchEvent(new CustomEvent('a11y-table-change', { bubbles: true, detail: { rowId: tr.dataset.id, columnId: column.id, value, previous } }));
   }
