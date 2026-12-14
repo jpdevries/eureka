@@ -65,6 +65,42 @@ test.describe('enhanced', () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test('the table starts level with the toggle, the status sits under the table, and the toggle keeps its place when the panel collapses', async ({ page }) => {
+    await page.goto('/table/?layout=panel&cells=1&n=60&size=25');
+    await ready(page);
+    const rect = (sel) => page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left }; });
+    const bar = await rect('.a11y-table__panelbar'), scroll = await rect('.a11y-table__scroll'), st = await rect('.a11y-table__status'), foot = await rect('.a11y-table__foot');
+    expect(Math.abs(scroll.top - bar.top)).toBeLessThanOrEqual(1); // no empty strip above the table
+    expect(st.top).toBeGreaterThanOrEqual(scroll.bottom - 1); // the status under the table
+    expect(foot.top).toBeGreaterThanOrEqual(st.bottom - 1); // then the foot
+    // the toggle's row is made tall (as a host that lets it span the column's height does): the bar sits at the start of it, and the toggle stays put when activated
+    await page.addStyleTag({ content: 'a11y-table[panel] { grid-template-rows: 12rem minmax(0, 1fr) auto auto !important; }' });
+    const t = page.getByRole('button', { name: 'Filters' });
+    const before = await t.evaluate((el) => el.getBoundingClientRect().top);
+    expect(before - (await rect('a11y-table')).top).toBeLessThan(24); // at the top of the row, not centred in 12rem
+    await t.click();
+    await expect(head(page)).toBeHidden();
+    expect(await t.evaluate((el) => el.getBoundingClientRect().top)).toBe(before);
+    await t.click();
+    await expect(head(page)).toBeVisible();
+    expect(await t.evaluate((el) => el.getBoundingClientRect().top)).toBe(before);
+  });
+
+  test('an icon toggle keeps the label as its name, a 24px target and no marker, and stays one when it becomes a button', async ({ page }) => {
+    await page.goto('/table/?layout=panel&cells=1&n=60&size=25&toggle=icon');
+    await ready(page);
+    const t = page.getByRole('button', { name: 'Filters' });
+    await expect(t).toHaveClass(/a11y-table__paneltoggle--icon/);
+    await expect(t).toHaveAttribute('aria-expanded', 'true');
+    expect(await t.evaluate((el) => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height, marker: getComputedStyle(el, '::before').content, svg: !!el.querySelector('svg'), hidden: el.querySelector('.a11y-table__panelicon').getAttribute('aria-hidden') }))).toMatchObject({ marker: 'none', svg: true, hidden: 'true' });
+    const box = await t.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(24); expect(box.height).toBeGreaterThanOrEqual(24);
+    await t.click();
+    await expect(head(page)).toBeHidden();
+    await expect(t).toHaveAttribute('aria-expanded', 'false');
+    expect(await violations(page)).toEqual([]);
+  });
+
   test('in the frame the head scrolls on its own and the page does not; at a phone width the panel stacks', async ({ page }) => {
     await page.goto('/grid/?layout=panel&frame=1&cells=1&n=1000&size=250');
     await ready(page);

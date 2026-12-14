@@ -161,11 +161,17 @@ attributes listed here, which are the contract.
   the element, `.a11y-table--panel` on the wrapper): the `.a11y-table__head`
   then carries `id="{prefix}panel"` and is preceded by `<p
   class="a11y-table__panelbar">` holding the toggle,
-  `class="a11y-table__paneltoggle"`, text "Filters", with `aria-expanded`
-  and `aria-controls` naming the head: at Level 0 an `<a href
-  rel="nofollow">` to the URL with `panel` toggled (GRID-30), enhanced a
-  `<button type="button" data-panel>`. While collapsed the head is
-  `hidden`. The panel adds no landmark of its own: the filter form inside
+  `class="a11y-table__paneltoggle"`, text "Filters" (or the renderer's
+  `label`), with `aria-expanded` and `aria-controls` naming the head: at
+  Level 0 an `<a href rel="nofollow">` to the URL with `panel` toggled
+  (GRID-30), enhanced a `<button type="button" data-panel>` with the same
+  content and classes. With an `icon` (SVG markup, or the id of a symbol
+  in a sprite on the page, drawn as `<svg><use href="#{id}">`) the toggle
+  adds the class `a11y-table__paneltoggle--icon`, draws the icon in a
+  `<span class="a11y-table__panelicon" aria-hidden="true">` and the label
+  as visually hidden text, drops the marker, is at least 24 by 24 CSS
+  pixels, and shows the open state by a filled background (an outline
+  under forced colours). While collapsed the head is `hidden`. The panel adds no landmark of its own: the filter form inside
   it is the search landmark (GRID-20). Enhanced, the toggle hides or shows
   the head in place, writes `panel` to the URL, announces "Filters
   hidden." or "Filters shown.", and remembers the state for the session in
@@ -173,8 +179,13 @@ attributes listed here, which are the contract.
   state is applied after the first render, and only when the URL does not
   say, so a hydrating host sees the server's markup first. With a panel
   the live region (GRID-65) sits before the table's scroller rather than
-  after the form, so it is never inside the hidden head. Below 48em wide
-  the panel stacks above the table (GRID-94).
+  after the form, so it is never inside the hidden head. In the layout
+  the toggle's row is the table's first row (the scroller spans it, so no
+  empty strip sits above the table while nothing is announced), the
+  status region is drawn under the table and the foot under that, and the
+  panel bar sits at the start of its area, so a toggle whose cell spans
+  the column's height keeps its place when the panel collapses. Below
+  48em wide the panel stacks above the table (GRID-94).
 
 ## 3. The URL protocol
 

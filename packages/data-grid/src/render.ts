@@ -364,23 +364,40 @@ export function renderTabsControl(query: Query, name?: string): string {
   return `<p class="a11y-table__tabs"><input type="hidden" name="${field}" value="0"><input type="checkbox" id="${id}" name="${field}" value="1"${query.newTabs ? ' checked' : ''}> <label for="${id}">Open links in their own tab</label></p>`;
 }
 
+/** What the panel toggle shows (GRID-27): its label (default "Filters") and, for a host whose design draws panel toggles as icon buttons, an icon. */
+export interface PanelToggleOptions {
+  /** The toggle's accessible name and, without an icon, its text. */
+  label?: string;
+  /** SVG markup (anything starting with `<`), or the id of a symbol in a sprite on the page (`<use href="#{id}">`). With an icon the label is visually hidden and the marker is dropped. */
+  icon?: string;
+}
+/** The toggle's content: the label as text after the marker, or the icon (hidden from assistive technology) with the label as its hidden name. */
+function panelToggleContent(o: PanelToggleOptions): string {
+  const label = esc(o.label ?? 'Filters');
+  if (!o.icon) return label;
+  const icon = o.icon.trimStart().startsWith('<') ? o.icon : `<svg><use href="#${esc(o.icon)}"></use></svg>`;
+  return `<span class="a11y-table__panelicon" aria-hidden="true">${icon}</span><span class="visually-hidden">${label}</span>`;
+}
 /**
- * The filter panel's toggle (GRID-27): "Filters" with `aria-expanded` and `aria-controls` naming the head. At Level 0 a
- * link to the URL with `panel` toggled; enhanced, the element makes it a button.
+ * The filter panel's toggle (GRID-27): "Filters" (or `label`, as text or as the name of an `icon`) with `aria-expanded`
+ * and `aria-controls` naming the head. At Level 0 a link to the URL with `panel` toggled; enhanced, the element makes it
+ * a button with the same content.
  */
-export function renderPanelToggle(query: Query, href: (patch: Partial<Query>) => string, name?: string, control: 'link' | 'button' = 'link'): string {
-  const attrs = `class="a11y-table__paneltoggle" aria-expanded="${query.panel !== false}" aria-controls="${idPrefix(name)}panel"`;
+export function renderPanelToggle(query: Query, href: (patch: Partial<Query>) => string, name?: string, control: 'link' | 'button' = 'link', o: PanelToggleOptions = {}): string {
+  const attrs = `class="a11y-table__paneltoggle${o.icon ? ' a11y-table__paneltoggle--icon' : ''}" aria-expanded="${query.panel !== false}" aria-controls="${idPrefix(name)}panel"`;
+  const content = panelToggleContent(o);
   return control === 'link'
-    ? `<a href="${esc(href({ panel: query.panel === false }))}" rel="nofollow" ${attrs}>Filters</a>`
-    : `<button type="button" data-panel ${attrs}>Filters</button>`;
+    ? `<a href="${esc(href({ panel: query.panel === false }))}" rel="nofollow" ${attrs}>${content}</a>`
+    : `<button type="button" data-panel ${attrs}>${content}</button>`;
 }
 /**
  * The head as a collapsible filter panel beside the table (GRID-27): the toggle in its own bar, then the
  * `.a11y-table__head` with the id the toggle names, `hidden` while the URL says `panel=0`. Put `inner` (the filter
  * form) in it and set `panel` on the element (or `a11y-table--panel` on the wrapper) for the side-by-side layout.
+ * `label` and `icon` are the toggle's (GRID-27).
  */
-export function renderPanel(query: Query, inner: string, o: { href: (patch: Partial<Query>) => string; name?: string }): string {
-  return `<p class="a11y-table__panelbar">${renderPanelToggle(query, o.href, o.name)}</p>\n<div class="a11y-table__head" id="${idPrefix(o.name)}panel"${query.panel === false ? ' hidden' : ''}>${inner}</div>`;
+export function renderPanel(query: Query, inner: string, o: { href: (patch: Partial<Query>) => string; name?: string } & PanelToggleOptions): string {
+  return `<p class="a11y-table__panelbar">${renderPanelToggle(query, o.href, o.name, 'link', o)}</p>\n<div class="a11y-table__head" id="${idPrefix(o.name)}panel"${query.panel === false ? ' hidden' : ''}>${inner}</div>`;
 }
 
 /** The filter: a GET form. Submitting it goes back to page 1; sort, size and expansion travel as hidden fields. */

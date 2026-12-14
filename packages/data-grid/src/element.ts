@@ -343,7 +343,7 @@ export class A11yTable extends HTMLElement {
     const toggle = this.querySelector<HTMLElement>('.a11y-table__paneltoggle');
     if (toggle) {
       const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'a11y-table__paneltoggle'; btn.dataset.panel = '';
+      btn.type = 'button'; btn.className = toggle.className; btn.dataset.panel = ''; // the same classes: an icon toggle stays one
       for (const attr of ['aria-expanded', 'aria-controls']) { const v = toggle.getAttribute(attr); if (v !== null) btn.setAttribute(attr, v); }
       btn.replaceChildren(...toggle.childNodes); toggle.replaceWith(btn); this.#panelToggle = btn;
       const id = btn.getAttribute('aria-controls');
