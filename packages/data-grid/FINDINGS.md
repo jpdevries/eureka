@@ -356,3 +356,30 @@ for the value under the user's own authorisation (and audit). That belongs to th
 host renders in the cell, a request the host makes, text the host swaps in. If the element ever takes part, the right
 shape is an event (`a11y-table-reveal` with the row and column ids) the host answers by setting the cell's text, so
 the value still never passes through the element's data. Out of scope here.
+
+## 10. Languages, sort keys, hidden columns and ruby (2026-12-14)
+
+Prompted by Japanese names with transliteration. Four column settings (README "Languages and transliteration"):
+`lang` per column with a per-cell override on the row, `sortBy` (another column orders this one, in that column's
+collation), `hidden` (parsed, searched, sortable, never drawn) and `ruby` (another column as the `<rt>` reading).
+
+**What it took in each engine.** Vanilla: the flat sort and the per-level group sort read the key column's cells
+instead of the sorted column's; group rows carry the grouping column's companions (its key and its reading) down to
+the level grouped on it; facet order and collation take the column's language. Fourteen lines. TanStack: the per-column
+sort function compares the key column's `getValue`, a `first` aggregation gives group rows the key (table-core has no
+"first leaf" aggregation of its own), and the group-row cells follow the same level rule. Sixteen lines. One rule
+needed stating in both: a group row *above* the level grouped on the sorted column has no key value and orders by the
+column itself, which for an aggregated column means its aggregate (sorting by Name while grouped by Country still
+orders countries by their count), and for a plain column means a tie. The parity harness caught the two engines
+disagreeing on exactly that before it was written down.
+
+**The markup.** `<td lang>` per cell, `<ruby>` with the reading and an `<rt lang>` when the reading's language differs
+from the cell's, `hidden` on the header cell of a hidden column and no body cell for it, `lang` and the reading on
+group toggles. Editing a ruby cell edits the base text alone and repaints the cell from the row, so the reading and
+the language survive the edit. A hidden column has no cell to hydrate from, so such tables must hand the element rows
+as JSON; that is documented rather than worked around.
+
+**Cost.** Element bundle 7,930 to 8,405 B gzip (+475 B); shared chunk 3,727 to 3,914 B; TanStack chunk 18,337 to
+18,576 B. Fourteen vitest cases and six Playwright tests (no-JS, both engines in table mode, grid editing, axe over
+the flat table and the treegrid). No screen-reader pass; MANUAL-TESTING §10 lists seven checks, the important one
+being whether VoiceOver and NVDA switch voice on `lang="ja"` cells and read the ruby as part of the cell.

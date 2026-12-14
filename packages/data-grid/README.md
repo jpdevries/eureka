@@ -125,8 +125,13 @@ The element reads its configuration from the table the server rendered; there is
 | `<th>` | `data-groupable` | Offered in the Group by selects |
 | `<th>` | `data-aggregate` | `count`, `sum`, `min`, `max` or `uniqueCount`, shown on group rows |
 | `<th>` | `data-facet` | `values` (a select of the column's values with counts) or `range` (from/to inputs) |
+| `<th>` | `data-lang` | BCP 47 tag of the column's text, written as `lang` on every cell (see [Languages](#languages-and-transliteration)) |
+| `<th>` | `data-sort-by` | Another column whose values order this one, in that column's collation |
+| `<th>` | `data-ruby` | Another column shown as a ruby reading under this one's cells |
+| `<th>` | `data-hidden` (with `hidden`) | Parsed, searched and sortable, never drawn: no body cells. Rows must arrive as JSON |
 | `<tr>` | `data-id` | The row's id |
 | `<td>` | `data-value` | The raw value of a number or date cell; the text content is the formatted value |
+| `<td>` | `lang` | A cell whose language differs from its column's; carried in rows JSON as `row.lang[columnId]` |
 
 The header cells' text is the column label. Optional parts the element enhances when present: a
 `form.a11y-table__filter` with `input[name=q]`, the `fieldset.a11y-table__groupby` and `fieldset.a11y-table__facets`,
@@ -186,6 +191,38 @@ there). Right Arrow opens a group, Left Arrow closes it or climbs to it from a r
 Facets are counted against the rows that pass every *other* filter, so a select keeps its alternatives after a pick
 and never offers a value that would return nothing. They are computed only when the page asks for them: the server
 when it renders the fieldset, the element when it finds one.
+
+## Languages and transliteration
+
+A table can mix languages, and a screen reader only switches voice where the markup says so. Four column settings
+cover it, shown with the demo's Japanese names (`?ja=1`):
+
+```html
+<th data-column="name_ja" data-type="text" data-sortable data-editable data-lang="ja" data-sort-by="name_kana" data-ruby="name_kana">Name (Japanese)</th>
+<th data-column="name_kana" data-type="text" data-sortable data-lang="ja" data-hidden hidden>Reading</th>
+<th data-column="name_romaji" data-type="text" data-sortable data-lang="ja-Latn">Romanised</th>
+```
+
+- **`lang` per column and per cell.** `data-lang` on the header puts `lang` on every cell of the column, so
+  assistive technology reads 山田 in a Japanese voice and "Yamada" as romanised Japanese rather than as English. A row
+  whose cell is in yet another language carries `lang: { name_ja: 'ko' }` in rows JSON, and the server writes it as
+  `lang` on that cell; the element reads it back from either. Group labels and the group's value cell carry the
+  column's language too. Collation and facet order follow the column's language, not the table's.
+- **A sort key.** `Intl.Collator('ja')` orders kanji by code point, which means nothing to a reader, so a kanji
+  column names its kana reading as `data-sort-by`. Sorting, and the order of groups when grouping, then go by the
+  reading in the reading's collation, while the URL still says `sort=name_ja`. Any column may name any other.
+- **Hidden columns.** `data-hidden` (with the `hidden` attribute, so the header cell is out of the layout and the
+  accessibility tree) keeps a column in the data: the text filter searches it, so typing やまだ or "yamada" finds
+  山田, and it can be a sort key or be sorted by name in the URL. No body cell is rendered and no group-by or facet
+  control offers it. Because there is no cell to read a value from, a table with hidden columns must hand the element
+  its rows as JSON, not through the DOM.
+- **Ruby.** `data-ruby` shows another column's text as the reading: `<ruby>山田<rt>やまだ</rt></ruby>`. The `<rt>`
+  gets its own `lang` when the reading's column differs from the cell's. In grid mode, editing such a cell edits the
+  base text alone, the reading stays, and the cell is repainted with both after the edit.
+
+Hosts choose the tags; the grid never guesses a language. For the CSV on the Web proposal these map to CSVW's
+column `lang` and `suppressOutput`, with the sort key and ruby as Eureka properties (see
+[PROPOSAL-csvw-sheets.md](PROPOSAL-csvw-sheets.md) §5).
 
 ## Redacted columns
 
