@@ -1,5 +1,27 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.5
+
+### Minor Changes
+
+- [#183](https://github.com/jpdevries/eureka/pull/183) [`97fe5ed`](https://github.com/jpdevries/eureka/commit/97fe5edc77666041deb5228950b0cd28a2e9001f) Thanks [@jpdevries](https://github.com/jpdevries)! - Detail rows (spec 12 GRID-59): a row with a `detail` (markup your server rendered) gets a toggle in its first data
+  cell that shows the detail in a row under it, spanning the table. Without script the toggle is a link and the URL
+  carries `d={row id}` per shown row; enhanced it is a button that redraws in place, announces, and dispatches
+  `a11y-table-detail`. In grid mode Down Arrow moves from a row into its shown details and on, Up comes back, Enter
+  reaches what is inside. `updateRow` takes `detail` too, so details can be fetched when opened.
+
+- [#181](https://github.com/jpdevries/eureka/pull/181) [`6719466`](https://github.com/jpdevries/eureka/commit/671946698a8468de54cf3b8fc9ee162a39c9aab7) Thanks [@jpdevries](https://github.com/jpdevries)! - A selection column (spec 12 GRID-58): `renderTable({ select: { name, form?, context?, selected? } })` puts a
+  checkbox first in every data row, named for your form and valued with the row's id, so a bulk action submits the
+  chosen rows at Level 0. Enhanced, the element reads the checked boxes as its selection, keeps the selection and the
+  boxes one thing (Space in grid mode checks the box, a box changed by hand selects the row), implies `selectable` and
+  `multiselect`, and adds a selected row that was filtered or paged out to your form's data on submission.
+
+### Patch Changes
+
+- [#180](https://github.com/jpdevries/eureka/pull/180) [`2391c7a`](https://github.com/jpdevries/eureka/commit/2391c7aa643a7aeb64576a1675f946dd6d767acf) Thanks [@jpdevries](https://github.com/jpdevries)! - The search hint's number example is a range the grid actually has: the column's range facet when computed, else the
+  extremes among the rows on the page; without either there is no number example, instead of a stock `100..500` that
+  may match nothing.
+
 ## 3.0.0-alpha.4
 
 ### Patch Changes
