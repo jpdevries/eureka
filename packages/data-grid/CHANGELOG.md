@@ -1,5 +1,32 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.6
+
+### Minor Changes
+
+- [#186](https://github.com/jpdevries/eureka/pull/186) [`8f985cf`](https://github.com/jpdevries/eureka/commit/8f985cf75c76536778d5954d3861b3eedc911c28) Thanks [@jpdevries](https://github.com/jpdevries)! - Filters in a side panel (spec 12 GRID-27): `renderPanel` wraps the head in a collapsible panel beside the table (`panel`
+  on the element, `.a11y-table--panel` on a wrapper), with a "Filters" toggle carrying `aria-expanded` and
+  `aria-controls`. Without script the toggle is a link and the URL carries `panel=0` while collapsed; enhanced it hides
+  the head in place, announces, and remembers the state for the session. The live region then sits before the table's
+  scroller, outside the head.
+
+- [#187](https://github.com/jpdevries/eureka/pull/187) [`70a0759`](https://github.com/jpdevries/eureka/commit/70a0759fe139af6919587e41e1677e4f749277b7) Thanks [@jpdevries](https://github.com/jpdevries)! - Row actions as the media browser does them (spec 12 GRID-56a..c). Enhanced, an actions cell's forms sit in a
+  `role="toolbar"` named "Actions for {row}" with one tab stop per row (Left and Right move it) that is shown on the
+  row the pointer or focus is on; a menu button after them, a right click, Shift+F10 or the Menu key open one
+  `popover="manual" role="menu"` for the row, which closes on Escape or Tab with focus back on the row and after an
+  item acts. `Action` gains `keys` (chords such as `Alt+Shift+P`, run while focus is in the row, shown as a hint and
+  declared with `aria-keyshortcuts`), `primary` (Enter on the row in grid mode and a double click run it) and
+  `dangerous` (the class `dangerous`, the `--a11y-table-danger` colour). Level 0 is unchanged: the forms are visible and
+  post. In grid mode Enter on an actions cell with one action still presses it; the menu button is reached with the
+  arrows.
+
+### Patch Changes
+
+- [#184](https://github.com/jpdevries/eureka/pull/184) [`6a0fee6`](https://github.com/jpdevries/eureka/commit/6a0fee6982f47337e7465e578a4fb6bb56938d69) Thanks [@jpdevries](https://github.com/jpdevries)! - Stylesheet fixes (spec 12 GRID-94, GRID-95): a selection cell's label is at least 24px square, so the target is the
+  label and not the bare checkbox; the frame's scroller is positioned, so the visually hidden text in the rows (action
+  context, "Select {row}") no longer makes the page grow a scrollbar behind the frame; and the frame releases below 48em
+  wide or 34em tall (reflow, 1.4.10) unless it says `frame="always"`.
+
 ## 3.0.0-alpha.5
 
 ### Minor Changes
