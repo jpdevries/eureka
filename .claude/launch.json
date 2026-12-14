@@ -42,6 +42,20 @@
       "url": "http://localhost:3100"
     },
     {
+      "name": "pages-static",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3105",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "apps/demo/dist-static"
+      ],
+      "port": 3105
+    },
+    {
       "name": "static-demo",
       "runtimeExecutable": "python3",
       "runtimeArgs": [

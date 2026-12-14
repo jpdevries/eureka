@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+// Writes the demo as static files for the GitHub Pages site: the same pages the demo server renders, with the rows
+// inline and the bundle beside them, so everything but the no-JS baseline (which needs a server to re-render) works
+// from a plain file host. Each page is a directory with an index.html, so the query-string links the table and the
+// element build (`?sort=amount`, `?g=country`) resolve to the page itself.
+//
+//   node demo/build-static.mjs [--out dist-static]        (after `npm run build` in this package)
+//
+// apps/demo's static build calls `buildStatic()` and places the result at data-grid/ next to the Eureka demo.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { page } from './server.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const pkg = path.resolve(here, '..');
+
+/** The pages: a directory name, the variant and the knobs baked into the HTML (attributes, not the URL). */
+const PAGES = [
+  ['table', 'table', '', 'Table mode'],
+  ['grid', 'grid', '', 'Grid mode'],
+  ['frame', 'grid', 'frame=1&size=250', 'Frame layout'],
+  ['redacted', 'grid', 'redacted=1', 'A redacted column'],
+  ['tanstack', 'table', 'engine=tanstack', 'The TanStack engine']
+];
+
+export function buildStatic(out = path.join(pkg, 'dist-static')) {
+  const dist = path.join(pkg, 'dist');
+  if (!fs.existsSync(path.join(dist, 'a11y-table.js'))) throw new Error(`missing ${path.join(dist, 'a11y-table.js')}; run \`npm run build\` in packages/data-grid first`);
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(out, { recursive: true });
+  // the bundle, its chunks and maps, and the stylesheet, at the root of the static demo
+  for (const f of fs.readdirSync(dist)) if (/^(a11y-table\.(js|js\.map|css)|chunk-.*\.(js|js\.map))$/.test(f)) fs.copyFileSync(path.join(dist, f), path.join(out, f));
+  const nav = (current) => PAGES.map(([dir, , , label]) => [label, `../${dir}/`, dir === current]);
+  for (const [dir, variant, knobs, title] of PAGES) {
+    const html = page({ pathname: '', params: new URLSearchParams(knobs), variant, assets: '../', nav: [['All demos', '../', false], ...nav(dir)], title });
+    fs.mkdirSync(path.join(out, dir), { recursive: true });
+    fs.writeFileSync(path.join(out, dir, 'index.html'), html);
+  }
+  fs.writeFileSync(path.join(out, 'index.html'), landing());
+  return out;
+}
+
+function landing() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>a11y-table · the Eureka data grid</title>
+<link rel="stylesheet" href="a11y-table.css">
+<style>main{max-width:48rem;margin:2rem auto;padding:0 1rem;line-height:1.5}li{margin-block:.5rem}</style>
+</head>
+<body>
+<main>
+<h1><code>&lt;a11y-table&gt;</code>: the Eureka data grid</h1>
+<p>An accessible, progressively enhanced data grid from <a href="https://www.npmjs.com/package/@mrktps/eureka-data-grid"><code>@mrktps/eureka-data-grid</code></a>. A server renders a plain <code>&lt;table&gt;</code> with links and forms; the element enhances it in place. On this static host the pages below carry 1,000 generated rows inline; the no-JS baseline and the server-side paging mode need the package's demo server (<code>npm start</code> in <code>packages/data-grid</code>).</p>
+<ul>
+<li><a href="table/">Table mode</a>: sort, filter, facets, grouping and paging without a round trip, announced through a live region. Try <a href="table/?g=country&amp;g=status&amp;sort=amount&amp;dir=descending">grouped by country, then status, by amount total</a> or <a href="table/?f.status=active&amp;f.amount=100..5000">active customers with an amount from 100 to 5,000</a>.</li>
+<li><a href="grid/">Grid mode</a>: a WAI-ARIA grid with one tab stop, arrow keys between cells, Enter or F2 to edit, Space to select. Grouped, it is a <a href="grid/?g=country&amp;g=status&amp;sort=amount&amp;dir=descending">treegrid</a>: Right Arrow opens a group, Left Arrow closes it or climbs to it.</li>
+<li><a href="frame/">Frame layout</a>: the filter and the pagination stay on screen and the table scrolls between them, with 250 rows per page.</li>
+<li><a href="redacted/">A redacted column</a>: the account number stays on the server; the cells show “Ending 1234” and nothing can sort, search, group, facet or edit it.</li>
+<li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/jpdevries/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
+</ul>
+<p><a href="../">The Eureka media browser demo</a> · <a href="https://github.com/jpdevries/eureka/tree/main/packages/data-grid#readme">Documentation</a> · <a href="https://github.com/jpdevries/eureka">Source</a></p>
+</main>
+</body>
+</html>
+`;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const argv = process.argv.slice(2);
+  const out = buildStatic(argv.includes('--out') ? path.resolve(argv[argv.indexOf('--out') + 1]) : undefined);
+  const n = fs.readdirSync(out).length;
+  console.log(`static data-grid demo in ${path.relative(process.cwd(), out) || '.'}: ${PAGES.length} pages, ${n} entries`);
+}

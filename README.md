@@ -5,7 +5,8 @@
 > [docs/v3-modernization-plan.md](docs/v3-modernization-plan.md), the
 > framework-agnostic specification in [spec/](spec/README.md), the code
 > in [packages/](packages/) (`@mrktps/eureka-core`, `html`, `css`, `element`,
-> `react`, `server-node`), the demo site in [apps/demo/](apps/demo/README.md)
+> `react`, `server-node`, and [`data-grid`](packages/data-grid/README.md), the
+> `<a11y-table>` data grid), the demo site in [apps/demo/](apps/demo/README.md)
 > (`npm run demo` locally; the static build is what the live demo serves), the upgrade path in
 > [docs/migrating-from-v2.md](docs/migrating-from-v2.md), and the release
 > flow in [docs/releasing.md](docs/releasing.md). The packages are at

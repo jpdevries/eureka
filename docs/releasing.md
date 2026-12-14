@@ -74,7 +74,8 @@ versions `alpha`.
 
 Each package's `files` list: built `dist/`, the TypeScript `src/`, and
 for `@mrktps/eureka-core` the `i18n/` catalogs, for `@mrktps/eureka-css` the `assets/`
-icon sprite, for `@mrktps/eureka` the `demo/` page. `dist/` is gitignored
+icon sprite, for `@mrktps/eureka` the `demo/` page, for
+`@mrktps/eureka-data-grid` the `demo/` server and static builder. `dist/` is gitignored
 and produced by `npm run build`, so publishing always runs the build first.
 `npm pack --dry-run -w packages/element` shows the exact file list.
 

@@ -1,9 +1,34 @@
 {
-  "name": "@mrktps/data-grid",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Spike: an accessible, progressively enhanced data grid. <a11y-table> enhances a server-rendered <table> in place; sort, filter and pagination state come from a swappable engine (vanilla or @tanstack/table-core).",
+  "name": "@mrktps/eureka-data-grid",
+  "version": "3.0.0-alpha.1",
+  "description": "An accessible, progressively enhanced data grid: <a11y-table> enhances a server-rendered <table> in place with sorting, filtering, facets, grouping, pagination, an APG grid mode and in-place editing, and works without JavaScript",
+  "keywords": [
+    "eureka",
+    "data grid",
+    "table",
+    "treegrid",
+    "progressive enhancement",
+    "accessibility",
+    "wai-aria",
+    "custom element",
+    "web component",
+    "server-side rendering"
+  ],
   "license": "BSD-3-Clause",
+  "author": {
+    "name": "JP de Vries",
+    "email": "mail@devries.jp",
+    "url": "https://devries.jp/"
+  },
+  "homepage": "https://github.com/jpdevries/eureka/tree/main/packages/data-grid#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jpdevries/eureka.git",
+    "directory": "packages/data-grid"
+  },
+  "bugs": {
+    "url": "https://github.com/jpdevries/eureka/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,6 +37,14 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./define": {
+      "types": "./dist/define.d.ts",
+      "default": "./dist/define.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "default": "./dist/element.js"
+    },
     "./render": {
       "types": "./dist/render.d.ts",
       "default": "./dist/render.js"
@@ -19,13 +52,36 @@
     "./data": {
       "types": "./dist/data.d.ts",
       "default": "./dist/data.js"
-    }
+    },
+    "./engine-tanstack": {
+      "types": "./dist/engine-tanstack.d.ts",
+      "default": "./dist/engine-tanstack.js"
+    },
+    "./a11y-table.js": "./dist/a11y-table.js",
+    "./a11y-table.css": "./dist/a11y-table.css",
+    "./package.json": "./package.json"
   },
+  "files": [
+    "dist",
+    "src",
+    "demo",
+    "LICENSE",
+    "README.md"
+  ],
+  "sideEffects": [
+    "./dist/define.js",
+    "./dist/a11y-table.js"
+  ],
   "engines": {
     "node": ">=22"
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "tsc -b && node build.mjs",
+    "build:static": "node demo/build-static.mjs",
     "start": "node demo/server.mjs",
     "test": "vitest run --root ../..",
     "e2e": "playwright test",
