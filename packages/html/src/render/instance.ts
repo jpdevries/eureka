@@ -27,10 +27,11 @@ export function instance(ctx: Ctx): Raw {
     const uploaded = ctx.uploaded?.length ? html`<p class="alert-info eureka__notice" role="status">${t('uploaded.nFiles', { n: ctx.uploaded.length, cd: state.listing.path })}</p>` : '';
     const source = state.sources.all.find((s) => String(s.id) === String(state.listing.source))?.name ?? String(state.listing.source ?? '');
     const notFound = ctx.gotoNotFound !== undefined ? html`<p class="alert-info eureka__notice" role="status" id="${ids.id('goto-status')}">${t('goto.notFound', { path: normalizeGotoPath(ctx.gotoNotFound), source })}</p>` : ''; // 03 NOJS-32b
+    const error = ctx.error ? html`<p class="alert-danger eureka__notice eureka__dangerous" role="alert" id="${ids.id('error')}" tabindex="-1" autofocus>${ctx.error}</p>` : ''; // 03 NOJS-35: focused on load, so it is the first thing read
     return html`<form class="${cls}" method="post" action="${state.config.basePath}" enctype="multipart/form-data" lang="${textLang}" data-view="${mode}" data-choose="single" data-level="0">
       <input type="hidden" name="eureka__mediaSourceId" value="${String(state.listing.source ?? '')}">
       <input type="hidden" name="eureka__upload-dir" value="${state.listing.path}">
-      ${uploaded}${notFound}
+      ${error}${uploaded}${notFound}
       ${body}
       ${chooseBar(ctx)}
     </form>

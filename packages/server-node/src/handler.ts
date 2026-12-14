@@ -7,7 +7,7 @@ import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { normalizeGotoPath, normalizePath, parentPath, sourceAllows, splitSourcePath, type Entry, type MutationKind, type Source, type TreeNode } from '@mrktps/eureka-core';
-import { PathError, clampDepth, DEFAULT_TREE_DEPTH, type MediaSource } from './fs-source.js';
+import { PathError, acceptsFile, clampDepth, DEFAULT_TREE_DEPTH, type MediaSource } from './fs-source.js';
 import { withThumbnails, type ThumbnailOptions } from './thumbs/thumbnailer.js';
 import { first, parseForm, parseMultipart, readBody } from './multipart.js';
 import { renameItem, transferItem } from './transfer.js';
@@ -23,6 +23,8 @@ export interface PageContext {
   basePath: string;
   /** Set after a no-JS upload, for a notice. */
   uploaded?: string[];
+  /** A no-JS action the server refused (03 NOJS-35): the message, for an alert the page focuses; the response carries the error's status. */
+  error?: string;
   /** True when the location came from the request (POST navigate, ?path=), not the default (07 STATE-40). */
   locationRequested?: boolean;
   /** A no-JS Go to folder that named no folder: the typed text, for the notice (03 NOJS-32b). */
@@ -66,9 +68,11 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
   const log = opts.log ?? (() => {});
   const sources = opts.thumbnails ? opts.sources.map((s) => withThumbnails(s, { log, ...opts.thumbnails! })) : opts.sources; // 11 MS-70
   const bySourceId = (id: string) => sources.find((s) => String(s.id) === id);
-  const sourceList = (): Source[] => sources.map((s) => ({ id: s.id, name: s.name, ...(s.capabilities ? { capabilities: s.capabilities } : {}) }));
+  const sourceList = (): Source[] => sources.map((s) => ({ id: s.id, name: s.name, ...(s.capabilities ? { capabilities: s.capabilities } : {}), ...(s.accept?.length ? { accept: s.accept } : {}) }));
   /** The source declared it does not allow this (11 MS-09): refuse before the driver is asked. */
   const allow = (source: MediaSource, kind: MutationKind) => { if (!sourceAllows(source, kind)) throw new PathError(`the ${source.name} source does not allow ${kind}`, 403); };
+  /** Every upload passes the source's `accept` list, or none is stored (415 names the first that does not). */
+  const accepted = (source: MediaSource, files: Array<{ filename: string; contentType?: string }>) => { const bad = files.find((f) => !acceptsFile(source, f.filename, f.contentType)); if (bad) throw new PathError(`${bad.filename} is not a file type the ${source.name} source accepts (${source.accept!.join(', ')})`, 415); };
 
   const json = (res: ServerResponse, body: unknown, status = 200) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...opts.responseHeaders }); res.end(JSON.stringify(body)); };
   const html = (res: ServerResponse, body: string, status = 200) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(body); };
@@ -109,7 +113,9 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
           if (pathParam === null) return json(res, { error: 'Missing required parameter `path`' }, 400);
           allow(source, 'upload');
           const { files } = parseMultipart(await readBody(req, maxUpload), req.headers['content-type']);
-          return json(res, await source.upload(pathParam, files.filter((f) => f.field === 'eureka__uploadFiles' || files.length === 1)));
+          const toStore = files.filter((f) => f.field === 'eureka__uploadFiles' || files.length === 1);
+          accepted(source, toStore);
+          return json(res, await source.upload(pathParam, toStore));
         }
         if (method === 'DELETE') {
           allow(source, 'delete');
@@ -132,14 +138,14 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
     } catch (err) { return fail(res, err); }
   }
 
-  async function page(req: IncomingMessage, res: ServerResponse, url: URL, state: { sourceId?: string; path: string; uploaded?: string[]; requested?: boolean; gotoNotFound?: string }): Promise<void> {
+  async function page(req: IncomingMessage, res: ServerResponse, url: URL, state: { sourceId?: string; path: string; uploaded?: string[]; requested?: boolean; gotoNotFound?: string; error?: { message: string; status: number } }): Promise<void> {
     const source = (state.sourceId !== undefined ? bySourceId(state.sourceId) : undefined) ?? opts.sources[0];
     if (!source || !opts.renderPage) return json(res, { error: 'not found' }, 404);
     const lang = requestLanguage(url.searchParams.get('ln'), req.headers['accept-language']);
     try {
       const [entries, tree] = await Promise.all([source.listDirectory(state.path), treeAlong(source, normalizePath(state.path), treeDepth)]);
-      const body = await opts.renderPage({ sources: sourceList(), source, path: normalizePath(state.path), entries, tree, lang, basePath, locationRequested: state.requested ?? false, ...(state.uploaded ? { uploaded: state.uploaded } : {}), ...(state.gotoNotFound !== undefined ? { gotoNotFound: state.gotoNotFound } : {}) });
-      return html(res, body);
+      const body = await opts.renderPage({ sources: sourceList(), source, path: normalizePath(state.path), entries, tree, lang, basePath, locationRequested: state.requested ?? false, ...(state.uploaded ? { uploaded: state.uploaded } : {}), ...(state.gotoNotFound !== undefined ? { gotoNotFound: state.gotoNotFound } : {}), ...(state.error ? { error: state.error.message } : {}) });
+      return html(res, body, state.error?.status ?? 200);
     } catch (err) { if (err instanceof PathError && err.status === 404) return page(req, res, url, { sourceId: state.sourceId, path: '/', requested: false }); return fail(res, err); }
   }
 
@@ -152,7 +158,12 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
     if (!source) return json(res, { error: 'no sources' }, 500);
     let uploaded: string[] | undefined;
     const uploads = files.filter((f) => f.field === 'eureka__uploadFiles');
-    if (uploads.length) { allow(source, 'upload'); await source.upload(uploadDir, uploads); uploaded = uploads.map((f) => f.filename); }
+    if (uploads.length) {
+      // a refusal here is a page, not JSON: the person without script sees the message where they were (03 NOJS-35)
+      try { allow(source, 'upload'); accepted(source, uploads); await source.upload(uploadDir, uploads); }
+      catch (err) { if (err instanceof PathError && err.status < 500) return page(req, res, url, { sourceId: String(source.id), path: uploadDir, requested: true, error: { message: err.message, status: err.status } }); throw err; }
+      uploaded = uploads.map((f) => f.filename);
+    }
     const chosen = first(fields.eureka__chosen_item);
     if (chosen) {
       const entries = await source.listDirectory(uploadDir);

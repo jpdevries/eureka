@@ -117,6 +117,11 @@ paths:
           $ref: '#/components/responses/Listing'
         '400':
           $ref: '#/components/responses/Error'
+        '415':
+          description: A file is not a type the source accepts (its `accept` list); nothing of the request is stored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
     put:
       tags: [items]
       operationId: createRenameMoveOrCopy
@@ -292,6 +297,10 @@ components:
             delete: { type: boolean }
             move: { type: boolean, description: 'Move and copy items within the source (spec 11 MS-06a).' }
             location: { type: boolean, description: 'Entries may carry location and the location filter qualifiers are live.' }
+        accept:
+          type: array
+          items: { type: string }
+          description: 'The file types the source accepts on upload, as an accept attribute lists them (.csv, text/csv, image/*); absent, anything (spec 01 CON-04a). Uploads outside it are refused with 415.'
     TreeNode:
       type: object
       required: [name, cd]

@@ -86,6 +86,14 @@ await startServer({
   `--webdav-read-only`, credentials from `WEBDAV_USERNAME` +
   `WEBDAV_PASSWORD` (an app password) or `WEBDAV_TOKEN`. Tested against
   `test/fake-webdav.ts`.
+- All four sources take `accept: ['.csv', 'text/csv']` (extensions, types or families such as `image/*`) to take
+  only those files on upload (11 MS-09a): it is listed with the source, written to the upload input's `accept` so
+  the picker offers them, and enforced with 415 before anything of that request is stored. A Level 0 upload the
+  server refuses comes back as the page with the message in a focused alert at the same status, not as JSON
+  (03 NOJS-35).
+- Image dimensions never go through `image-size`'s ICNS, JPEG XL or HEIF parsers, which crafted bytes can keep
+  looping (GHSA-w3rx-r6r6-pgpr, GHSA-5p2g-fcmc-qvqq): HEIF and AVIF have their own parser, the other two get no
+  dimensions.
 - All four sources take `readOnly: true` (or `capabilities: { delete: false, … }`),
   listed with the source so clients drop the controls (spec 01 CON-04);
   the handler answers 403 to anything a source does not allow. The S3

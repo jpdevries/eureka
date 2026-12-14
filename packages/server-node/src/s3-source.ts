@@ -42,6 +42,8 @@ export interface S3SourceOptions {
   hideDotfiles?: boolean;
   /** Offer no mutations (11 MS-09): the token can only read. Without it the source still turns read-only after the first 403. */
   readOnly?: boolean;
+  /** The file types uploads may have (`.csv`, `text/csv`, `image/*`); absent, anything. */
+  accept?: string[];
   capabilities?: SourceCapabilities;
   /** Read EXIF GPS from the 64 KB image probe and expose `location` (01 CON-05). Off by default. */
   location?: boolean;

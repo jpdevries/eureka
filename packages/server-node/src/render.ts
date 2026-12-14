@@ -48,7 +48,7 @@ export function renderFragment(ctx: PageContext, o: FragmentOptions = {}): strin
   const basePath = ctx.basePath.endsWith('/') ? ctx.basePath : ctx.basePath + '/';
   const assets = o.assetsBasePath ?? '/assets/';
   const catalog = (o.catalog ?? loadCatalog)(ctx.lang);
-  const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(ctx.gotoNotFound !== undefined ? { gotoNotFound: ctx.gotoNotFound } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: assets } });
+  const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(ctx.gotoNotFound !== undefined ? { gotoNotFound: ctx.gotoNotFound } : {}), ...(ctx.error ? { error: ctx.error } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: assets } });
   const attrs = Object.entries({ api: basePath, assets, lang: ctx.lang, ...(o.elementAttributes ?? {}) }).map(([k, v]) => ` ${k}="${escapeHtml(v)}"`).join('');
   const inner = o.enhance ? `<eureka-browser${attrs}>${form}</eureka-browser>` : form;
   if (o.root === false) return inner;

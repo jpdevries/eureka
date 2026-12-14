@@ -164,6 +164,40 @@ describe('Level 0 protocol (03)', () => {
   });
 });
 
+describe('upload accept (01 CON-04a) and page-route errors (03 NOJS-35)', () => {
+  let acceptOrigin: string, acceptClose: () => Promise<void>; const acceptRendered: PageContext[] = [];
+  beforeAll(async () => {
+    const started = await startServer({ sources: [createFilesystemSource({ id: 'sheets', name: 'sheets', root: path.join(root, 'uploads'), accept: ['.csv', 'text/csv'] })], port: 0, basePath: '/', renderPage: async (ctx) => { acceptRendered.push(ctx); return `<!doctype html><title>stub</title><p id="err">${ctx.error ?? ''}</p>`; } });
+    acceptOrigin = `http://127.0.0.1:${started.port}`; acceptClose = started.close;
+  });
+  afterAll(async () => { await acceptClose(); });
+  it('lists the source with its accept list', async () => {
+    const { body } = await j(await fetch(`${acceptOrigin}/media/sources/`));
+    expect(validSources(body)).toBe(true);
+    expect((body as Array<{ accept?: string[] }>)[0]!.accept).toEqual(['.csv', 'text/csv']);
+  });
+  it('the API refuses a file outside the list with 415 and stores nothing of that request', async () => {
+    const fd = new FormData();
+    fd.append('eureka__uploadFiles', new File(['a,b'], 'ok.csv', { type: 'text/csv' }));
+    fd.append('eureka__uploadFiles', new File([PNG], 'nope.png', { type: 'image/png' }));
+    const { status, body } = await j(await fetch(`${acceptOrigin}/media/sources/sheets?path=/`, { method: 'POST', body: fd }));
+    expect(status).toBe(415); expect((body as { error: string }).error).toContain('nope.png is not a file type the sheets source accepts (.csv, text/csv)');
+    await expect(fs.access(path.join(root, 'uploads/ok.csv'))).rejects.toThrow();
+    const good = new FormData(); good.append('eureka__uploadFiles', new File(['a,b'], 'ok.csv', { type: 'text/csv' }));
+    expect((await j(await fetch(`${acceptOrigin}/media/sources/sheets?path=/`, { method: 'POST', body: good }))).status).toBe(200);
+    const byExt = new FormData(); byExt.append('eureka__uploadFiles', new File(['x'], 'plain.csv')); // no declared type: the extension decides
+    expect((await j(await fetch(`${acceptOrigin}/media/sources/sheets?path=/`, { method: 'POST', body: byExt }))).status).toBe(200);
+  });
+  it('the Level 0 form gets the page back with the message in an alert, at the same status, not JSON', async () => {
+    acceptRendered.length = 0;
+    const fd = new FormData(); fd.append('eureka__mediaSourceId', 'sheets'); fd.append('eureka__upload-dir', '/'); fd.append('eureka__uploadFiles', new File([PNG], 'photo.png', { type: 'image/png' }));
+    const r = await fetch(`${acceptOrigin}/`, { method: 'POST', body: fd });
+    expect(r.status).toBe(415); expect(r.headers.get('content-type')).toContain('text/html');
+    expect(await r.text()).toContain('<p id="err">photo.png is not a file type the sheets source accepts (.csv, text/csv)</p>');
+    expect(acceptRendered[0]).toMatchObject({ error: expect.stringContaining('photo.png'), path: '/', locationRequested: true });
+  });
+});
+
 describe('rendering inside a host page', () => {
   it('renderFragment is the Level 0 form alone, or the form inside <eureka-browser>; the default renderer wraps it in a document with an optional main id', async () => {
     rendered = [];
