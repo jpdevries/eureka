@@ -1,5 +1,63 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.3
+
+### Minor Changes
+
+- [#170](https://github.com/jpdevries/eureka/pull/170) [`9666344`](https://github.com/jpdevries/eureka/commit/966634471c3191ada90ebb1bf6ef9dbb6c14dcf4) Thanks [@jpdevries](https://github.com/jpdevries)! - Three cell types. `datetime` is an instant shown in the column's IANA `timeZone` with the zone's short name, as
+  `<time datetime>`, sorted by the instant, with a `datetime-local` range facet and edits read as wall-clock time in
+  the zone (through `Intl` alone, across daylight-saving changes). `link` draws the cell's text as a link to
+  `row.links[column]` and sorts and searches by the text. `actions` draws `row.actions[column]` as small forms that
+  POST without script, named for the row ("Resolve EXC-0004"); in grid mode Enter reaches the buttons, the arrow keys
+  move between them, and submitting dispatches a cancelable `a11y-table-action` event. `date` cells are now `<time>`
+  elements too. The element reads all three back from a hand-rendered table, and the demo gains `?cells=1` pages and a
+  `source=dom` knob.
+
+- [#173](https://github.com/jpdevries/eureka/pull/173) [`cc2f55a`](https://github.com/jpdevries/eureka/commit/cc2f55afb40b3e5f926906caa8b2230a22a7d78a) Thanks [@jpdevries](https://github.com/jpdevries)! - Links in their own tab. A `link` column's links can open in a tab of their own (`target="_/orders/exc-0012/"`: the href
+  itself, so a second click on the same document returns to its tab whatever the server has renumbered since; or
+  `_blank` for a column that wants a fresh tab every time), with "(opens in its own tab)" visually hidden in the link.
+  A column's `newTab` (`true | 'blank' | false`) fixes it either way; a column without it follows the grid's own-tab setting, an "Open links in
+  their own tab" checkbox in the filter form carried through the URL as `tabs=1|0`, whose default the host sets
+  (`new-tabs` on the element, `defaults` on the render functions and `parseQuery`). Enhanced, toggling it repaints the
+  link cells in place.
+
+- [#174](https://github.com/jpdevries/eureka/pull/174) [`dc09edd`](https://github.com/jpdevries/eureka/commit/dc09edddaa45b740bdffc3be242e655583f5c63b) Thanks [@jpdevries](https://github.com/jpdevries)! - Search syntax in the filter box, GitHub-issues style and shared by both engines, the URL's `q` and the no-JS page:
+  words must all occur somewhere in the row, quotes group a phrase, `column:value` narrows one column by id or label
+  (exact for a column with a values facet, substring for text, equal or `min..max` for numbers, a prefix or range for
+  dates and datetimes in the column's zone), and `-column:value` excludes. A key naming no searchable column stays
+  plain text; redacted and actions columns are never keys. A hint under the box describes the syntax to everyone.
+
+- [#172](https://github.com/jpdevries/eureka/pull/172) [`6334d2a`](https://github.com/jpdevries/eureka/commit/6334d2aa9205f102220730068b8e7348d7777960) Thanks [@jpdevries](https://github.com/jpdevries)! - Two methods for a host that changes rows outside the grid, such as in its own edit dialog: `updateRow(id, { cells,
+links, actions, display, lang })` replaces those parts of a row, tells the engine and repaints the row's node in place
+  (a redacted value is never taken), and `refresh()` runs the current query again, re-fetching with `src`. The README
+  shows the dialog recipe.
+
+- [#175](https://github.com/jpdevries/eureka/pull/175) [`dd910e5`](https://github.com/jpdevries/eureka/commit/dd910e54eeab60298e56770a09868b8cbe2a120a) Thanks [@jpdevries](https://github.com/jpdevries)! - Row windowing. With the `windowing` attribute (a threshold, default 300), a view with more rows than that keeps only
+  blocks of rows near the viewport in the DOM, with an `aria-hidden` spacer row at the measured height of each gap, the
+  way the media browser windows its listing. `aria-rowcount`, `aria-rowindex` and the caption still count every row,
+  the window follows the frame's scroller or the page without moving what is on screen, and grid mode moves over rows
+  that are not drawn: Control+End, Page Down or an Arrow past the window draw the block first and then focus the cell.
+  The `a11y-table-view` event gains `drawn`.
+
+### Patch Changes
+
+- [#166](https://github.com/jpdevries/eureka/pull/166) [`98a2e5d`](https://github.com/jpdevries/eureka/commit/98a2e5d42ffae3ed3d48236590e325ff20aa9fe8) Thanks [@jpdevries](https://github.com/jpdevries)! - Three fixes for hosts embedding `<a11y-table>` in their own pages. The stylesheet now styles the grid only: no
+  `body`, `:root` or demo rules, no `color-scheme` opt-in; its tokens live on the grid's root, follow the host's
+  colour scheme through `light-dark()`, and a host's own `--a11y-table-*` values win. A `name` attribute prefixes the
+  grid's query parameters and control ids, so two grids share one page and one URL with their own labels and state,
+  and each keeps the other's latest parameters when it writes the URL. The README says to await
+  `customElements.whenDefined('a11y-table')` before `el.ready` when the bundle loads late.
+
+- [#171](https://github.com/jpdevries/eureka/pull/171) [`295b378`](https://github.com/jpdevries/eureka/commit/295b37875cb84ce0e17b06eabe91a87439ba2933) Thanks [@jpdevries](https://github.com/jpdevries)! - The grid has a specification: `spec/12-data-grid.md` states the HTML contract, the URL protocol, the JSON shapes
+  (`spec/schema/grid.json`), redaction, the cell types, the enhanced and grid-mode behaviour, languages and the theming
+  registry as requirements with ids, and `spec/conformance` gains a suite that runs against any URL (`GRID_URL`), so a
+  host that renders the grid from another back end can show it conforms. The README links both.
+
+- [#168](https://github.com/jpdevries/eureka/pull/168) [`70e03b6`](https://github.com/jpdevries/eureka/commit/70e03b6ddd5516e852f53b6bbbf5a826555efd3b) Thanks [@jpdevries](https://github.com/jpdevries)! - More theming tokens, so matching a design system's table needs no selector overrides: `--a11y-table-cell-padding-block`
+  and `-inline` (the group indentation and the edit field follow), `--a11y-table-line-height`, `--a11y-table-radius` for
+  the grouping and facet boxes and the edit field, and `--a11y-table-focus-width` and `-offset` for the focus ring. The
+  stylesheet draws no padding or focus value outside the registry, which the README now lists with defaults.
+
 ## 3.0.0-alpha.2
 
 ### Patch Changes

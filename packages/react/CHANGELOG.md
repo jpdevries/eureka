@@ -1,5 +1,13 @@
 # @mrktps/eureka-react
 
+## 3.0.0-alpha.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @mrktps/eureka@3.0.0-alpha.3
+  - @mrktps/eureka-core@3.0.0-alpha.3
+
 ## 3.0.0-alpha.2
 
 ### Patch Changes
