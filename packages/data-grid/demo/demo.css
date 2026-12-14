@@ -6,3 +6,4 @@ body { font-family: system-ui, sans-serif; margin: 1rem 2rem; line-height: 1.4; 
 .demo--frame main { flex: 1 1 auto; min-block-size: 0; display: flex; flex-direction: column; }
 .demo--frame main > :not(a11y-table, .a11y-table--frame) { flex: 0 0 auto; }
 .demo-two { display: grid; gap: 2rem; }
+.demo-bulk { display: inline-flex; gap: .75rem; align-items: center; margin-block: .75rem; }

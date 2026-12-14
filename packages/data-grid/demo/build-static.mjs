@@ -23,7 +23,8 @@ const PAGES = [
   ['redacted', 'grid', 'redacted=1', 'A redacted column'],
   ['tanstack', 'table', 'engine=tanstack', 'The TanStack engine'],
   ['japanese', 'grid', 'ja=1', 'Japanese names'],
-  ['cells', 'grid', 'cells=1', 'Link, date-time and action cells']
+  ['cells', 'grid', 'cells=1', 'Link, date-time and action cells'],
+  ['select', 'grid', 'select=1&cells=1', 'A selection column']
 ];
 
 export function buildStatic(out = path.join(pkg, 'dist-static')) {
@@ -93,6 +94,7 @@ function landing() {
 <li><a href="redacted/">A redacted column</a>: the account number stays on the server; the cells show “Ending 1234” and nothing can sort, search, group, facet or edit it.</li>
 <li><a href="japanese/">Japanese names</a>: kanji with the kana reading as ruby, <a href="japanese/?sort=name_ja">sorted by the reading</a> rather than by code point, searched by the hidden reading (try <a href="japanese/?q=やまだ">やまだ</a> or <a href="japanese/?q=yamada">yamada</a>), <a href="japanese/?g=name_ja&amp;sort=name_ja">grouped by name</a>, every cell in its own <code>lang</code>.</li>
 <li><a href="cells/">Link, date-time and action cells</a>: an order number that links to its order, the last order shown in Los Angeles time as a <code>&lt;time&gt;</code> and filtered by a date-time range, and each row's actions as small forms that work without script. In grid mode, Enter on an actions cell reaches its buttons and the arrow keys move between them.</li>
+<li><a href="select/">A selection column</a>: a checkbox in every row that belongs to the “Archive selected” form after the table, so a bulk action submits the chosen rows without script; enhanced, Space checks the row and a row selected then filtered out is still submitted.</li>
 <li><a href="two/">Two grids on one page</a>: each with a <code>name</code>, so control ids and query parameters stay apart in one URL.</li>
 <li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/jpdevries/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
 </ul>

@@ -1,10 +1,13 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
 import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, formatCell, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleExpanded } from './data.js';
-import type { Action, Column, Facet, Query, QueryDefaults, Row, View } from './types.js';
+import type { Action, Column, Facet, Query, QueryDefaults, Row, Selection, View } from './types.js';
 
-/** What a cell's markup depends on beyond the row and the column: the grid's own-tab setting (`name` is kept for hosts that pass it). */
-export interface CellOptions { newTabs?: boolean; name?: string }
+/**
+ * What a row's markup depends on beyond the row and the columns: the grid's own-tab setting, the selection column and
+ * which rows are selected (`selected` wins over `select.selected`; `name` is kept for hosts that pass it).
+ */
+export interface CellOptions { newTabs?: boolean; name?: string; select?: Selection; selected?: ReadonlySet<string> }
 /** The text inside a link that opens its own tab, visually hidden, so the link's name says what it does. */
 export const OWN_TAB_TEXT = ' (opens in its own tab)';
 
@@ -66,6 +69,8 @@ export interface TableOptions {
   tableClass?: string;
   /** The grid's name, for the link targets of a named grid. */
   name?: string;
+  /** The selection column (GRID-58), first in every row. */
+  select?: Selection;
 }
 
 export function countText(view: View, query: Query, count: number): string {
@@ -106,10 +111,24 @@ export function renderHeaderCell(column: Column, query: Query, href: (patch: Par
 
 /** The text that names a row inside an action's accessible name: the `context` column's cell, else the first drawn column's. */
 export function rowContext(row: Row, column: Column, columns: readonly Column[], locale = 'en-US'): string {
-  const c = (column.context && columns.find((x) => x.id === column.context)) || columns.find((x) => x !== column && !isActions(x) && !(x.hidden && !isRedacted(x)));
+  return contextText(row, column.context, columns, locale, column);
+}
+/** The text that names a row: the cell of the column `contextId` names, else of the first drawn column that is not `except` or an actions column. */
+export function contextText(row: Row, contextId: string | undefined, columns: readonly Column[], locale = 'en-US', except?: Column): string {
+  const c = (contextId && columns.find((x) => x.id === contextId)) || columns.find((x) => x !== except && !isActions(x) && !(x.hidden && !isRedacted(x)));
   if (!c) return '';
   return isRedacted(c) ? row.display?.[c.id] ?? '' : formatCell(c, row.cells[c.id] ?? null, locale);
 }
+/** The selection column's header: no `data-column` (it is no data column), its options as `data-select-*`, and a hidden "Select". */
+export function renderSelectHeader(select: Selection): string {
+  return `<th scope="col" class="a11y-table__select" data-select="${esc(select.name)}"${select.form ? ` data-select-form="${esc(select.form)}"` : ''}${select.context ? ` data-select-context="${esc(select.context)}"` : ''}><span class="visually-hidden">Select</span></th>`;
+}
+/** A data row's selection cell: a checkbox named for the host's form, valued with the row's id, labelled "Select {row}" through visually hidden text. */
+export function renderSelectCell(row: Row, columns: readonly Column[], select: Selection, checked: boolean, locale = 'en-US'): string {
+  const context = contextText(row, select.context, columns, locale) || row.id;
+  return `<td class="a11y-table__select"><label><input type="checkbox" name="${esc(select.name)}" value="${esc(row.id)}"${select.form ? ` form="${esc(select.form)}"` : ''}${checked ? ' checked' : ''}><span class="visually-hidden">Select ${esc(context)}</span></label></td>`;
+}
+const isSelected = (row: Row, o: CellOptions): boolean => (o.selected ? o.selected.has(row.id) : !!o.select?.selected?.includes(row.id));
 /** One action as a small form: hidden fields and a submit button named "Label row" ("Resolve EXC-0004") through visually hidden text. */
 const renderAction = (a: Action, context: string): string =>
   `<form method="${a.method === 'get' ? 'get' : 'post'}" action="${esc(a.action)}" class="a11y-table__action">${Object.entries(a.fields ?? {}).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}<button type="submit">${esc(a.label)}${context ? `<span class="visually-hidden"> ${esc(context)}</span>` : ''}</button></form>`;
@@ -170,8 +189,8 @@ export function formatAggregate(column: Column, value: Row['cells'][string], loc
   return formatCell(column, value, locale);
 }
 
-/** A group row: the first cell holds the toggle and the count, the grouping columns their value, the rest their aggregate. */
-export function renderGroupRow(row: Row, columns: readonly Column[], index: number | null, locale: string, g: GroupRender): string {
+/** A group row: the first cell holds the toggle and the count, the grouping columns their value, the rest their aggregate; a selection column's cell is empty. */
+export function renderGroupRow(row: Row, columns: readonly Column[], index: number | null, locale: string, g: GroupRender, o: CellOptions = {}): string {
   const { group } = row;
   if (!group) return '';
   const ai = index === null ? '' : ` aria-rowindex="${index + 2}"`;
@@ -196,22 +215,24 @@ export function renderGroupRow(row: Row, columns: readonly Column[], index: numb
     const raw = c.type !== 'text' && c.type !== 'link' ? ` data-value="${esc(v)}"` : '';
     return `<td data-column="${esc(c.id)}"${raw}>${esc(formatAggregate(c, v, locale))}</td>`;
   }).join('');
-  return `<tr data-id="${esc(row.id)}" data-group data-expanded="${group.expanded}"${treeAttrs(row, g.treegrid)}${g.treegrid ? ` aria-expanded="${group.expanded}"` : ''} class="a11y-table__group"${ai}>${cells}</tr>`;
+  const select = o.select ? '<td class="a11y-table__select"></td>' : '';
+  return `<tr data-id="${esc(row.id)}" data-group data-expanded="${group.expanded}"${treeAttrs(row, g.treegrid)}${g.treegrid ? ` aria-expanded="${group.expanded}"` : ''} class="a11y-table__group"${ai}>${select}${cells}</tr>`;
 }
 
 /** `index` is the row's 0-based position in the whole visible set; pass it when the table shows one page of more. */
 export function renderRow(row: Row, columns: readonly Column[], index: number | null, locale = 'en-US', group?: GroupRender, o: CellOptions = {}): string {
-  if (row.group && group) return renderGroupRow(row, columns, index, locale, group);
+  if (row.group && group) return renderGroupRow(row, columns, index, locale, group, o);
   const ai = index === null ? '' : ` aria-rowindex="${index + 2}"`;
-  return `<tr data-id="${esc(row.id)}"${treeAttrs(row, group?.treegrid)}${ai}>${columns.map((c) => renderCell(row, c, locale, columns, o)).join('')}</tr>`;
+  const select = o.select ? renderSelectCell(row, columns, o.select, isSelected(row, o), locale) : '';
+  return `<tr data-id="${esc(row.id)}"${treeAttrs(row, group?.treegrid)}${ai}>${select}${columns.map((c) => renderCell(row, c, locale, columns, o)).join('')}</tr>`;
 }
 
 export function renderTable(o: TableOptions): string {
   const paged = o.view.visible > o.view.rows.length;
   const rowcount = paged ? ` aria-rowcount="${o.view.visible + 1}"` : '';
-  const head = `<thead><tr>${o.columns.map((c) => renderHeaderCell(c, o.query, o.href)).join('')}</tr></thead>`;
+  const head = `<thead><tr>${o.select ? renderSelectHeader(o.select) : ''}${o.columns.map((c) => renderHeaderCell(c, o.query, o.href)).join('')}</tr></thead>`;
   const g: GroupRender = { control: 'link', query: o.query, groupKeys: o.view.groupKeys ?? [], href: o.href };
-  const cells: CellOptions = { newTabs: o.query.newTabs, name: o.name };
+  const cells: CellOptions = { newTabs: o.query.newTabs, name: o.name, ...(o.select ? { select: o.select, selected: new Set(o.select.selected) } : {}) };
   const body = `<tbody>${o.view.rows.map((r, i) => renderRow(r, o.columns, paged ? o.view.start + i : null, o.locale, g, cells)).join('\n')}</tbody>`;
   const cls = ['a11y-table__table', o.tableClass].filter(Boolean).join(' ');
   return `<table class="${cls}"${rowcount}><caption>${esc(o.title)} <span class="a11y-table__summary">(${esc(countText(o.view, o.query, o.count))})</span></caption>${head}${body}</table>`;

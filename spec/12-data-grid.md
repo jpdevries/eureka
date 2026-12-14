@@ -17,7 +17,7 @@ enabled.
 
 Requirement ids are `GRID-nn`. Ranges: 01–09 levels, 10–29 the HTML
 contract, 30–39 the URL protocol, 40–44 rows and views as JSON, 45–49
-redaction, 50–59 cell types, 60–69 the enhanced behaviour, 70–79 grid
+redaction, 50–59 cell types and the selection column, 60–69 the enhanced behaviour, 70–79 grid
 mode, 80–84 languages, 90–94 theming.
 
 ## 1. Levels
@@ -55,7 +55,9 @@ attributes listed here, which are the contract.
   with `data-column="{id}"` and `data-type` in `text | number | date |
   datetime | link | actions | redacted` (`text` MAY be omitted on the
   type but MUST NOT be omitted on the attribute). The header's text
-  content, outside any control, is the column's label.
+  content, outside any control, is the column's label. The selection
+  column's header (GRID-58) is not a column: it carries `data-select`
+  and no `data-column`.
 - **GRID-12** A header cell declares what the column can do through
   boolean `data-*` attributes: `data-sortable`, `data-editable`,
   `data-groupable`; and through valued ones: `data-aggregate` (`count |
@@ -73,7 +75,8 @@ attributes listed here, which are the contract.
   hidden) has no sort control.
 - **GRID-14** Every body row is a `<tr data-id="{row id}">`; every body
   cell is a `<td data-column="{id}">` in header order, one per drawn
-  column. Row ids are unique within the table.
+  column, after the selection cell when the table has one (GRID-58).
+  Row ids are unique within the table.
 - **GRID-15** A `number`, `date` or `datetime` cell carries the machine
   value in `data-value` (a number; `YYYY-MM-DD`; an ISO instant) and the
   formatted value as its text. A `date` or `datetime` cell's text is
@@ -86,8 +89,8 @@ attributes listed here, which are the contract.
   that holds every row carries neither.
 - **GRID-17** A grouped table's group rows are `<tr data-id="{group
   key}" data-group data-expanded="true|false" data-depth="{0..}">` with
-  the class `a11y-table__group`. Their first drawn cell is a `<th
-  scope="row">` holding the toggle control (a link at Level 0, with
+  the class `a11y-table__group`. Their first drawn data cell (after an
+  empty selection cell, GRID-58) is a `<th scope="row">` holding the toggle control (a link at Level 0, with
   `aria-expanded`; a button when enhanced) whose text is the group's
   value (or "(blank)"), followed by a `.a11y-table__count` with "{n}
   rows". The grouping columns show their value down to the row's own
@@ -244,7 +247,7 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-49** There is no client-side reveal. Display text SHOULD be
   words ("Ending 4821", "Hidden"), not symbol characters.
 
-## 6. Cell types
+## 6. Cell types and the selection column
 
 - **GRID-50** `date` is a calendar day, `YYYY-MM-DD`, formatted for the
   locale with no time and no zone, compared as a day.
@@ -291,6 +294,27 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   form dispatches a cancelable `a11y-table-action` event (`{ rowId,
   columnId, label, action, method, fields }`); the form submits unless
   the host cancels the event.
+- **GRID-58** A table MAY have a selection column, first in every row,
+  so rows can be chosen and submitted with a host's form at Level 0. Its
+  header is `<th scope="col" class="a11y-table__select"
+  data-select="{name}">` with no `data-column`, carrying
+  `data-select-form="{form id}"` and `data-select-context="{column id}"`
+  when those are set, and the visually hidden text "Select". Every data
+  row starts with `<td class="a11y-table__select">` holding a `<label>`
+  around `<input type="checkbox" name="{name}" value="{row id}">` (with
+  `form="{form id}"` when set, `checked` when the row is rendered
+  selected) and the visually hidden text "Select {row}", the row named by
+  the context column's text, else the first drawn column's, else its id.
+  A group row's selection cell is empty. The selection column is never
+  sorted, searched, grouped or faceted. Enhanced, the checked boxes are
+  the element's selection at hydration; the selection and the boxes stay
+  one thing (Space and a modified click check or uncheck the box, a box
+  changed by hand selects or deselects the row, `a11y-table-select` fires
+  either way); the column implies `selectable` and `multiselect`
+  (GRID-67, GRID-70); and on the host form's `formdata` the element adds
+  every selected row id whose checkbox is not in the document, so a row
+  selected and then filtered or paged out is still submitted. Without
+  script a selection does not outlive the page.
 
 ## 7. The enhanced behaviour
 
@@ -342,9 +366,9 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   is repainted in its existing node.
 - **GRID-67** Attributes: `name` (GRID-33), `page-size`, `count`, `src`,
   `engine`, `locale` (default: the document's `lang`), `time-zone`,
-  `interactive`, `editable`, `selectable`, `multiselect`, `page-step`,
-  `frame`, `new-tabs` (GRID-57), `windowing` (GRID-69). `interactive` MAY
-  change at runtime.
+  `interactive`, `editable`, `selectable`, `multiselect` (both implied by
+  a selection column, GRID-58), `page-step`, `frame`, `new-tabs`
+  (GRID-57), `windowing` (GRID-69). `interactive` MAY change at runtime.
 - **GRID-69** With `windowing` (a threshold, default 300), a view with
   more rows than the threshold is windowed after the media browser's
   10 PERF-12b..d: the rows are cut into fixed blocks, the DOM holds the
@@ -376,10 +400,12 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-72** Keys on a cell: the arrow keys move between cells; Home and
   End to the first and last cell of the row, with Control of the grid;
   Page Up and Page Down move `page-step` rows (default 10); on a group
-  row's first cell Right Arrow expands a collapsed group and Left Arrow
-  collapses an expanded one, and on the first cell of a row inside a
-  group Left Arrow moves to its group; Space toggles a group row or, with
-  `selectable`, selects or deselects a data row (`aria-selected`); Enter
+  row's toggle cell (its first data cell) Right Arrow expands a collapsed
+  group and Left Arrow collapses an expanded one, and on the first data
+  cell of a row inside a group, or its selection cell, Left Arrow moves
+  to its group; Space toggles a group row or, with `selectable` or a
+  selection column, selects or deselects a data row (`aria-selected`,
+  and its checkbox, GRID-58); Enter
   on a cell with one button presses it, on a cell with a link or with
   several controls focuses the first, and inside a cell with several
   controls Right and Left Arrow move between them and Escape returns to

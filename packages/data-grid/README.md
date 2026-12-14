@@ -164,7 +164,9 @@ The element reads its configuration from the table the server rendered; there is
 | `<th>` | `data-time-zone` | A `datetime` column's IANA zone; the server's renderer always writes one (UTC unless the column says otherwise) |
 | `<th>` | `data-context` | An `actions` column: the column whose text names the row inside each action's accessible name |
 | `<th>` | `data-new-tab` | A `link` column fixed to open a tab per destination (`true`), a fresh tab every time (`blank`) or never (`false`); absent, the column follows the grid's setting (see [Links in their own tab](#links-in-their-own-tab)) |
+| `<th>` | `data-select` | The selection column's header, first in the row (no `data-column`): the checkboxes' name, with `data-select-form` (the host form's id) and `data-select-context` (the column that names the row); see [Selecting rows for a bulk action](#selecting-rows-for-a-bulk-action) |
 | `<tr>` | `data-id` | The row's id |
+| `<td>` | `.a11y-table__select` | A row's selection cell: `<input type="checkbox" name value="{row id}" form>` in a `<label>` whose hidden text is "Select {row}"; empty on a group row |
 | `<td>` | `data-value` | The raw value of a number, date or datetime cell; the text content is the formatted value, inside `<time datetime>` for the temporal types |
 | `<td>` | `<a href>` | A `link` cell: the text is the value, the href is `row.links[columnId]` |
 | `<td>` | `form.a11y-table__action` | An `actions` cell: one small form per action, hidden fields and a submit button |
@@ -189,7 +191,7 @@ creates the live region itself.
 | `new-tabs` | The own-tab setting's default: present, links of `link` columns that follow the setting open their own tab unless the URL says `tabs=0`. The server renders with the same default |
 | `interactive` | Grid mode: `role="grid"` and the key map below. Can be toggled at runtime |
 | `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
-| `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`) |
+| `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`). A [selection column](#selecting-rows-for-a-bulk-action) implies both |
 | `page-step` | Rows moved by Page Up and Page Down in grid mode (default 10) |
 | `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Without the element, the same layout is `.a11y-table--frame` on a wrapper |
 | `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM |
@@ -398,6 +400,34 @@ grid.addEventListener('a11y-table-action', async (e) => {
 call `refresh()` after it. A redacted column's value stays on the server either way: the dialog fetches it from
 there if it needs it, and hands back only the `display` text.
 
+### Selecting rows for a bulk action
+
+Grid mode's selection (Space, `aria-selected`, the `a11y-table-select` event) lives in script. A bulk action that
+must also work at Level 0 (choose rows, submit one form) uses the selection column instead: `renderTable` takes
+`select`, and every data row starts with a checkbox that belongs to your form:
+
+```js
+renderTable({ ..., select: { name: 'id', form: 'bulk', context: 'order' } });
+```
+
+```html
+<a11y-table>…<table>…<tr data-id="r12"><td class="a11y-table__select"><label><input type="checkbox" name="id" value="r12" form="bulk"><span class="visually-hidden">Select EXC-0012</span></label></td>…</tr>…</table>…</a11y-table>
+<form id="bulk" method="post" action="/orders/archive"><button>Archive selected</button></form>
+```
+
+`name` is the checkboxes' name and each value is its row's id, so the form posts `id=r12&id=r40`. `form` is your
+form's id when the table is not inside it. `context` names the column whose text names the row in the checkbox's
+accessible name ("Select EXC-0012"; the first drawn column otherwise). `selected` lists the ids to render checked,
+for a page shown again after a failed submission. The header is a `<th data-select>` with no `data-column`: it is
+not a data column, and the group-by, facet and search controls never offer it.
+
+Enhanced, the column and the element's selection are one thing: the checked boxes are the selection at hydration,
+Space in grid mode checks or unchecks the box, a box changed by hand selects or deselects the row, and
+`a11y-table-select` fires either way. The column implies `selectable` and `multiselect`. A row selected and then
+filtered or paged out has no checkbox in the document, so the element adds it to your form's data on submission
+(the `formdata` event); the selection the element reports and the one the form submits are always the same.
+Without script, a selection does not survive a page change, since each page is a new GET.
+
 ## Redacted columns
 
 `<th data-column="account" data-type="redacted">` marks a display-only column: an account number, a national or tax
@@ -438,7 +468,7 @@ Grid mode (`interactive`) is one tab stop:
 | Page Up, Page Down | Move `page-step` rows |
 | Enter, F2, or typing | Edit the cell (`editable` and a `data-editable` column); Enter in a cell with a control activates it |
 | Escape | Leave the edit (cancelled) and return to the cell; Enter commits, Tab commits and leaves the grid |
-| Space | Select or deselect the row (`selectable`); on a group row, toggle it |
+| Space | Select or deselect the row (`selectable`, or a selection column, whose checkbox follows); on a group row, toggle it |
 | Right Arrow, Left Arrow on a group row | Expand, collapse; Left Arrow on a row inside a group moves to its group |
 
 A visually hidden help text, referenced by `aria-describedby`, says the same in words. Clicking a row with Shift,

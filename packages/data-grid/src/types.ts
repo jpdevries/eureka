@@ -42,6 +42,20 @@ export interface Column {
   newTab?: boolean | 'blank';
 }
 export type Cell = string | number | null;
+/**
+ * The selection column (GRID-58): a checkbox in every data row, first in the row, so rows can be chosen and submitted
+ * with a host's form at Level 0; enhanced, the element keeps its selection and the checkboxes the same thing.
+ */
+export interface Selection {
+  /** The checkboxes' `name`; each one's value is its row's id. */
+  name: string;
+  /** The id of the host's form the checkboxes belong to (`form="…"`), when the table is not inside it. */
+  form?: string;
+  /** The column whose text names the row in each checkbox's accessible name ("Select EXC-0004"). Default: the first drawn column. */
+  context?: string;
+  /** The row ids rendered checked (a page re-rendered after a failed submission). */
+  selected?: readonly string[];
+}
 /** One action in an `actions` cell: a small form. `action` is its URL; `fields` travel as hidden inputs. POST works without script. */
 export interface Action { label: string; action: string; method?: 'get' | 'post'; fields?: Record<string, string> }
 

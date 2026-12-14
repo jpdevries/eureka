@@ -50,9 +50,14 @@
 .a11y-table__groupcell [aria-expanded="true"]::before { rotate: 90deg; }
 .a11y-table__groupcell a[aria-expanded] { text-decoration: underline; color: inherit; }
 .a11y-table__count { font-weight: 400; opacity: .8; }
-.a11y-table__table tr[data-depth="1"] > :first-child { padding-inline-start: calc(var(--_a11y-pad-i) + 1.4rem); }
-.a11y-table__table tr[data-depth="2"] > :first-child { padding-inline-start: calc(var(--_a11y-pad-i) + 2.8rem); }
-.a11y-table__table tr[data-depth="3"] > :first-child { padding-inline-start: calc(var(--_a11y-pad-i) + 4.2rem); }
+/* the indentation lands on the first data cell: after the selection cell when there is one */
+.a11y-table__table tr[data-depth="1"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 1.4rem); }
+.a11y-table__table tr[data-depth="2"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 2.8rem); }
+.a11y-table__table tr[data-depth="3"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 4.2rem); }
+/* the selection column (GRID-58): a checkbox per row that belongs to the host's form; the label's hidden text names the row */
+.a11y-table__table .a11y-table__select { inline-size: 1%; text-align: center; white-space: nowrap; }
+.a11y-table__select label { display: inline-block; cursor: pointer; }
+.a11y-table__select input { margin: 0; vertical-align: middle; }
 .a11y-table__table th button:focus-visible, .a11y-table__table th a:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
 .a11y-table__table th[aria-sort="ascending"] button::after, .a11y-table__table th[aria-sort="ascending"] a::after { content: " ▲"; }
 .a11y-table__table th[aria-sort="descending"] button::after, .a11y-table__table th[aria-sort="descending"] a::after { content: " ▼"; }
