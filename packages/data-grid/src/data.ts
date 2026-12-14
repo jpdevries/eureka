@@ -51,13 +51,18 @@ export const CELL_COLUMNS: readonly Column[] = [
   { id: 'when', label: 'Last order', type: 'datetime', sortable: true, aggregate: 'max', facet: 'range', timeZone: 'America/Los_Angeles' },
   { id: 'act', label: 'Actions', type: 'actions', sortable: false, context: 'order' }
 ];
-const ACTIONS_BY_STATUS: Record<string, Array<[string, string]>> = { active: [['Pause', 'pause']], paused: [['Resume', 'resume'], ['Close', 'close']], closed: [['Reopen', 'reopen']] };
+/** The demo's actions by status: a label, a verb, and the shortcut, primary and dangerous flags (GRID-56c). */
+const ACTIONS_BY_STATUS: Record<string, Array<[string, string, Partial<Action>]>> = {
+  active: [['Pause', 'pause', { keys: ['Alt+Shift+P'], primary: true }]],
+  paused: [['Resume', 'resume', { keys: ['Alt+Shift+P'], primary: true }], ['Close', 'close', { keys: ['Alt+Shift+X'], dangerous: true }]],
+  closed: [['Reopen', 'reopen', { keys: ['Alt+Shift+O'], primary: true }]]
+};
 export function withCells(rows: readonly Row[], target: { action: string; method?: 'get' | 'post' } = { action: '/actions/', method: 'post' }): Row[] {
   const rnd = prng(7);
   return rows.map((r, i) => {
     const order = `EXC-${String(i + 1).padStart(4, '0')}`;
     const when = new Date(Date.UTC(2026, 0, 1) + Math.floor(rnd() * 300 * 86400000)).toISOString();
-    const actions: Action[] = (ACTIONS_BY_STATUS[String(r.cells.status)] ?? []).map(([label, verb]) => ({ label, action: target.action, method: target.method ?? 'post', fields: { id: r.id, do: verb } }));
+    const actions: Action[] = (ACTIONS_BY_STATUS[String(r.cells.status)] ?? []).map(([label, verb, more]) => ({ label, action: target.action, method: target.method ?? 'post', fields: { id: r.id, do: verb }, ...more }));
     return { ...r, cells: { ...r.cells, order, when, act: null }, links: { ...r.links, order: `/orders/${order.toLowerCase()}/` }, actions: { ...r.actions, act: actions } };
   });
 }

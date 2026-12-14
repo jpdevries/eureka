@@ -6,7 +6,7 @@ import { test, expect, ready, afterView, violations, ENGINES } from './helpers.m
 const whenValues = (page) => page.locator('tbody td[data-column="when"]').evaluateAll((tds) => tds.map((td) => td.dataset.value));
 /** The wall-clock month of an instant in Los Angeles. */
 const laMonth = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit' }).format(new Date(iso));
-const focusedName = (page) => page.evaluate(() => { const a = document.activeElement; return `${a.tagName.toLowerCase()}:${a.textContent.trim()}`; });
+const focusedName = (page) => page.evaluate(() => { const a = document.activeElement.cloneNode(true); a.querySelectorAll('kbd, [aria-hidden="true"]').forEach((k) => k.remove()); return `${a.tagName.toLowerCase()}:${a.textContent.trim()}`; }); // the shortcut hint and the menu glyph are not part of the name
 
 test.describe('without script', () => {
   test.beforeEach(({ javaScriptEnabled }) => test.skip(javaScriptEnabled, 'the no-JS project'));
@@ -78,8 +78,9 @@ test.describe('enhanced', () => {
     await two.focus();
     await page.keyboard.press('Enter'); expect(await focusedName(page)).toMatch(/^button:Resume EXC-\d{4}$/);
     await page.keyboard.press('ArrowRight'); expect(await focusedName(page)).toMatch(/^button:Close EXC-\d{4}$/);
-    await page.keyboard.press('ArrowRight'); expect(await focusedName(page)).toMatch(/^button:Close/); // no further control: stays
-    await page.keyboard.press('ArrowLeft'); expect(await focusedName(page)).toMatch(/^button:Resume/);
+    await page.keyboard.press('ArrowRight'); expect(await focusedName(page)).toMatch(/^button:Actions for EXC-\d{4}$/); // the menu button comes last (GRID-56a)
+    await page.keyboard.press('ArrowRight'); expect(await focusedName(page)).toMatch(/^button:Actions for/); // no further control: stays
+    await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); expect(await focusedName(page)).toMatch(/^button:Resume/);
     await page.keyboard.press('Escape'); expect(await page.evaluate(() => document.activeElement.tagName)).toBe('TD');
     const link = page.locator('td[data-column="order"]').first();
     await link.focus(); await page.keyboard.press('Enter'); expect(await focusedName(page)).toMatch(/^a:EXC-\d{4}$/); // a link is focused, not followed
@@ -89,7 +90,7 @@ test.describe('enhanced', () => {
     const one = page.locator('td.a11y-table__actions').filter({ hasNot: page.locator('form:nth-child(2)') }).first();
     const id = await one.locator('input[name="id"]').inputValue();
     await one.focus(); await page.keyboard.press('Enter');
-    expect(await page.evaluate(() => window.__actions)).toEqual([{ rowId: id, columnId: 'act', label: expect.stringMatching(/^(Pause|Reopen)$/), action: '/actions/', method: 'post', fields: { id, do: expect.stringMatching(/^(pause|reopen)$/) } }]);
+    expect(await page.evaluate(() => window.__actions)).toEqual([{ rowId: id, columnId: 'act', label: expect.stringMatching(/^(Pause|Reopen)$/), action: '/actions/', method: 'post', fields: { id, do: expect.stringMatching(/^(pause|reopen)$/) }, keys: [expect.stringMatching(/^Alt\+Shift\+[PO]$/)], primary: true }]);
     expect(await page.evaluate(() => location.pathname)).toBe('/grid/');
     expect(await page.evaluate(() => document.activeElement.closest('td') !== null)).toBe(true);
   });
@@ -152,7 +153,7 @@ test.describe('a host edits a row in its own dialog', () => {
     await expect(tr.locator('td[data-column="order"] a')).toHaveAttribute('href', '/orders/edited/');
     await expect(tr.locator('td[data-column="account"]')).toHaveText('Ending 9999');
     expect(await page.content()).not.toContain('SENTINEL-LEAK');
-    const button = tr.locator('td[data-column="act"] button');
+    const button = tr.locator('td[data-column="act"] form button'); // the action's own button, not the menu button after it
     await expect(button).toHaveCount(1);
     await expect(button).toHaveAccessibleName(/^Reopen EXC-\d{4}$/);
     await expect(button).toHaveAttribute('tabindex', '-1'); // grid mode: still one tab stop

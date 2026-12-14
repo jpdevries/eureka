@@ -175,6 +175,55 @@ test('GRID-53,55,56 links and action forms survive a redraw; submitting dispatch
   }
 });
 
+test('GRID-56a,56b,56c row actions, where the page has them: a toolbar per row with one tab stop in table mode, a menu button, one popover menu that returns focus, shortcuts declared on the controls', async ({ page }) => {
+  const cols = await columns(page);
+  const actions = cols.filter((c) => c.type === 'actions');
+  test.skip(!actions.length, 'no actions column on this page');
+  const grid = (await table(page).getAttribute('role')) !== null;
+  const name = await gridName(page);
+  const td = table(page).locator(`tbody td[data-column="${actions[0].id}"]`).filter({ has: page.locator('form.a11y-table__action') }).first();
+  test.skip((await td.count()) === 0, 'no row with actions on this page');
+  const bar = td.getByRole('toolbar');
+  await expect(bar).toHaveAttribute('aria-label', /^Actions for /);
+  const forms = bar.locator('form.a11y-table__action');
+  expect(await forms.count()).toBeGreaterThan(0);
+  const mb = bar.locator('button.a11y-table__menubutton');
+  await expect(mb).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(mb).toHaveAttribute('aria-expanded', 'false');
+  await expect(mb).toHaveAccessibleName(/^Actions for /);
+  const controls = bar.locator('button, a[href]');
+  const stops = await controls.evaluateAll((els) => els.filter((e) => e.tabIndex === 0).length);
+  expect(stops).toBe(grid ? 0 : 1); // one tab stop per toolbar in table mode; none in grid mode (GRID-71)
+  for (const f of await forms.all()) {
+    const keys = await f.getAttribute('data-keys');
+    if (keys) { await expect(f.locator('button')).toHaveAttribute('aria-keyshortcuts', keys.trim().split(/\s+/).join(' ')); await expect(f.locator('button kbd')).toHaveAttribute('aria-hidden', 'true'); }
+  }
+  // the menu button opens one menu for the grid, Escape closes it and focus comes back to the button
+  await td.hover();
+  await mb.click();
+  const menu = page.locator(`#${name ? `${name}-` : 'a11y-table-'}menu`);
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveAttribute('role', 'menu');
+  await expect(menu).toHaveAttribute('popover', 'manual');
+  await expect(menu).toHaveAttribute('aria-label', /^Actions for /);
+  await expect(mb).toHaveAttribute('aria-expanded', 'true');
+  const items = menu.getByRole('menuitem');
+  expect(await items.count()).toBe(await forms.count());
+  await expect(items.first()).toBeFocused();
+  await expect(items.first()).toHaveAttribute('tabindex', '-1');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(mb).toBeFocused();
+  await expect(mb).toHaveAttribute('aria-expanded', 'false');
+  // a menu item runs the action through its form: the event fires, cancelled here
+  await page.evaluate(() => { window.__menuActions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__menuActions.push(e.detail.label); e.preventDefault(); }); });
+  await td.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await items.first().click();
+  await expect(menu).toBeHidden();
+  expect(await page.evaluate(() => window.__menuActions)).toHaveLength(1);
+});
+
 test('GRID-68 updateRow repaints a row in place and tells the engine; refresh runs the query again', async ({ page }) => {
   const cols = await columns(page);
   const name = await gridName(page);

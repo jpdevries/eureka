@@ -57,7 +57,18 @@ export interface Selection {
   selected?: readonly string[];
 }
 /** One action in an `actions` cell: a small form. `action` is its URL; `fields` travel as hidden inputs. POST works without script. */
-export interface Action { label: string; action: string; method?: 'get' | 'post'; fields?: Record<string, string> }
+export interface Action {
+  label: string;
+  action: string;
+  method?: 'get' | 'post';
+  fields?: Record<string, string>;
+  /** Keyboard shortcuts that run the action while focus is in its row, as chords ("Alt+Shift+P"; GRID-56c). */
+  keys?: string[];
+  /** The row's primary action: Enter on the row in grid mode and a double click run it (GRID-56c). */
+  primary?: boolean;
+  /** A destructive action: its control carries the class `dangerous` and the danger colour. */
+  dangerous?: boolean;
+}
 
 /** A group row's identity: the group key path, the column grouped on and its value. */
 export interface GroupInfo { key: string; columnId: string; value: Cell; count: number; expanded: boolean }
