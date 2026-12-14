@@ -30,6 +30,8 @@ export interface WebDavSourceOptions {
    */
   nextcloudPreviews?: boolean | string;
   readOnly?: boolean;
+  /** The file types uploads may have (`.csv`, `text/csv`, `image/*`); absent, anything. */
+  accept?: string[];
   capabilities?: SourceCapabilities;
   /** Read EXIF GPS from the 64 KB image probe and expose `location` (01 CON-05). Off by default. */
   location?: boolean;

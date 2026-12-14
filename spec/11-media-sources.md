@@ -158,6 +158,12 @@ Everything below holds for every driver.
   source list, and with it the controls, reflect what the credentials can
   do; the handler refuses a declared-unavailable mutation with 403 and a
   message naming the source and the action, without asking the backend.
+- **MS-09a** A source MAY carry `accept`, the file types it takes on
+  upload as an `accept` attribute lists them (`.csv`, `text/csv`,
+  `image/*`). Clients write it to the upload input; the handler refuses
+  an upload with a file outside it with 415 before storing any of that
+  request, matching by extension, by the declared type, or by the type
+  the extension is known for.
 - **MS-08** Backend failures surface as errors with an HTTP `status`
   (400s for the client's mistakes, 502 for a provider that misbehaved,
   403 for refused credentials) and a message that does not include the

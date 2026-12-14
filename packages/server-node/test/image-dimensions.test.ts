@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { readImageDimensions, dimensionsOf, isTiff, isHeif, heifDimensions, readPageCount } from '../src/image-dimensions.js';
+import { readImageDimensions, dimensionsOf, isTiff, isHeif, isUnbounded, heifDimensions, readPageCount } from '../src/image-dimensions.js';
 
 /** A TIFF whose only IFD carries ImageWidth/ImageLength and sits at `ifdOffset`, padded to `total` bytes. */
 function tiff({ le = true, big = false, ifdOffset, w, h, total }: { le?: boolean; big?: boolean; ifdOffset: number; w: number; h: number; total: number }): Buffer {
@@ -27,6 +27,16 @@ describe('image dimensions from file heads (11 MS-74)', () => {
     const calls: Array<[number, number]> = [];
     expect(await readImageDimensions(PNG.subarray(0, 33), reader(PNG, calls), PNG.length)).toEqual([1, 1]);
     expect(calls).toEqual([]);
+  });
+  it('never runs the ICNS, JPEG XL or HEIF parsers of image-size, whose loops crafted bytes can keep alive', () => {
+    const icns = Buffer.concat([Buffer.from('icns'), Buffer.from([0, 0, 0, 0x10, 0x69, 0x63, 0x30, 0x38, 0, 0, 0, 8])]); // a header image-size would otherwise walk
+    const jxl = Buffer.concat([Buffer.from([0xff, 0x0a]), Buffer.alloc(64, 0xff)]);
+    const container = Buffer.concat([Buffer.from([0, 0, 0, 12]), Buffer.from('JXL '), Buffer.alloc(32)]);
+    expect(isUnbounded(icns)).toBe(true); expect(isUnbounded(jxl)).toBe(true); expect(isUnbounded(container)).toBe(true); expect(isUnbounded(PNG)).toBe(false);
+    const t0 = performance.now();
+    expect(dimensionsOf(icns)).toBeNull(); expect(dimensionsOf(jxl)).toBeNull(); expect(dimensionsOf(container)).toBeNull();
+    expect(performance.now() - t0).toBeLessThan(200);
+    expect(dimensionsOf(PNG)).toEqual([1, 1]); // the others still read
   });
   it('follows a TIFF directory placed at the end of the file with one ranged read', async () => {
     const full = tiff({ ifdOffset: 180_000, w: 4000, h: 3000, total: 180_100 });
@@ -62,14 +72,14 @@ describe('more heads (11 MS-76)', () => {
   it('reads a HEIC through its clean aperture, not the padded coded size image-size reports', async () => {
     const heic = fixture('photo.heic'); // 48×32 encoded by libheif: ispe says 64×64, clap crops it
     expect(isHeif(heic)).toBe(true);
-    expect(dimensionsOf(heic)).toEqual([64, 64]);
+    expect(dimensionsOf(heic)).toBeNull(); // image-size never sees a HEIF (its parser is one of the unbounded ones); ours reads it
     expect(heifDimensions(heic)).toEqual([48, 32]);
     expect(await readImageDimensions(heic)).toEqual([48, 32]);
     expect(heifDimensions(heic.subarray(0, 40))).toBeNull(); // meta not within the bytes
   });
-  it('reads JPEG 2000 and JPEG XL heads from the first bytes', async () => {
+  it('reads JPEG 2000 heads from the first bytes; JPEG XL gets no dimensions since its parser is unbounded', async () => {
     expect(await readImageDimensions(fixture('map.jp2'))).toEqual([36, 24]);
-    expect(await readImageDimensions(JXL)).toEqual([64, 48]);
+    expect(await readImageDimensions(JXL)).toBeNull();
   });
   it('counts the directories of a multi-page TIFF with one ranged read per page', async () => {
     const pages = fixture('pages.tif'); // three 40×30 pages
