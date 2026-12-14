@@ -14,8 +14,28 @@ export function esc(s: unknown): string {
 const nf = new Intl.NumberFormat('en-US');
 export const num = (n: number): string => nf.format(n);
 
-/** The search syntax in one sentence, shown under the filter and read as the input's description. */
-export const SEARCH_HINT = 'Words match anywhere; column:value narrows a column (status:active, amount:100..500, joined:2024); quotes group words; -column:value excludes.';
+/** The search syntax in one sentence, shown under the filter and read as the input's description; `examples` come from the grid's own columns. */
+export const searchHintText = (examples: readonly string[]): string => `Words match anywhere; column:value narrows a column${examples.length ? ` (${examples.join(', ')})` : ''}; quotes group words; -column:value excludes.`;
+/** The hint with the demo's examples, for pages that render no columns. */
+export const SEARCH_HINT = searchHintText(['status:active', 'amount:100..500', 'joined:2024']);
+const quoteValue = (v: string): string => (/\s/.test(v) ? `"${v}"` : v);
+/**
+ * Example terms for this grid's columns, so the hint never names a column the grid lacks: a `values` facet's first
+ * value, a number column's range (from its facet when computed, else a round one) and a date or datetime column's
+ * year, at most one of each.
+ */
+export function searchExamples(columns: readonly Column[], facets?: Record<string, Facet>): string[] {
+  const usable = columns.map(normalizeColumn).filter((c) => !isRedacted(c) && !isActions(c) && !c.hidden);
+  const out: string[] = [];
+  const values = usable.find((c) => c.facet === 'values');
+  if (values) { const f = facets?.[values.id]; const first = f?.kind === 'values' ? f.values.find(([v]) => v !== '')?.[0] : undefined; if (first !== undefined) out.push(`${values.id}:${quoteValue(first)}`); }
+  const number = usable.find((c) => c.type === 'number');
+  if (number) { const f = facets?.[number.id]; const lo = f?.kind === 'range' && typeof f.min === 'number' ? Math.floor(f.min) : null, hi = f?.kind === 'range' && typeof f.max === 'number' ? Math.ceil(f.max) : null; out.push(lo !== null && hi !== null && hi > lo ? `${number.id}:${lo}..${hi}` : `${number.id}:100..500`); }
+  const temporal = usable.find((c) => isTemporal(c));
+  if (temporal) { const f = facets?.[temporal.id]; const from = f?.kind === 'range' && f.min ? String(temporal.type === 'datetime' ? toWallTime(f.min, temporal.timeZone) : f.min).slice(0, 4) : ''; out.push(`${temporal.id}:${/^\d{4}$/.test(from) ? from : new Date().getUTCFullYear()}`); }
+  if (!out.length) { const text = usable.find((c) => c.type === 'text' || c.type === 'link'); if (text) out.push(`${text.id}:word`); }
+  return out;
+}
 
 /** A link to the same page with part of the query changed. Params outside the query protocol are kept. */
 export function linkTo(path: string, query: Query, patch: Partial<Query>, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults): string {
@@ -256,6 +276,8 @@ export interface FilterFormOptions {
   name?: string;
   /** The host's defaults for what the URL does not say (the own-tab setting), so the form writes only what differs. */
   defaults?: QueryDefaults;
+  /** The hint under the filter: your own sentence, `false` for none, or (default) the syntax with examples from the columns. */
+  hint?: string | false;
 }
 
 /** Does the grid offer the own-tab checkbox: when some link column follows the setting rather than fixing its own. */
@@ -271,11 +293,12 @@ export function renderFilterForm(query: Query, action: string, keep: URLSearchPa
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const facets = o.facets !== false;
   const tabs = o.columns && offersOwnTab(o.columns);
+  const hint = o.hint === false ? '' : o.hint ?? (o.columns ? searchHintText(searchExamples(o.columns, o.view?.facets)) : SEARCH_HINT);
   const controls = o.columns ? (tabs ? renderTabsControl(query, o.name) : '') + renderGroupControls(query, o.columns, 'link', o.href, o.name) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale, o.name) : '') : '';
   const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : []), ...(tabs ? ['tabs'] : [])] : ['q', 'page'];
   const id = idPrefix(o.name);
   const label = o.name ? ` aria-label="${esc(o.name)} filter"` : ''; // two named grids are two search landmarks, each named
-  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off" aria-describedby="${id}filter-hint"> <button type="submit">Filter</button></p><p class="a11y-table__hint" id="${id}filter-hint">${SEARCH_HINT}</p>${controls}</form>`;
+  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"${hint ? ` aria-describedby="${id}filter-hint"` : ''}> <button type="submit">Filter</button></p>${hint ? `<p class="a11y-table__hint" id="${id}filter-hint">${esc(hint)}</p>` : ''}${controls}</form>`;
 }
 
 export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults): string {

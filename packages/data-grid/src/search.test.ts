@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { ACCOUNT_COLUMN, CELL_COLUMNS, COLUMNS, generateRows, haystackOf, matchesSearch, matchesSearchField, parseSearch, redactRows, searchColumn, tokenize, withAccounts, withCells } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { TanStackEngine } from './engine-tanstack.js';
-import { SEARCH_HINT, renderFilterForm } from './render.js';
+import { SEARCH_HINT, renderFilterForm, searchExamples, searchHintText } from './render.js';
 import type { Column, Query } from './types.js';
 
 const columns: Column[] = [...CELL_COLUMNS, ...COLUMNS, ACCOUNT_COLUMN];
@@ -73,10 +73,30 @@ describe('through the engines', () => {
 });
 
 describe('the hint', () => {
+  const view = { rows: [], total: 0, visible: 0, pageCount: 1, page: 1, start: 0 };
   it('describes the input and is rendered under it, prefixed for a named grid', () => {
     const form = renderFilterForm(Q({}), '/p', undefined, { name: 'orders' });
     expect(form).toContain('aria-describedby="orders-filter-hint"');
-    expect(form).toContain(`<p class="a11y-table__hint" id="orders-filter-hint">${SEARCH_HINT}</p>`);
+    expect(form).toContain(`<p class="a11y-table__hint" id="orders-filter-hint">${SEARCH_HINT}</p>`); // no columns: the demo's examples
     expect(SEARCH_HINT).toContain('column:value');
+  });
+  it('names the grid\'s own columns, from the facets when they are computed', () => {
+    expect(searchExamples([col('name'), col('status'), col('amount'), col('joined')], { status: { kind: 'values', values: [['', 2], ['paused', 5], ['active', 9]] }, amount: { kind: 'range', min: 12.5, max: 987.1 }, joined: { kind: 'range', min: '2019-03-04', max: '2026-01-01' } })).toEqual(['status:paused', 'amount:12..988', 'joined:2019']);
+    expect(searchExamples(columns)).toEqual(['amount:100..500', `when:${new Date().getUTCFullYear()}`]); // no facet data: no values example, a round range, this year; the first columns of each kind
+    expect(searchExamples([col('city')], { city: { kind: 'values', values: [['New York', 3]] } })).toEqual(['city:"New York"']);
+    expect(searchExamples([col('name'), col('order')])).toEqual(['name:word']); // text only
+    expect(searchExamples([col('account'), col('act')])).toEqual([]); // nothing searchable by key
+    const ld: Column = { id: 'when', label: 'When', type: 'datetime', sortable: true, facet: 'range', timeZone: 'America/Los_Angeles' };
+    expect(searchExamples([ld], { when: { kind: 'range', min: '2026-01-01T03:00:00Z', max: '2026-06-01T00:00:00Z' } })).toEqual(['when:2025']); // the year in the column's zone
+    expect(searchHintText([])).toBe('Words match anywhere; column:value narrows a column; quotes group words; -column:value excludes.');
+  });
+  it('is built from the columns the form renders, can be replaced, and can be left out', () => {
+    const own = renderFilterForm(Q({}), '/p', undefined, { columns: [col('name'), col('status'), col('amount')], view: { ...view, facets: { status: { kind: 'values', values: [['active', 1]] } } }, href: () => '#' });
+    expect(own).toContain('narrows a column (status:active, amount:100..500); quotes');
+    expect(own).not.toContain('joined:');
+    const mine = renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', hint: 'Try name:ada' });
+    expect(mine).toContain('<p class="a11y-table__hint" id="a11y-table-filter-hint">Try name:ada</p>');
+    const none = renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', hint: false });
+    expect(none).not.toContain('a11y-table__hint'); expect(none).not.toContain('aria-describedby');
   });
 });

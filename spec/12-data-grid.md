@@ -195,8 +195,9 @@ attributes listed here, which are the contract.
   zone, or a `min..max` range read as the range facet reads it, for
   dates and datetimes. Any other term must occur, case-insensitively, in
   the row's searchable cells joined. A key that names no searchable column
-  is plain text. The filter input is described (`aria-describedby`) by a
-  hint stating the syntax, `.a11y-table__hint`.
+  is plain text. The filter input SHOULD be described (`aria-describedby`)
+  by a hint stating the syntax, `.a11y-table__hint`, whose examples name
+  only columns the grid has.
 - **GRID-35** A `range` filter on a `datetime` column reads each bound as
   an ISO instant when it carries an offset, else as wall-clock time in the
   column's zone (`2026-03-01T23:30`); a date alone as the upper bound
