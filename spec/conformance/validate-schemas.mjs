@@ -25,6 +25,7 @@ function check(label, schemaRef, data) {
 }
 const arrayOf = ref => ({ $id: base + `_arr_${ref}`, type: 'array', items: { $ref: base + ref } });
 for (const ref of ['entry.json', 'tree-node.json', 'source.json']) ajv.addSchema(arrayOf(ref));
+ajv.addSchema({ $id: base + '_arr_grid-row', type: 'array', items: { $ref: base + 'grid.json#/$defs/row' } });
 
 // compile-only checks
 for (const s of ['state.json', 'worker-messages.json', 'config.json']) { ajv.getSchema(base + s); console.log(`ok   ${s} compiles`); }
@@ -56,5 +57,19 @@ const wm = ajv.compile({ $ref: base + 'worker-messages.json' });
 for (const m of [{ id: '1', type: 'listDirectory', locale: 'en', headers: {}, source: 0, path: 'assets' }, { id: '3', type: 'move', locale: 'en', headers: {}, source: 0, path: 'assets/a.jpg', to: 'uploads', copy: false }, { id: '1', ok: true, result: [] }, { id: '2', ok: false, error: { message: 'boom', status: 500 } }]) {
   const ok = wm(m); console.log(`${ok ? 'ok  ' : 'FAIL'} worker message ${m.type ?? (m.ok ? 'response ok' : 'response error')}`); if (!ok) { failures++; console.log(wm.errors); }
 }
+// the data grid (12 GRID-40, GRID-41): the demo columns, rows with every optional field, and a grouped, faceted view from the engine
+const grid = await import('../../packages/data-grid/dist/data.js').catch((e) => { console.error('cannot load packages/data-grid/dist; run `npm run build` first:', e.message); process.exit(1); });
+const { VanillaEngine } = await import('../../packages/data-grid/dist/engine-vanilla.js');
+const gridColumns = [...grid.CELL_COLUMNS, ...grid.COLUMNS, ...grid.JA_COLUMNS, grid.ACCOUNT_COLUMN];
+const gridRows = grid.redactRows(grid.withAccounts(grid.withJapanese(grid.withCells(grid.generateRows(40)))), gridColumns);
+const gridEngine = new VanillaEngine(); gridEngine.setData(gridRows, gridColumns);
+for (const c of gridColumns) check(`grid column ${c.id}`, 'grid.json#/$defs/column', c);
+check('grid rows (redacted, with links, actions and a per-cell lang)', '_arr_grid-row', gridRows.map((r, i) => (i ? r : { ...r, lang: { name_ja: 'ko' } })));
+const gridQuery = { sort: { id: 'amount', dir: 'descending' }, filter: '', filters: { status: 'active', when: '2026-01-01..' }, groupBy: ['country', 'status'], expanded: 'all', facets: true, page: 1, pageSize: 25 };
+check('grid query', 'grid.json#/$defs/query', gridQuery);
+check('grid view (grouped, faceted, paged)', 'grid.json#/$defs/view', { ...gridEngine.query(gridQuery), count: gridRows.length });
+check('grid view (flat)', 'grid.json#/$defs/view', gridEngine.query({ ...gridQuery, groupBy: [], expanded: [], facets: false }));
+const badRow = ajv.compile({ $ref: base + 'grid.json#/$defs/row' })({ id: 'x', cells: { a: { nested: true } } }); console.log(`${!badRow ? 'ok  ' : 'FAIL'} grid row rejects an object cell`); if (badRow) failures++;
+
 console.log(failures ? `\n${failures} schema check(s) failed` : '\nall schema checks passed');
 process.exit(failures ? 1 : 0);

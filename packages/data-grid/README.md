@@ -366,6 +366,23 @@ Grid mode (`interactive`) is one tab stop:
 A visually hidden help text, referenced by `aria-describedby`, says the same in words. Clicking a row with Shift,
 Control or Command toggles its selection.
 
+## Specification and conformance
+
+[spec/12-data-grid.md](../../spec/12-data-grid.md) states the contract above as requirements with ids (`GRID-nn`):
+the HTML, the URL protocol, the JSON shapes ([spec/schema/grid.json](../../spec/schema/grid.json)), redaction, the cell
+types, the enhanced behaviour, grid mode, languages and the theming registry. A host that renders the table from
+another back end, or from its own templates, conforms by producing that HTML and speaking that URL protocol; the
+element then enhances it unchanged.
+
+The conformance suite runs against any URL and reads the page's header to learn what to assert:
+
+```bash
+cd spec/conformance && npm install
+GRID_URL=https://staging.example.com/admin/orders/ npm run test:grid
+```
+
+`GRID_INTERACTIVE_URL` adds a page in grid mode. Without either, the suite runs against this package's demo server.
+
 ## Accessibility
 
 The table is a `<table>` with a `<caption>` that says what is shown ("1,000 rows", "12 of 1,000 rows match “ada”",
