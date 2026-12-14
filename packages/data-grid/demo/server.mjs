@@ -46,8 +46,15 @@ const isJapanese = (params) => params.get('ja') === '1';
 /** The typed cells knob. On the server the action forms POST to /actions/; on the static site they GET a page that shows what arrived. */
 const cellsOf = (params, assets = '/') => (params.get('cells') === '1' ? (assets === '/' ? { action: '/actions/', method: 'post' } : { action: '../action/', method: 'get' }) : null);
 
+/**
+ * The selection column knob: a checkbox per row, named `id`, belonging to the "Archive selected" form after the table,
+ * each named after the order (with `cells`) or the customer. On the server the form POSTs to /bulk/; on the static
+ * site it GETs the page that shows what arrived.
+ */
+const selectOf = (params, cells) => (params.get('select') === '1' ? { name: 'id', form: 'demo-bulk', context: cells ? 'order' : 'name' } : null);
+const bulkForm = (assets = '/') => `<form id="demo-bulk" class="demo-bulk" method="${assets === '/' ? 'post' : 'get'}" action="${assets === '/' ? '/bulk/' : '../action/'}"><button type="submit">Archive selected</button> <small>The checked rows' ids travel with this form, with or without script.</small></form>`;
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 const INTRO = {
@@ -78,10 +85,11 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   // client: the rows travel as JSON; server: the element fetches each view; dom: the element reads the rows from the table itself
   const source = params.get('source') === 'server' && assets === '/' ? 'server' : params.get('source') === 'dom' ? 'dom' : 'client';
   const cv = params.get('cv') === '2' ? 2 : params.get('cv') === '1' ? 1 : 0;
-  const table = renderTable({ title: 'Customers', columns, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '' });
+  const select = selectOf(params, cells);
+  const table = renderTable({ title: 'Customers', columns, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '', ...(select ? { select } : {}) });
   const frame = params.get('frame') === '1';
   // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
-  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns, view, href, facets, defaults })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, undefined, defaults)}</div>`;
+  const inner = `<div class="a11y-table__head">${renderFilterForm(query, pathname, keep, { columns, view, href, facets, defaults })}</div>\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, undefined, defaults)}${select ? bulkForm(assets) : ''}</div>`;
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
@@ -101,7 +109,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ' · link, date-time and action cells' : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ' · link, date-time and action cells' : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   const heading = customTitle ?? title;
   return `<!doctype html>
 <html lang="en">
@@ -172,6 +180,7 @@ export function index() {
 <li>A redacted column (the account number stays on the server; the cells show "Ending 1234" and nothing can sort, search, group or edit it): <a href="/baseline/?redacted=1">baseline</a>, <a href="/table/?redacted=1">table</a>, <a href="/grid/?redacted=1">grid</a>, <a href="/table/?redacted=1&source=server">server-side pages</a></li>
 <li>Japanese names (kanji with the kana reading as ruby, sorted and searched by the reading, the romanised form in its own language): <a href="/baseline/?ja=1">baseline</a>, <a href="/table/?ja=1&sort=name_ja">table, sorted by reading</a>, <a href="/grid/?ja=1&g=name_ja&sort=name_ja">grid, grouped by name</a>, <a href="/table/?ja=1&engine=tanstack&sort=name_ja">TanStack engine</a></li>
 <li>Link, date-time and action cells (an order number that links, the last order in Los Angeles time, the row's actions as small forms that POST without script): <a href="/baseline/?cells=1">baseline</a>, <a href="/table/?cells=1">table</a>, <a href="/grid/?cells=1">grid</a>, <a href="/grid/?cells=1&source=dom&n=200&size=all">grid, rows read from the table itself</a>, <a href="/table/?cells=1&source=server">server-side pages</a>, <a href="/table/?cells=1&newtabs=1">links open in their own tab by default</a> (the checkbox above the table turns it off; each order keeps its own tab)</li>
+<li>A selection column (a checkbox in every row that belongs to the “Archive selected” form after the table, so a bulk action works without script; enhanced, the element's selection and the checkboxes are one thing, and a row selected then filtered out is still submitted): <a href="/baseline/?select=1&cells=1">baseline</a>, <a href="/table/?select=1&cells=1">table</a>, <a href="/grid/?select=1&cells=1">grid</a> (Space checks the row), <a href="/grid/?select=1&cells=1&g=country">grid, grouped</a></li>
 <li><a href="/two/">Two named grids on one page</a>: separate ids and query parameters, one URL</li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
@@ -198,8 +207,8 @@ export function createServer() {
         return;
       }
       if (p === '/two/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(twoPage({ pathname: p, params: url.searchParams })); return; }
-      if (p === '/actions/' && req.method === 'POST') {
-        // what a host's action endpoint would do: here, show what arrived and link back
+      if ((p === '/actions/' || p === '/bulk/') && req.method === 'POST') {
+        // what a host's action or bulk endpoint would do: here, show what arrived and link back
         let body = ''; req.setEncoding('utf8'); req.on('data', (c) => { body += c; });
         req.on('end', () => {
           const fields = [...new URLSearchParams(body)].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');

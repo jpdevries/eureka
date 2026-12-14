@@ -1,5 +1,5 @@
 // Spec 12, grid mode: GRID_INTERACTIVE_URL holds an <a11y-table interactive>. Skipped when there is no such page.
-import { test, expect, GRID_INTERACTIVE_URL, grid, table, columns, canSort, drawn, gridName, param, params, ready, afterView, axeCheck } from './helpers.mjs';
+import { test, expect, GRID_INTERACTIVE_URL, grid, table, columns, canSort, drawn, gridName, param, params, ready, afterView, axeCheck, selection } from './helpers.mjs';
 
 const cell = (page) => page.evaluate(() => {
   const a = document.activeElement, td = a.closest('td, th');
@@ -47,7 +47,8 @@ test('GRID-70,71,74 a grid with one tab stop, every control inside reached from 
 
 test('GRID-72 the key map: arrows, Home, End, Control, Page keys, Enter on a control', async ({ page }) => {
   const cols = (await columns(page)).filter(drawn);
-  const last = cols.length - 1;
+  const f = (await selection(page)) ? 1 : 0; // a selection column (GRID-58) sits before the data columns
+  const last = cols.length - 1 + f;
   await table(page).locator('tbody td').first().focus();
   expect(await cell(page)).toBe('td r1 c0');
   await page.keyboard.press('ArrowRight'); expect(await cell(page)).toBe('td r1 c1');
@@ -61,7 +62,7 @@ test('GRID-72 the key map: arrows, Home, End, Control, Page keys, Enter on a con
   await page.keyboard.press('Control+End'); expect(await cell(page)).toMatch(new RegExp(`^td r\\d+ c${last}$`));
   const sortable = cols.find(canSort);
   if (sortable) {
-    const col = cols.indexOf(sortable);
+    const col = cols.indexOf(sortable) + f;
     await page.keyboard.press('Control+Home');
     for (let i = 0; i < col; i++) await page.keyboard.press('ArrowRight');
     expect(await cell(page)).toBe(`th r0 c${col}`);
@@ -110,12 +111,14 @@ test('GRID-70,72 a treegrid while grouped: row attributes, Right and Left Arrow 
   await expect(group).toHaveAttribute('aria-level', '1');
   await expect(group).toHaveAttribute('aria-posinset', '1');
   await expect(group).toHaveAttribute('aria-setsize', /^\d+$/);
-  await group.locator('th, td').first().focus();
+  const f = (await selection(page)) ? 1 : 0; // the toggle cell is the first data cell, after a selection cell
+  await group.locator('th[scope="row"]').first().focus();
+  expect(await cell(page)).toBe(`th r1 c${f}`);
   await afterView(page, () => page.keyboard.press('ArrowRight'));
   await expect(t.locator('tbody tr[data-group]').first()).toHaveAttribute('aria-expanded', 'true');
   await expect(t.locator('tbody tr[data-depth="1"]').first()).toHaveAttribute('aria-level', '2');
-  await page.keyboard.press('ArrowDown'); expect(await cell(page)).toBe('td r2 c0');
-  await page.keyboard.press('ArrowLeft'); expect(await cell(page)).toBe('th r1 c0'); // up to the group
+  await page.keyboard.press('ArrowDown'); expect(await cell(page)).toBe(`td r2 c${f}`);
+  await page.keyboard.press('ArrowLeft'); expect(await cell(page)).toBe(`th r1 c${f}`); // up to the group
   await afterView(page, () => page.keyboard.press('ArrowLeft'));
   await expect(t.locator('tbody tr[data-group]').first()).toHaveAttribute('aria-expanded', 'false');
   await afterView(page, () => page.keyboard.press(' '));
@@ -125,9 +128,10 @@ test('GRID-70,72 a treegrid while grouped: row attributes, Right and Left Arrow 
   expect(await t.locator('tbody tr[aria-level]').count()).toBe(0);
 });
 
-test('GRID-72 selection, where the page allows it: Space selects, aria-selected and the select event follow', async ({ page }) => {
+test('GRID-72,58 selection, where the page allows it: Space selects, aria-selected, the select event and the selection checkbox follow', async ({ page }) => {
   const el = page.locator('a11y-table[interactive]').first();
-  test.skip(!(await el.evaluate((e) => e.hasAttribute('selectable'))), 'the page does not allow selection');
+  const sel = await selection(page);
+  test.skip(!sel && !(await el.evaluate((e) => e.hasAttribute('selectable'))), 'the page does not allow selection');
   await page.evaluate(() => { window.__selects = []; document.querySelector('a11y-table').addEventListener('a11y-table-select', (e) => window.__selects.push(e.detail.selected)); });
   const row = table(page).locator('tbody tr:not([data-group])').first();
   await expect(row).toHaveAttribute('aria-selected', 'false');
@@ -137,8 +141,18 @@ test('GRID-72 selection, where the page allows it: Space selects, aria-selected 
   const id = await row.getAttribute('data-id');
   expect(await page.evaluate(() => window.__selects)).toEqual([[id]]);
   expect(await el.evaluate((e) => e.selected)).toEqual([id]);
+  if (sel) await expect(row.locator('td.a11y-table__select input[type="checkbox"]')).toBeChecked();
   await page.keyboard.press(' ');
   await expect(row).toHaveAttribute('aria-selected', 'false');
+  if (sel) {
+    const box = row.locator('td.a11y-table__select input[type="checkbox"]');
+    await expect(box).not.toBeChecked();
+    await expect(table(page)).toHaveAttribute('aria-multiselectable', 'true'); // the column implies multiselect
+    await box.check(); // a box changed by hand selects the row
+    await expect(row).toHaveAttribute('aria-selected', 'true');
+    expect(await el.evaluate((e) => e.selected)).toEqual([id]);
+    expect((await page.evaluate(() => window.__selects)).length).toBe(3);
+  }
 });
 
 test('GRID-72 Enter on a cell with a link focuses it; with several controls, the arrow keys move between them and Escape returns', async ({ page }) => {

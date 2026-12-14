@@ -1,6 +1,6 @@
 // Spec 12, Level 0: the server-rendered grid with JavaScript disabled. Everything here is read from the page's own
 // header, so it holds for any data; a requirement about a feature the page lacks is skipped and says so.
-import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, caption, counts } from './helpers.mjs';
+import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, caption, counts, selection } from './helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await page.goto(GRID_URL); });
 
@@ -18,7 +18,31 @@ test('GRID-10,11,14 a table with a caption and a count sentence, typed headers, 
   expect(new Set(ids).size).toBe(ids.length);
   for (const id of ids) expect(id).toBeTruthy();
   const first = table(page).locator('tbody tr:not([data-group])').first();
-  expect(await first.locator('td').evaluateAll((tds) => tds.map((td) => td.dataset.column))).toEqual(cols.filter(drawn).map((c) => c.id));
+  expect(await first.locator('td[data-column]').evaluateAll((tds) => tds.map((td) => td.dataset.column))).toEqual(cols.filter(drawn).map((c) => c.id));
+  expect(await table(page).locator('thead th:not([data-column]):not([data-select])').count(), 'every header is a column or the selection column').toBe(0);
+});
+
+test('GRID-58 the selection column, where the table has one: first, a labelled checkbox per data row valued with the row id, empty on group rows', async ({ page }) => {
+  const sel = await selection(page);
+  test.skip(!sel, 'no selection column on this page');
+  expect(sel.name).toBeTruthy();
+  const th = table(page).locator('thead th').first();
+  await expect(th).toHaveAttribute('data-select', sel.name);
+  await expect(th).toHaveClass(/a11y-table__select/);
+  const rows = table(page).locator('tbody tr:not([data-group])');
+  const n = await rows.count();
+  for (let i = 0; i < Math.min(n, 5); i++) {
+    const tr = rows.nth(i);
+    const id = await tr.getAttribute('data-id');
+    const td = tr.locator('td').first();
+    await expect(td).toHaveClass(/a11y-table__select/);
+    const box = td.locator('label input[type="checkbox"]');
+    await expect(box).toHaveAttribute('name', sel.name);
+    await expect(box).toHaveAttribute('value', id);
+    if (sel.form) { await expect(box).toHaveAttribute('form', sel.form); expect(await page.locator(`form#${sel.form}`).count(), 'the host form exists').toBe(1); }
+    expect(await box.evaluate((b) => b.labels[0]?.textContent.trim() ?? '')).toMatch(/^Select \S/);
+  }
+  for (const tr of await table(page).locator('tbody tr[data-group]').all()) await expect(tr.locator('td').first()).toBeEmpty();
 });
 
 test('GRID-13,25,30,32 a sortable header links to the sorted URL with rel=nofollow; following it sorts and marks the header', async ({ page }) => {
