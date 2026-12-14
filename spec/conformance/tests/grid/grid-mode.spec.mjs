@@ -161,8 +161,17 @@ test('GRID-72 Enter on a cell with a link focuses it; with several controls, the
   test.skip(!link && !actions, 'no link or actions column on this page');
   if (link) {
     const td = table(page).locator(`tbody td[data-column="${link.id}"]`).filter({ has: page.locator('a[href]') }).first();
-    await td.focus(); await page.keyboard.press('Enter');
-    if (await td.locator('.a11y-table__disclose').count()) { expect(await cell(page)).toMatch(/ >button$/); await page.keyboard.press('ArrowRight'); } // the detail toggle comes first (GRID-59)
+    if ((await td.locator('a[href], button').count()) === 1) {
+      // one link: Enter follows it (captured here) and focus stays on the cell; Shift+Enter focuses it instead
+      await page.evaluate(() => { window.__followed = []; document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { window.__followed.push(a.getAttribute('href')); e.preventDefault(); } }, true); });
+      await td.focus(); await page.keyboard.press('Enter');
+      expect(await page.evaluate(() => window.__followed)).toHaveLength(1);
+      expect(await cell(page)).not.toMatch(/>/);
+      await page.keyboard.press('Shift+Enter');
+    } else {
+      await td.focus(); await page.keyboard.press('Enter');
+      if (await td.locator('.a11y-table__disclose').count()) { expect(await cell(page)).toMatch(/ >button$/); await page.keyboard.press('ArrowRight'); } // the detail toggle comes first (GRID-59)
+    }
     expect(await cell(page)).toMatch(/ >a$/);
     await page.keyboard.press('Escape');
     expect(await cell(page)).not.toMatch(/>/);

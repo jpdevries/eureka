@@ -25,12 +25,12 @@ const datasets = new Map();
  * `cells.action` by `cells.method`.
  */
 export function dataset(n, redacted, ja = false, cells = null, detail = false) {
-  const key = `${n}:${redacted ? 'redacted' : ''}:${ja ? 'ja' : ''}:${cells ? cells.method + ' ' + cells.action + (cells.short ? ' short' : '') : ''}:${detail ? 'detail' : ''}`;
+  const key = `${n}:${redacted ? 'redacted' : ''}:${ja ? 'ja' : ''}:${cells ? cells.method + ' ' + cells.action + (cells.short ? ' short' : '') + (cells.linksOnly ? ' links' : '') : ''}:${detail ? 'detail' : ''}`;
   let d = datasets.get(key);
   if (!d) {
     let columns = ja ? [COLUMNS[0], ...JA_COLUMNS, ...COLUMNS.slice(1)] : [...COLUMNS];
     // with `dates=short` the date-time column shows the date alone and keeps the full form in the cell (GRID-51a)
-    if (cells) columns = [CELL_COLUMNS[0], ...columns, ...CELL_COLUMNS.slice(1).map((c) => (c.type === 'datetime' && cells.short ? { ...c, format: { dateStyle: 'medium' } } : c))];
+    if (cells) columns = [CELL_COLUMNS[0], ...columns, ...CELL_COLUMNS.slice(1).filter((c) => !(cells.linksOnly && c.type === 'actions')).map((c) => (c.type === 'datetime' && cells.short ? { ...c, format: { dateStyle: 'medium' } } : c))];
     if (redacted) columns = [...columns, ACCOUNT_COLUMN];
     let rows = generateRows(n);
     if (ja) rows = withJapanese(rows);
@@ -49,7 +49,7 @@ const sizeOf = (params) => Math.min(MAX_ROWS, Math.max(1, Number(params.get('n')
 const isRedacted = (params) => params.get('redacted') === '1';
 const isJapanese = (params) => params.get('ja') === '1';
 /** The typed cells knob. On the server the action forms POST to /actions/; on the static site they GET a page that shows what arrived. */
-const cellsOf = (params, assets = '/') => (params.get('cells') === '1' ? { ...(assets === '/' ? { action: '/actions/', method: 'post' } : { action: '../action/', method: 'get' }), ...(params.get('dates') === 'short' ? { short: true } : {}) } : null);
+const cellsOf = (params, assets = '/') => (['1', 'links'].includes(params.get('cells')) ? { ...(assets === '/' ? { action: '/actions/', method: 'post' } : { action: '../action/', method: 'get' }), ...(params.get('dates') === 'short' ? { short: true } : {}), ...(params.get('cells') === 'links' ? { linksOnly: true } : {}) } : null); // `cells=links`: the link and date-time columns without the actions column, a link-only listing
 
 /**
  * The selection column knob: a checkbox per row, named `id`, belonging to the "Archive selected" form after the table,
@@ -107,7 +107,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
-    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}${cells ? '&cells=1' : ''}${detail ? '&detail=1' : ''}"`);
+    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}${cells ? `&cells=${cells.linksOnly ? 'links' : '1'}` : ''}${detail ? '&detail=1' : ''}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
     if (frame) attrs.push(params.get('frame') === 'always' ? 'frame="always"' : 'frame');
     if (params.get('rows') === '1') attrs.push('rows'); // the rows one tab stop, the actions under the row (GRID-56d)
@@ -121,7 +121,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ` · link, date-time${cells.short ? ' (date alone)' : ''} and action cells` : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${detail ? ' · detail rows' : ''}${panel ? ' · filter panel' : ''}${params.get('rows') === '1' ? ' · rows mode' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ` · link${cells.linksOnly ? ' and' : ','} date-time${cells.short ? ' (date alone)' : ''}${cells.linksOnly ? ' cells' : ' and action cells'}` : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${detail ? ' · detail rows' : ''}${panel ? ' · filter panel' : ''}${params.get('rows') === '1' ? ' · rows mode' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   const heading = customTitle ?? title;
   return `<!doctype html>
 <html lang="en">
@@ -195,6 +195,7 @@ export function index() {
 <li>A selection column (a checkbox in every row that belongs to the “Archive selected” form after the table, so a bulk action works without script; enhanced, the element's selection and the checkboxes are one thing, and a row selected then filtered out is still submitted): <a href="/baseline/?select=1&cells=1">baseline</a>, <a href="/table/?select=1&cells=1">table</a>, <a href="/grid/?select=1&cells=1">grid</a> (Space checks the row), <a href="/grid/?select=1&cells=1&g=country">grid, grouped</a></li>
 <li>Detail rows (a toggle in each row's first cell shows a few more fields and a short history under it; without script the toggle is a link and the URL carries <code>d=</code> per shown row): <a href="/baseline/?detail=1&cells=1&d=r2">baseline</a>, <a href="/table/?detail=1&cells=1">table</a>, <a href="/grid/?detail=1&cells=1&d=r1">grid</a> (Down Arrow moves into the details), <a href="/grid/?detail=1&cells=1&select=1&g=country&x=%2A">grid, grouped, with the selection column</a>, <a href="/grid/?detail=1&n=10000&size=all&windowing=1&frame=1&d=r3">windowed</a></li>
 <li>Rows like the media browser's listing (the rows are one tab stop: Up and Down move between them, Right Arrow enters a row's controls and actions, Enter runs its primary action, Shift+F10 opens its menu; each row's actions sit on a line under it, drawn while the pointer or focus is on the row, and the Actions column is gone): <a href="/table/?rows=1&cells=1">table</a>, <a href="/table/?rows=1&cells=1&select=1&detail=1">with the selection column and detail rows</a>, <a href="/table/?rows=1&cells=1&g=country">grouped</a>, <a href="/table/?rows=1&cells=1&frame=1&size=250">in the frame</a>, <a href="/baseline/?rows=1&cells=1">baseline</a> (a plain table, every action visible)</li>
+<li>A link-only listing in rows mode (the link and date-time columns, no actions: Enter on a row follows its order link, respecting its target; in grid mode one Enter follows a cell's lone link and Shift+Enter focuses it): <a href="/table/?rows=1&cells=links">table, rows mode</a>, <a href="/table/?rows=1&cells=links&newtabs=1">with links in their own tab</a>, <a href="/grid/?cells=links">grid</a>.</li>
 <li>Filters in a side panel (the head beside the table, with a toggle that collapses it; without script the toggle is a link and the URL carries <code>panel=0</code>; enhanced, the state is remembered for the session): <a href="/baseline/?layout=panel&cells=1&size=25">baseline</a>, <a href="/table/?layout=panel&cells=1&size=25">table</a>, <a href="/grid/?layout=panel&frame=1&cells=1&size=250">grid, in the frame</a>, <a href="/grid/?layout=panel&cells=1&size=25&panel=0">collapsed</a>, <a href="/table/?layout=panel&cells=1&size=25&toggle=icon">an icon toggle</a> (the label stays its name)</li>
 <li><a href="/two/">Two named grids on one page</a>: separate ids and query parameters, one URL</li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>

@@ -886,7 +886,7 @@ export class A11yTable extends HTMLElement {
         // one button is pressed; a link, or the first of several controls, is focused (Enter again follows or presses it)
         const widgets = [...cell.querySelectorAll<HTMLElement>(INTERACTIVE)].filter((w) => !w.classList.contains('a11y-table__menubutton')); // the menu button is reached with the arrows, not counted
         const primary = e.key === 'Enter' && !group ? this.#primaryOf(tr) : null;
-        if (widgets.length) { const w = widgets[0]!; if (e.key === 'Enter' && widgets.length === 1 && w instanceof HTMLButtonElement) w.click(); else w.focus(); }
+        if (widgets.length) { const w = widgets[0]!; if (e.key === 'Enter' && widgets.length === 1 && (w instanceof HTMLButtonElement || (w instanceof HTMLAnchorElement && !e.shiftKey))) w.click(); else w.focus(); } // one button is pressed, one link followed (Shift+Enter focuses it instead)
         else if (this.#canEdit(cell)) this.#startEdit(cell);
         else if (primary) this.#runAction(primary);
         else handled = false;
@@ -947,6 +947,14 @@ export class A11yTable extends HTMLElement {
     }
   }
   #primaryOf(tr: HTMLTableRowElement): HTMLFormElement | null { return tr.querySelector<HTMLFormElement>('form.a11y-table__action[data-primary]'); }
+  /** The link Enter follows on a data row without a primary action (GRID-56d): the context column's, else the only link among the row's cells, the actions cell apart. */
+  #loneLink(tr: HTMLTableRowElement): HTMLAnchorElement | null {
+    const ctx = this.#columns.find(isActions)?.context ?? this.#select?.context ?? this.#detailContext;
+    const inContext = ctx ? tr.querySelector<HTMLAnchorElement>(`:scope > td[data-column="${ctx}"] a[href]`) : null;
+    if (inContext) return inContext;
+    const links = tr.querySelectorAll<HTMLAnchorElement>(':scope > td:not(.a11y-table__actions) a[href]');
+    return links.length === 1 ? links[0]! : null;
+  }
   /** Run an action as its form would: the submit event, the `a11y-table-action` event, and the submission unless the host prevents it. */
   #runAction(form: HTMLFormElement): void { form.requestSubmit(); }
   /** The data row focus or the pointer is in, when it is this table's. */
@@ -1096,7 +1104,7 @@ export class A11yTable extends HTMLElement {
       let help = this.querySelector<HTMLElement>('.a11y-table__help--rows');
       if (!help) {
         help = document.createElement('p'); help.className = 'a11y-table__help a11y-table__help--rows visually-hidden'; help.id = `a11y-table-rows-help-${Math.random().toString(36).slice(2, 8)}`;
-        help.textContent = 'Use the up and down arrow keys to move between rows, Home and End for the first and last, the right arrow key for a row\'s controls and actions, and Escape to return to the row.' + (t.querySelector('.a11y-table__action[data-primary]') ? ' Enter on a row runs its primary action.' : '') + (t.querySelector('.a11y-table__action') ? ' Shift F10 opens a row\'s actions menu.' : '') + (this.#selectable() ? ' Space selects a row.' : '') + (this.#columns.some((c) => c.groupable) ? ' Enter on a group row expands or collapses it.' : '') + (t.querySelector('.a11y-table__disclose') ? ' Down Arrow on a row with its details shown moves into them.' : '');
+        help.textContent = 'Use the up and down arrow keys to move between rows, Home and End for the first and last, the right arrow key for a row\'s controls and actions, and Escape to return to the row.' + (t.querySelector('.a11y-table__action[data-primary]') ? ' Enter on a row runs its primary action.' : '') + (this.#columns.some((c) => c.type === 'link' && !(c.hidden && !isRedacted(c))) ? (t.querySelector('.a11y-table__action[data-primary]') ? ' On a row without a primary action, Enter follows its link.' : ' Enter on a row follows its link.') : '') + (t.querySelector('.a11y-table__action') ? ' Shift F10 opens a row\'s actions menu.' : '') + (this.#selectable() ? ' Space selects a row.' : '') + (this.#columns.some((c) => c.groupable) ? ' Enter on a group row expands or collapses it.' : '') + (t.querySelector('.a11y-table__disclose') ? ' Down Arrow on a row with its details shown moves into them.' : '');
         t.insertAdjacentElement('beforebegin', help);
       }
       t.setAttribute('aria-describedby', help.id);
@@ -1209,10 +1217,13 @@ export class A11yTable extends HTMLElement {
       }
       case 'Escape': if (control) { e.preventDefault(); tr.focus(); } return;
       case 'Enter': {
-        if (!onRow) return; // a control's own Enter
+        if (!onRow || e.shiftKey) return; // a control's own Enter; a modified Enter is the browser's
         if (group) { e.preventDefault(); void this.#toggleGroup(group, 'row'); return; }
-        const primary = tr.dataset.id ? this.#primaryOf(tr) : null;
-        if (primary) { e.preventDefault(); this.#runAction(primary); }
+        if (!tr.dataset.id) return;
+        const primary = this.#primaryOf(tr);
+        if (primary) { e.preventDefault(); this.#runAction(primary); return; }
+        const link = this.#loneLink(tr); // no primary action: the row's link, if it has one (its context column's, else its only one)
+        if (link) { e.preventDefault(); link.click(); }
         return;
       }
       case ' ': {

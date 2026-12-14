@@ -83,7 +83,13 @@ test.describe('enhanced', () => {
     await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); expect(await focusedName(page)).toMatch(/^button:Resume/);
     await page.keyboard.press('Escape'); expect(await page.evaluate(() => document.activeElement.tagName)).toBe('TD');
     const link = page.locator('td[data-column="order"]').first();
-    await link.focus(); await page.keyboard.press('Enter'); expect(await focusedName(page)).toMatch(/^a:EXC-\d{4}$/); // a link is focused, not followed
+    // a cell with one link: Enter follows it (captured here) and focus stays on the cell; Shift+Enter focuses the link instead
+    await page.evaluate(() => { window.__followed = []; document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { window.__followed.push(a.getAttribute('href')); e.preventDefault(); } }, true); });
+    await link.focus(); await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.__followed)).toEqual(['/orders/exc-0001/']);
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('TD');
+    await page.keyboard.press('Shift+Enter'); expect(await focusedName(page)).toMatch(/^a:EXC-\d{4}$/);
+    expect(await page.evaluate(() => window.__followed.length)).toBe(1);
     await page.keyboard.press('Escape');
     // a cell with one button: Enter presses it; the host handles the event and keeps the page
     await page.evaluate(() => { window.__actions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__actions.push(e.detail); e.preventDefault(); }); });

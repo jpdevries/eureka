@@ -385,7 +385,8 @@ sort, filter and page.
   `data-format` so the element formats new rows the same (the demo's `?cells=1&dates=short`).
 - **`link`**: the cell's text is its value, in `cells`, and its href is `row.links[columnId]`; the cell is
   `<a href>text</a>`. It sorts, searches, groups and facets by the text; it is never editable, since the href would
-  not follow. In grid mode Enter on the cell focuses the link and Enter again follows it.
+  not follow. In grid mode Enter on the cell follows the link (Shift+Enter focuses it instead); in rows mode Enter on a row
+  without a primary action follows its one link.
 - **`actions`**: `row.actions[columnId]` lists `{ label, action, method?, fields?, keys?, primary?, dangerous? }`
   and the cell draws one small form per action (`<form method="post" action="…">` with hidden fields and a submit
   button), so a POST works without script. The button's accessible name is the label plus, visually hidden, the
@@ -537,7 +538,8 @@ HTML-63, 05 KEY-B1 and KEY-B2). The table becomes a `role="grid"` with a one-sen
 by its context column ("EXC-0004"), and the rows are one tab stop with a roving tabindex: Up and Down move between
 rows, Home and End to the ends, Right Arrow enters the row's controls (its checkbox, detail toggle, links and
 actions), Left and Right move along them, Left on the first and Escape return to the row, Up and Down from a control
-go to the adjacent row, Enter runs the row's primary action, Space selects it, and Shift+F10 opens its menu. Tab from
+go to the adjacent row, Enter runs the row's primary action (or follows the row's link where it has none), Space
+selects it, and Shift+F10 opens its menu. Tab from
 the row goes to its one roving control, then out: two stops however long the page is.
 
 ```html
@@ -590,7 +592,7 @@ Grid mode (`interactive`) is one tab stop:
 | Arrow keys | Move between cells |
 | Home, End | First or last cell of the row; with Control, of the grid |
 | Page Up, Page Down | Move `page-step` rows |
-| Enter, F2, or typing | Edit the cell (`editable` and a `data-editable` column); Enter in a cell with a control activates it |
+| Enter, F2, or typing | Edit the cell (`editable` and a `data-editable` column); Enter in a cell with one button presses it, with one link follows it (Shift+Enter focuses it) |
 | Escape | Leave the edit (cancelled) and return to the cell; Enter commits, Tab commits and leaves the grid |
 | Space | Select or deselect the row (`selectable`, or a selection column, whose checkbox follows); on a group row, toggle it |
 | Down Arrow on a row with its details shown | Into the detail cell; Up Arrow returns; Enter there reaches what is inside |
@@ -612,7 +614,7 @@ Rows mode (`rows`, table mode only) is two tab stops, the current row and one of
 | Right Arrow | Into the row's controls, then along them (wrapping); on a collapsed group row, expand it |
 | Left Arrow | Back along the controls; on the first, back to the row; on an expanded group row, collapse it |
 | Escape | From a control back to the row |
-| Enter | Run the row's primary action; on a group row, toggle it |
+| Enter | Run the row's primary action, or follow the row's one link where it has none (a modified Enter is the browser's); on a group row, toggle it |
 | Space | Select or deselect the row; on a group row, toggle it |
 | Shift+F10, Menu key, an action's `keys` | As above; the menu returns focus to the row |
 
