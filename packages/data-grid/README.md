@@ -274,7 +274,9 @@ URL's `q` and without script, since both engines share one parser:
 
 A key that names no searchable column stays plain text (`http://x` searches for that), so nothing is eaten by
 mistake; a redacted or actions column is never a key. The hint under the box (`.a11y-table__hint`, also the input's
-description) says this in a sentence; style or hide it as the page needs. The facet controls write their own
+description) says this in a sentence whose examples are built from the grid's own columns: a `values` facet's first
+value, a number column's range, a date column's year. `renderFilterForm`'s `hint` option replaces the sentence
+with your own or, as `false`, leaves it out; style the paragraph as the page needs. The facet controls write their own
 `f.<column>` parameters and combine with the search by AND.
 
 ## Grouping and facets
