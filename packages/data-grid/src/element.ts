@@ -87,6 +87,50 @@ export class A11yTable extends HTMLElement {
   get selected(): string[] { return [...this.#selected]; }
   get engineName(): string { return this.#engine?.name ?? 'remote'; }
 
+  /**
+   * Re-run the current query and redraw: with `src`, a fresh fetch; with an engine, a re-sort and re-filter over the
+   * rows as they are now. For a host that saved a change elsewhere, or after `updateRow` when the row should move.
+   */
+  refresh(): Promise<void> { return this.#run({}); }
+
+  /**
+   * Change a row from outside (a host's own edit dialog, a server answer): the given cells, links, actions, display
+   * text and languages replace the row's, the engine is told, and the row is repainted in place with the same
+   * markup the server used; it stays where it is until the next query or `refresh()`. A redacted column's value is
+   * never taken, only its display text. Returns false for a row the grid does not have.
+   */
+  updateRow(id: string, patch: Partial<Pick<Row, 'cells' | 'links' | 'actions' | 'display' | 'lang'>>): boolean {
+    const tr = this.#rowNodes.get(id);
+    const current = this.#view?.rows.find((r) => r.id === id && !r.group);
+    if (!tr && !current) return false;
+    const cells = { ...(patch.cells ?? {}) };
+    for (const rid of this.#redacted) delete cells[rid];
+    for (const [columnId, value] of Object.entries(cells)) if (this.#columnById(columnId)) this.#engine?.update(id, columnId, value);
+    const row = current ?? this.#rowFromDom(tr!);
+    Object.assign(row.cells, cells);
+    if (patch.links) row.links = { ...row.links, ...patch.links };
+    if (patch.actions) row.actions = { ...row.actions, ...patch.actions };
+    if (patch.display) row.display = { ...row.display, ...patch.display };
+    if (patch.lang) row.lang = { ...row.lang, ...patch.lang };
+    if (tr) { this.#repaintRow(tr, row); if (!this.#engine) tr.dataset.sig = JSON.stringify(row); }
+    return true;
+  }
+
+  /** Redraw every cell of a row's node from the row, keeping the node (its focus, its selection, its position). */
+  #repaintRow(tr: HTMLTableRowElement, row: Row): void {
+    if (this.#editing?.td.parentElement === tr) this.#cancelEdit();
+    for (const c of this.#columns) {
+      const td = tr.querySelector<HTMLTableCellElement>(`td[data-column="${c.id}"]`);
+      if (!td) continue;
+      const v = row.cells[c.id] ?? null;
+      if (c.type !== 'text' && c.type !== 'link' && !isRedacted(c) && !isActions(c) && v !== null) td.dataset.value = String(v); else delete td.dataset.value;
+      const l = row.lang?.[c.id] ?? c.lang;
+      if (l) td.setAttribute('lang', l); else td.removeAttribute('lang');
+      td.innerHTML = cellContent(row, c, this.#locale, this.#columns);
+    }
+    if (this.#grid) { this.#prepareGridRow(tr); this.#settleCurrentCell(); }
+  }
+
   connectedCallback(): void {
     if (this.hasAttribute('data-ready')) return;
     this.#pending = this.#hydrate().catch((e) => { console.error(e); });
@@ -345,12 +389,19 @@ export class A11yTable extends HTMLElement {
         usedGroups.add(row.id);
       } else {
         tr = this.#rowNodes.get(row.id);
+        // with a remote source the server is the truth and a row it sends may have changed since its node was drawn:
+        // the node is repainted when the row differs from what it was drawn from (recorded, never repainted, at hydration)
+        const sig = this.#engine ? '' : JSON.stringify(row);
         if (!tr) {
           tpl ??= document.createElement('template');
           tpl.innerHTML = renderRow(row, this.#columns, null, this.#locale);
           tr = tpl.content.firstElementChild as HTMLTableRowElement;
           this.#rowNodes.set(row.id, tr);
           if (this.#grid) this.#prepareGridRow(tr);
+          if (sig) tr.dataset.sig = sig;
+        } else if (sig && tr.dataset.sig !== sig) {
+          if (tr.dataset.sig !== undefined || this.hasAttribute('data-ready')) this.#repaintRow(tr, row);
+          tr.dataset.sig = sig;
         }
         if (row.tree) tr.dataset.depth = String(row.tree.depth); else delete tr.dataset.depth;
         if (row.tree && this.#grid) { tr.setAttribute('aria-level', String(row.tree.depth + 1)); tr.setAttribute('aria-setsize', String(row.tree.setSize)); tr.setAttribute('aria-posinset', String(row.tree.posInSet)); }

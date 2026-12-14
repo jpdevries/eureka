@@ -296,6 +296,14 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   }`), `a11y-table-select` when the selection changes (`{ selected }`) and
   `a11y-table-action` (GRID-56). It exposes `query`, `view`, `selected`,
   `engineName` and `ready`.
+- **GRID-68** Methods: `updateRow(id, { cells?, links?, actions?, display?,
+  lang? })` replaces those parts of a row the grid has, tells the engine,
+  and repaints the row's node in place with the contract markup (never
+  taking a redacted column's value, only its display text), returning
+  `false` for an unknown row; the row keeps its place until the next
+  query. `refresh()` runs the current query again and redraws: with
+  `src` a fresh fetch, in which a row the server sends with changed data
+  is repainted in its existing node.
 - **GRID-67** Attributes: `name` (GRID-33), `page-size`, `count`, `src`,
   `engine`, `locale` (default: the document's `lang`), `time-zone`,
   `interactive`, `editable`, `selectable`, `multiselect`, `page-step`,
