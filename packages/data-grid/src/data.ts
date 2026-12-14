@@ -1,5 +1,5 @@
 // The demo dataset (deterministic, any size) and the query-string protocol shared by the no-JS page and the element.
-import type { Cell, Column, Query, Row, Sort, SortDir } from './types.js';
+import type { Action, Cell, Column, Query, Row, Sort, SortDir } from './types.js';
 
 export const COLUMNS: readonly Column[] = [
   { id: 'name', label: 'Name', type: 'text', sortable: true, editable: true },
@@ -42,6 +42,26 @@ export function withJapanese(rows: readonly Row[]): Row[] {
   });
 }
 
+/**
+ * The demo's typed cells: an order number that links to the order, the time of the last order in Los Angeles time,
+ * and the actions a row offers, which depend on its status. `action` and `method` say where the action forms go.
+ */
+export const CELL_COLUMNS: readonly Column[] = [
+  { id: 'order', label: 'Order', type: 'link', sortable: true, groupable: false },
+  { id: 'when', label: 'Last order', type: 'datetime', sortable: true, aggregate: 'max', facet: 'range', timeZone: 'America/Los_Angeles' },
+  { id: 'act', label: 'Actions', type: 'actions', sortable: false, context: 'order' }
+];
+const ACTIONS_BY_STATUS: Record<string, Array<[string, string]>> = { active: [['Pause', 'pause']], paused: [['Resume', 'resume'], ['Close', 'close']], closed: [['Reopen', 'reopen']] };
+export function withCells(rows: readonly Row[], target: { action: string; method?: 'get' | 'post' } = { action: '/actions/', method: 'post' }): Row[] {
+  const rnd = prng(7);
+  return rows.map((r, i) => {
+    const order = `EXC-${String(i + 1).padStart(4, '0')}`;
+    const when = new Date(Date.UTC(2026, 0, 1) + Math.floor(rnd() * 300 * 86400000)).toISOString();
+    const actions: Action[] = (ACTIONS_BY_STATUS[String(r.cells.status)] ?? []).map(([label, verb]) => ({ label, action: target.action, method: target.method ?? 'post', fields: { id: r.id, do: verb } }));
+    return { ...r, cells: { ...r.cells, order, when, act: null }, links: { ...r.links, order: `/orders/${order.toLowerCase()}/` }, actions: { ...r.actions, act: actions } };
+  });
+}
+
 const FIRST = ['Ada', 'Grace', 'Linus', 'Margaret', 'Alan', 'Barbara', 'Dennis', 'Radia', 'Ken', 'Hedy', 'Tim', 'Annie', 'Guido', 'Frances', 'Bjarne', 'Katherine', 'Niklaus', 'Sophie', 'Edsger', 'Mary'];
 const LAST = ['Lovelace', 'Hopper', 'Torvalds', 'Hamilton', 'Turing', 'Liskov', 'Ritchie', 'Perlman', 'Thompson', 'Lamarr', 'Berners-Lee', 'Easley', 'van Rossum', 'Allen', 'Stroustrup', 'Johnson', 'Wirth', 'Wilson', 'Dijkstra', 'Jackson'];
 const CITIES: Array<[string, string]> = [['London', 'United Kingdom'], ['New York', 'United States'], ['Helsinki', 'Finland'], ['Boston', 'United States'], ['Manchester', 'United Kingdom'], ['Amsterdam', 'Netherlands'], ['Zürich', 'Switzerland'], ['Tokyo', 'Japan'], ['São Paulo', 'Brazil'], ['Nairobi', 'Kenya'], ['Berlin', 'Germany'], ['Toronto', 'Canada'], ['Sydney', 'Australia'], ['Mumbai', 'India'], ['Paris', 'France'], ['Rotterdam', 'Netherlands']];
@@ -79,13 +99,25 @@ export function generateRows(count: number, seed = 1): Row[] {
 
 /** A `redacted` column: display-only, whatever its other flags say. */
 export const isRedacted = (column: Column | undefined): boolean => column?.type === 'redacted';
-/** The column as the grid treats it: a redacted column cannot be sorted, edited, grouped, aggregated or faceted. Other columns come back as they are. */
+/** An `actions` column: forms, no value. */
+export const isActions = (column: Column | undefined): boolean => column?.type === 'actions';
+/**
+ * The column as the grid treats it: a redacted column cannot be sorted, edited, grouped, aggregated or faceted; an
+ * actions column has no value, so neither can it; a link column's text is not editable (its href would not follow); a
+ * datetime column without a zone is in UTC; a hidden column has no cell to edit and no control to group by. Any
+ * other column comes back as it is.
+ */
 export function normalizeColumn(column: Column): Column {
-  if (column.hidden && !isRedacted(column)) { const { facet: _f, ...rest } = column; return { ...rest, editable: false, groupable: false }; } // no cell to edit, no control to group by
-  if (!isRedacted(column)) return column;
-  const { aggregate: _a, facet: _f, ...rest } = column;
-  return { ...rest, sortable: false, editable: false, groupable: false };
+  if (isRedacted(column)) { const { aggregate: _a, facet: _f, ...rest } = column; return { ...rest, sortable: false, editable: false, groupable: false }; }
+  let c = column;
+  if (isActions(c)) { const { aggregate: _a, facet: _f, ...rest } = c; c = { ...rest, sortable: false, editable: false, groupable: false }; }
+  else if (c.type === 'link' && c.editable) c = { ...c, editable: false };
+  else if (c.type === 'datetime' && !c.timeZone) c = { ...c, timeZone: 'UTC' };
+  if (c.hidden) { const { facet: _f, ...rest } = c; c = { ...rest, editable: false, groupable: false }; }
+  return c;
 }
+/** A temporal column: `date` or `datetime`. */
+export const isTemporal = (column: Column): boolean => column.type === 'date' || column.type === 'datetime';
 /** The column whose values order `column`: its `sortBy` column when that names one, else itself. */
 export const sortKeyColumn = (column: Column, columns: readonly Column[]): Column => (column.sortBy && columns.find((c) => c.id === column.sortBy && !isRedacted(c))) || column;
 /** The columns a group row carries alongside a grouping column: its sort key and its ruby reading, when they are other, unaggregated columns. */
@@ -101,9 +133,9 @@ export function companions(column: Column, columns: readonly Column[]): Column[]
 export const collation = (column: Column, locale: string): string => column.lang ?? locale;
 /** The language of one cell: the row's override for the column, else the column's. */
 export const cellLang = (row: Pick<Row, 'lang'>, column: Column): string | undefined => row.lang?.[column.id] ?? column.lang;
-/** The query with every reference to a redacted column removed: its sort, its group level, its field filter. */
+/** The query with every reference to a redacted or actions column removed (neither has a value): its sort, its group level, its field filter. */
 export function withoutRedacted(q: Query, columns: readonly Column[]): Query {
-  const redacted = new Set(columns.filter(isRedacted).map((c) => c.id));
+  const redacted = new Set(columns.filter((c) => isRedacted(c) || isActions(c)).map((c) => c.id));
   if (!redacted.size) return q;
   const sort = q.sort && redacted.has(q.sort.id) ? null : q.sort;
   const groupBy = q.groupBy.filter((id) => !redacted.has(id));
@@ -162,6 +194,7 @@ export const parseRange = (text: string): [string, string] => { const i = text.i
  */
 export function parseQuery(params: URLSearchParams, columns: readonly Column[], defaults: Partial<Query> & { name?: string } = {}): Query {
   params = ownParams(params, defaults.name);
+  columns = columns.map(normalizeColumn); // what a column may do, not what its flags say
   const sortId = params.get('sort');
   const dir = params.get('dir');
   const col = columns.find((c) => c.id === sortId && c.sortable && !isRedacted(c));
@@ -172,7 +205,7 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
   else if (sizeParam && /^\d+$/.test(sizeParam)) pageSize = Math.min(Math.max(Number(sizeParam), 1), 10000);
   const page = Math.max(1, Number(params.get('page')) || defaults.page || 1);
   const groupBy: string[] = [];
-  for (const g of params.getAll('g')) if (g && columns.some((c) => c.id === g && !isRedacted(c)) && !groupBy.includes(g) && groupBy.length < MAX_GROUP_DEPTH) groupBy.push(g);
+  for (const g of params.getAll('g')) if (g && columns.some((c) => c.id === g && !isRedacted(c) && !isActions(c)) && !groupBy.includes(g) && groupBy.length < MAX_GROUP_DEPTH) groupBy.push(g);
   const xs = params.getAll('x').filter(Boolean);
   const expanded: string[] | 'all' = xs.includes('*') ? 'all' : [...new Set(xs)];
   const filters: Record<string, string> = {};
@@ -208,11 +241,56 @@ export function nextDir(current: Sort | null, columnId: string): SortDir {
   return current?.id === columnId && current.dir === 'ascending' ? 'descending' : 'ascending';
 }
 
+// ---- time zones --------------------------------------------------------------------------------------------------
+// Everything a datetime column needs from a zone, through Intl alone: the offset at an instant, a wall-clock time in
+// the zone for an instant, and the instant for a wall-clock time (the only part that takes two passes, across a DST change).
+const offsetFormats = new Map<string, Intl.DateTimeFormat>();
+/** The zone's UTC offset in milliseconds at `ms`; 0 for an unknown zone. */
+export function zoneOffset(zone: string, ms: number): number {
+  let f = offsetFormats.get(zone);
+  if (!f) { try { f = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }); } catch { return 0; } offsetFormats.set(zone, f); }
+  const name = f.formatToParts(ms).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT'; // "GMT-08:00", "GMT+05:30", "GMT"
+  const m = /GMT([+-])(\d{2}):?(\d{2})?/.exec(name);
+  return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) * 60000 : 0;
+}
+/** Is the zone one Intl knows. */
+export const isTimeZone = (zone: string): boolean => { try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); return true; } catch { return false; } };
+const WALL = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?)?$/;
+/**
+ * The instant for `text` in milliseconds, or NaN. An ISO string with an offset or `Z` is itself; a wall-clock time
+ * without one (`2026-03-01T23:30`, as a `datetime-local` input sends it, or `2026-03-01`) is read in `zone`; with
+ * `endOfDay`, a date alone means the last millisecond of that day, so a range's upper bound includes the day.
+ */
+export function toInstant(text: string, zone = 'UTC', endOfDay = false): number {
+  const t = text.trim();
+  const w = WALL.exec(t);
+  if (!w) return new Date(t).getTime();
+  const dateOnly = w[4] === undefined;
+  const wall = Date.UTC(Number(w[1]), Number(w[2]) - 1, Number(w[3]), Number(w[4] ?? 0), Number(w[5] ?? 0), Number(w[6] ?? 0), Number((w[7] ?? '0').padEnd(3, '0'))) + (dateOnly && endOfDay ? 86400000 - 1 : 0);
+  const guess = wall - zoneOffset(zone, wall);
+  const again = wall - zoneOffset(zone, guess);
+  return again === guess ? guess : wall - zoneOffset(zone, again);
+}
+const wallFormats = new Map<string, Intl.DateTimeFormat>();
+/** The wall-clock time of an instant in `zone` as `YYYY-MM-DDTHH:MM`, the value a `datetime-local` input takes; '' for nothing or an invalid value. */
+export function toWallTime(value: Cell, zone = 'UTC'): string {
+  if (value === null || value === undefined || value === '') return '';
+  const ms = new Date(String(value)).getTime(); if (Number.isNaN(ms)) return '';
+  let f = wallFormats.get(zone);
+  if (!f) { try { f = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); } catch { return ''; } wallFormats.set(zone, f); }
+  const p = Object.fromEntries(f.formatToParts(ms).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
 const numberFormats = new Map<string, Intl.NumberFormat>();
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
-/** The display text of a cell. Numbers and dates are formatted for the locale; the raw value travels in `data-value`. A redacted column has no value to format: its text is `row.display`. */
+/**
+ * The display text of a cell. Numbers and dates are formatted for the locale, a datetime in its column's zone with
+ * the zone's short name ("Mar 1, 2026, 11:30 PM PST"); the raw value travels in `data-value`. A redacted column has
+ * no value to format: its text is `row.display`. An actions column has no text.
+ */
 export function formatCell(column: Column, value: Cell, locale = 'en-US'): string {
-  if (value === null || value === undefined || value === '' || isRedacted(column)) return '';
+  if (value === null || value === undefined || value === '' || isRedacted(column) || isActions(column)) return '';
   if (column.type === 'number' && typeof value === 'number') {
     let f = numberFormats.get(locale); if (!f) { f = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }); numberFormats.set(locale, f); }
     return f.format(value);
@@ -222,14 +300,22 @@ export function formatCell(column: Column, value: Cell, locale = 'en-US'): strin
     let f = dateFormats.get(locale); if (!f) { f = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }); dateFormats.set(locale, f); }
     return f.format(d);
   }
+  if (column.type === 'datetime') {
+    const d = new Date(String(value)); if (Number.isNaN(d.getTime())) return String(value);
+    const zone = column.timeZone && isTimeZone(column.timeZone) ? column.timeZone : 'UTC';
+    const key = `${locale}|${zone}`;
+    let f = dateFormats.get(key); if (!f) { f = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'short' }); dateFormats.set(key, f); }
+    return f.format(d);
+  }
   return String(value);
 }
 
-/** Parse what a user typed into a cell back into the column's value type. */
+/** Parse what a user typed into a cell back into the column's value type. A datetime typed without an offset is read in the column's zone. */
 export function parseCell(column: Column, text: string): Cell {
   const t = text.trim();
   if (t === '') return null;
   if (column.type === 'number') { const n = Number(t.replace(/,/g, '')); return Number.isNaN(n) ? t : n; }
   if (column.type === 'date') { const d = new Date(t); return Number.isNaN(d.getTime()) ? t : d.toISOString().slice(0, 10); }
+  if (column.type === 'datetime') { const ms = toInstant(t, column.timeZone ?? 'UTC'); return Number.isNaN(ms) ? t : new Date(ms).toISOString(); }
   return t;
 }

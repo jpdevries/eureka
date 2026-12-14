@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ACCOUNT_COLUMN, COLUMNS, JA_COLUMNS, generateRows, isQueryParam, parseQuery, queryParams, redactRows, withAccounts, withJapanese } from '../dist/data.js';
+import { ACCOUNT_COLUMN, CELL_COLUMNS, COLUMNS, JA_COLUMNS, generateRows, isQueryParam, parseQuery, queryParams, redactRows, withAccounts, withCells, withJapanese } from '../dist/data.js';
 import { renderFilterForm, renderPagination, renderTable, linkTo, esc } from '../dist/render.js';
 import { VanillaEngine } from '../dist/engine-vanilla.js';
 
@@ -20,16 +20,20 @@ const MAX_ROWS = 50000;
 const datasets = new Map();
 /**
  * The rows and a server-side engine over them; with `redacted`, the account column whose values stay here; with `ja`,
- * the Japanese name columns (kanji with a kana reading as ruby, the hidden reading it sorts by, the romanised form).
+ * the Japanese name columns (kanji with a kana reading as ruby, the hidden reading it sorts by, the romanised form);
+ * with `cells`, the typed cells (an order link, a Los Angeles date-time, the row's actions), whose forms go to
+ * `cells.action` by `cells.method`.
  */
-export function dataset(n, redacted, ja = false) {
-  const key = `${n}:${redacted ? 'redacted' : ''}:${ja ? 'ja' : ''}`;
+export function dataset(n, redacted, ja = false, cells = null) {
+  const key = `${n}:${redacted ? 'redacted' : ''}:${ja ? 'ja' : ''}:${cells ? cells.method + ' ' + cells.action : ''}`;
   let d = datasets.get(key);
   if (!d) {
     let columns = ja ? [COLUMNS[0], ...JA_COLUMNS, ...COLUMNS.slice(1)] : [...COLUMNS];
+    if (cells) columns = [CELL_COLUMNS[0], ...columns, ...CELL_COLUMNS.slice(1)];
     if (redacted) columns = [...columns, ACCOUNT_COLUMN];
     let rows = generateRows(n);
     if (ja) rows = withJapanese(rows);
+    if (cells) rows = withCells(rows, cells);
     if (redacted) rows = withAccounts(rows);
     const engine = new VanillaEngine(); engine.setData(rows, columns);
     d = { rows, columns, engine }; datasets.set(key, d);
@@ -39,9 +43,11 @@ export function dataset(n, redacted, ja = false) {
 const sizeOf = (params) => Math.min(MAX_ROWS, Math.max(1, Number(params.get('n')) || DEFAULT_ROWS));
 const isRedacted = (params) => params.get('redacted') === '1';
 const isJapanese = (params) => params.get('ja') === '1';
+/** The typed cells knob. On the server the action forms POST to /actions/; on the static site they GET a page that shows what arrived. */
+const cellsOf = (params, assets = '/') => (params.get('cells') === '1' ? (assets === '/' ? { action: '/actions/', method: 'post' } : { action: '../action/', method: 'get' }) : null);
 
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 const INTRO = {
@@ -60,14 +66,16 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   const n = sizeOf(params);
   const redacted = isRedacted(params);
   const ja = isJapanese(params);
-  const { rows, columns, engine } = dataset(n, redacted, ja);
+  const cells = cellsOf(params, assets);
+  const { rows, columns, engine } = dataset(n, redacted, ja, cells);
   const facets = params.get('facets') !== '0';
   const query = parseQuery(params, columns, { facets });
   const view = engine.query(query);
   const keep = keepParams(params);
   const href = (patch) => linkTo(pathname, query, patch, keep);
   const engineName = params.get('engine') === 'tanstack' ? 'tanstack' : 'vanilla';
-  const source = params.get('source') === 'server' && assets === '/' ? 'server' : 'client';
+  // client: the rows travel as JSON; server: the element fetches each view; dom: the element reads the rows from the table itself
+  const source = params.get('source') === 'server' && assets === '/' ? 'server' : params.get('source') === 'dom' ? 'dom' : 'client';
   const cv = params.get('cv') === '2' ? 2 : params.get('cv') === '1' ? 1 : 0;
   const table = renderTable({ title: 'Customers', columns, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '' });
   const frame = params.get('frame') === '1';
@@ -80,7 +88,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
-    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}"`);
+    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}${cells ? '&cells=1' : ''}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
     if (frame) attrs.push('frame');
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
@@ -90,7 +98,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ' · link, date-time and action cells' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   const heading = customTitle ?? title;
   return `<!doctype html>
 <html lang="en">
@@ -160,6 +168,7 @@ export function index() {
 <li>Grouped by country, then status, sorted by the amount total: <a href="/baseline/?g=country&g=status&sort=amount&dir=descending">baseline</a>, <a href="/table/?g=country&g=status&sort=amount&dir=descending">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending">grid (a treegrid)</a>; with the TanStack engine: <a href="/table/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">grid</a></li>
 <li>A redacted column (the account number stays on the server; the cells show "Ending 1234" and nothing can sort, search, group or edit it): <a href="/baseline/?redacted=1">baseline</a>, <a href="/table/?redacted=1">table</a>, <a href="/grid/?redacted=1">grid</a>, <a href="/table/?redacted=1&source=server">server-side pages</a></li>
 <li>Japanese names (kanji with the kana reading as ruby, sorted and searched by the reading, the romanised form in its own language): <a href="/baseline/?ja=1">baseline</a>, <a href="/table/?ja=1&sort=name_ja">table, sorted by reading</a>, <a href="/grid/?ja=1&g=name_ja&sort=name_ja">grid, grouped by name</a>, <a href="/table/?ja=1&engine=tanstack&sort=name_ja">TanStack engine</a></li>
+<li>Link, date-time and action cells (an order number that links, the last order in Los Angeles time, the row's actions as small forms that POST without script): <a href="/baseline/?cells=1">baseline</a>, <a href="/table/?cells=1">table</a>, <a href="/grid/?cells=1">grid</a>, <a href="/grid/?cells=1&source=dom&n=200&size=all">grid, rows read from the table itself</a>, <a href="/table/?cells=1&source=server">server-side pages</a></li>
 <li><a href="/two/">Two named grids on one page</a>: separate ids and query parameters, one URL</li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
@@ -185,9 +194,19 @@ export function createServer() {
         return;
       }
       if (p === '/two/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(twoPage({ pathname: p, params: url.searchParams })); return; }
+      if (p === '/actions/' && req.method === 'POST') {
+        // what a host's action endpoint would do: here, show what arrived and link back
+        let body = ''; req.setEncoding('utf8'); req.on('data', (c) => { body += c; });
+        req.on('end', () => {
+          const fields = [...new URLSearchParams(body)].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Action received · a11y-table</title><link rel="stylesheet" href="/demo.css"></head><body><main><h1>Action received</h1><p>The demo server got this POST; a real host would act on it and redirect.</p><dl>${fields}</dl><p><a href="${esc(req.headers.referer || '/')}">Back to the table</a></p></main></body></html>`);
+        });
+        return;
+      }
       if (p === '/rows.json') {
         const n = sizeOf(url.searchParams);
-        const { columns, engine } = dataset(n, isRedacted(url.searchParams), isJapanese(url.searchParams));
+        const { columns, engine } = dataset(n, isRedacted(url.searchParams), isJapanese(url.searchParams), cellsOf(url.searchParams));
         const view = engine.query(parseQuery(url.searchParams, columns, { facets: url.searchParams.get('facets') === '1' }));
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
         res.end(JSON.stringify({ ...view, rows: redactRows(view.rows, columns), count: n }));

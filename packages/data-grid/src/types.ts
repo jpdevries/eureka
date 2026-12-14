@@ -1,7 +1,11 @@
 // Shared types: what a grid is made of, what the host asks the engine, what the engine answers.
 
-/** `redacted`: display-only. The cell shows the server's text; the value never reaches the browser (see README). */
-export type ColumnType = 'text' | 'number' | 'date' | 'redacted';
+/**
+ * `date` is a calendar day (ISO `YYYY-MM-DD`); `datetime` an instant (ISO with offset), shown in the column's time zone.
+ * `link`: the cell's text is its value and `row.links[columnId]` its href. `actions`: no value; `row.actions[columnId]`
+ * lists small forms. `redacted`: display-only. The cell shows the server's text; the value never reaches the browser.
+ */
+export type ColumnType = 'text' | 'number' | 'date' | 'datetime' | 'link' | 'actions' | 'redacted';
 /** How a column rolls up on a group row. `count` and `uniqueCount` count leaf rows; the rest read the leaf values. */
 export type Aggregate = 'count' | 'sum' | 'min' | 'max' | 'uniqueCount';
 export interface Column {
@@ -25,8 +29,14 @@ export interface Column {
   hidden?: boolean;
   /** Another column shown as ruby text under this one's cells (`<ruby>山田<rt>やまだ</rt></ruby>`). */
   ruby?: string;
+  /** A `datetime` column's IANA time zone (`America/Los_Angeles`); cells are shown, filtered and edited in it. Default UTC. */
+  timeZone?: string;
+  /** An `actions` column: the column whose text names the row inside each action's accessible name ("Resolve EXC-0004"). Default: the first drawn column. */
+  context?: string;
 }
 export type Cell = string | number | null;
+/** One action in an `actions` cell: a small form. `action` is its URL; `fields` travel as hidden inputs. POST works without script. */
+export interface Action { label: string; action: string; method?: 'get' | 'post'; fields?: Record<string, string> }
 
 /** A group row's identity: the group key path, the column grouped on and its value. */
 export interface GroupInfo { key: string; columnId: string; value: Cell; count: number; expanded: boolean }
@@ -39,6 +49,10 @@ export interface Row {
   display?: Record<string, string>;
   /** Per-cell language where a row differs from its column's `lang` (a mixed-language column). */
   lang?: Record<string, string>;
+  /** The href of each `link` column's cell; the cell's text is in `cells`. */
+  links?: Record<string, string>;
+  /** The forms of each `actions` column's cell. */
+  actions?: Record<string, Action[]>;
   /** Present on a group row; its cells are the aggregates (and the group value in the grouping column). */
   group?: GroupInfo;
   /** Present on every row when the view is grouped. */

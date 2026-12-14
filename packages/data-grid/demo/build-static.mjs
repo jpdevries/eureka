@@ -22,7 +22,8 @@ const PAGES = [
   ['frame', 'grid', 'frame=1&size=250', 'Frame layout'],
   ['redacted', 'grid', 'redacted=1', 'A redacted column'],
   ['tanstack', 'table', 'engine=tanstack', 'The TanStack engine'],
-  ['japanese', 'grid', 'ja=1', 'Japanese names']
+  ['japanese', 'grid', 'ja=1', 'Japanese names'],
+  ['cells', 'grid', 'cells=1', 'Link, date-time and action cells']
 ];
 
 export function buildStatic(out = path.join(pkg, 'dist-static')) {
@@ -39,10 +40,35 @@ export function buildStatic(out = path.join(pkg, 'dist-static')) {
     fs.mkdirSync(path.join(out, dir), { recursive: true });
     fs.writeFileSync(path.join(out, dir, 'index.html'), html);
   }
+  fs.mkdirSync(path.join(out, 'action'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'action', 'index.html'), actionPage());
   fs.mkdirSync(path.join(out, 'two'), { recursive: true });
   fs.writeFileSync(path.join(out, 'two', 'index.html'), twoPage({ pathname: '', params: new URLSearchParams('n=120'), assets: '../' }));
   fs.writeFileSync(path.join(out, 'index.html'), landing());
   return out;
+}
+
+/** Where the static site's action forms go: a page that shows the query string a real host would have received as a POST. */
+function actionPage() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Action received · a11y-table</title>
+<link rel="stylesheet" href="../demo.css">
+</head>
+<body>
+<main>
+<h1>Action received</h1>
+<p>On this static host the action forms use <code>GET</code>, so what a real host would receive as a <code>POST</code> body is in the query string:</p>
+<dl id="fields"></dl>
+<p><a href="../cells/">Back to the table</a></p>
+<script>document.getElementById('fields').innerHTML = [...new URLSearchParams(location.search)].map(([k, v]) => '<dt>' + k.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) + '</dt><dd>' + v.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]) + '</dd>').join('');</script>
+</main>
+</body>
+</html>
+`;
 }
 
 function landing() {
@@ -66,6 +92,7 @@ function landing() {
 <li><a href="frame/">Frame layout</a>: the filter and the pagination stay on screen and the table scrolls between them, with 250 rows per page.</li>
 <li><a href="redacted/">A redacted column</a>: the account number stays on the server; the cells show “Ending 1234” and nothing can sort, search, group, facet or edit it.</li>
 <li><a href="japanese/">Japanese names</a>: kanji with the kana reading as ruby, <a href="japanese/?sort=name_ja">sorted by the reading</a> rather than by code point, searched by the hidden reading (try <a href="japanese/?q=やまだ">やまだ</a> or <a href="japanese/?q=yamada">yamada</a>), <a href="japanese/?g=name_ja&amp;sort=name_ja">grouped by name</a>, every cell in its own <code>lang</code>.</li>
+<li><a href="cells/">Link, date-time and action cells</a>: an order number that links to its order, the last order shown in Los Angeles time as a <code>&lt;time&gt;</code> and filtered by a date-time range, and each row's actions as small forms that work without script. In grid mode, Enter on an actions cell reaches its buttons and the arrow keys move between them.</li>
 <li><a href="two/">Two grids on one page</a>: each with a <code>name</code>, so control ids and query parameters stay apart in one URL.</li>
 <li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/jpdevries/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
 </ul>

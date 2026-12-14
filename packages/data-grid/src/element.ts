@@ -2,10 +2,10 @@
 // filtering and paging detach and reattach them, and only rows the server never sent (a later page in server mode)
 // are created, with the same render functions the server used. Table mode keeps the native table; the `interactive`
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
-import { DEFAULT_PAGE_SIZE, formatCell, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, formatCell, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { cellContent, countText, num, renderFacetControls, renderGroupControls, renderRow, statusText, type GroupRender } from './render.js';
-import type { Aggregate, Cell, Column, ColumnType, Engine, Query, Row, View } from './types.js';
+import type { Action, Aggregate, Cell, Column, ColumnType, Engine, Query, Row, View } from './types.js';
 
 interface Source { query(q: Query): Promise<View> | View }
 
@@ -22,12 +22,20 @@ class RemoteSource implements Source {
   }
 }
 
-const INTERACTIVE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+const INTERACTIVE = 'button, a[href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
 /** A cell's own text: the base of a `<ruby>` without its reading, else the text content. */
 function cellText(td: HTMLTableCellElement): string {
   const ruby = td.querySelector('ruby');
   if (!ruby) return (td.textContent ?? '').trim();
   return [...ruby.childNodes].filter((n) => !(n instanceof Element && (n.tagName === 'RT' || n.tagName === 'RP'))).map((n) => n.textContent ?? '').join('').trim();
+}
+/** An action as its rendered form holds it: the button's label without the row context, the URL, the method and the hidden fields. */
+function actionFromForm(form: HTMLFormElement): Action {
+  const button = form.querySelector('button');
+  const label = button ? [...button.childNodes].filter((n) => !(n instanceof Element && n.classList.contains('visually-hidden'))).map((n) => n.textContent ?? '').join('').trim() : '';
+  const fields: Record<string, string> = {};
+  for (const input of form.querySelectorAll<HTMLInputElement>('input[type="hidden"]')) fields[input.name] = input.value;
+  return { label, action: form.getAttribute('action') ?? '', method: form.getAttribute('method')?.toLowerCase() === 'get' ? 'get' : 'post', fields };
 }
 const mark = (name: string) => performance.mark(`a11y-table:${name}:start`);
 const measure = (name: string) => { performance.mark(`a11y-table:${name}:end`); performance.measure(`a11y-table:${name}`, `a11y-table:${name}:start`, `a11y-table:${name}:end`); };
@@ -99,7 +107,9 @@ export class A11yTable extends HTMLElement {
       id: th.dataset.column!, label: th.textContent!.trim(), type: (th.dataset.type as ColumnType) || 'text',
       sortable: th.hasAttribute('data-sortable'), editable: th.hasAttribute('data-editable'), groupable: th.hasAttribute('data-groupable'),
       ...(th.dataset.aggregate ? { aggregate: th.dataset.aggregate as Aggregate } : {}), ...(th.dataset.facet ? { facet: th.dataset.facet as 'values' | 'range' } : {}),
-      ...(th.dataset.lang ? { lang: th.dataset.lang } : {}), ...(th.dataset.sortBy ? { sortBy: th.dataset.sortBy } : {}), ...(th.dataset.ruby ? { ruby: th.dataset.ruby } : {}), ...(th.hasAttribute('data-hidden') ? { hidden: true } : {})
+      ...(th.dataset.lang ? { lang: th.dataset.lang } : {}), ...(th.dataset.sortBy ? { sortBy: th.dataset.sortBy } : {}), ...(th.dataset.ruby ? { ruby: th.dataset.ruby } : {}), ...(th.hasAttribute('data-hidden') ? { hidden: true } : {}),
+      // a datetime header without a zone takes the element's, else the browser's; the server's renderer always writes one
+      ...(th.dataset.type === 'datetime' ? { timeZone: th.dataset.timeZone || this.getAttribute('time-zone') || Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(th.dataset.context ? { context: th.dataset.context } : {})
     }));
     this.#redacted = this.#columns.filter(isRedacted).map((c) => c.id);
     const url = new URL(location.href);
@@ -139,11 +149,13 @@ export class A11yTable extends HTMLElement {
 
   #rowFromDom(tr: HTMLTableRowElement): Row {
     const cells: Record<string, Cell> = {};
-    let display: Record<string, string> | undefined, lang: Record<string, string> | undefined;
+    let display: Record<string, string> | undefined, lang: Record<string, string> | undefined, links: Record<string, string> | undefined, actions: Record<string, Action[]> | undefined;
     for (const c of this.#columns) {
       const td = tr.querySelector<HTMLTableCellElement>(`td[data-column="${c.id}"]`);
       if (isRedacted(c)) { if (td) (display ??= {})[c.id] = cellText(td); continue; } // the text, never a value
       if (!td) { cells[c.id] = null; continue; } // a hidden column draws no cell: rows with hidden values must arrive as JSON
+      if (isActions(c)) { cells[c.id] = null; (actions ??= {})[c.id] = [...td.querySelectorAll('form')].map(actionFromForm); continue; }
+      if (c.type === 'link') { const a = td.querySelector('a[href]'); if (a) (links ??= {})[c.id] = a.getAttribute('href')!; }
       const raw = td.dataset.value;
       cells[c.id] = raw !== undefined ? (c.type === 'number' ? Number(raw) : raw) : cellText(td) || null;
       const l = td.getAttribute('lang');
@@ -152,6 +164,8 @@ export class A11yTable extends HTMLElement {
     const row: Row = { id: tr.dataset.id!, cells };
     if (display) row.display = display;
     if (lang) row.lang = lang;
+    if (links) row.links = links;
+    if (actions) row.actions = actions;
     return row;
   }
 
@@ -176,6 +190,15 @@ export class A11yTable extends HTMLElement {
       btn.type = 'button'; btn.dataset.sort = th.dataset.column!; btn.textContent = (a ?? th).textContent!.trim();
       if (a) a.replaceWith(btn); else th.replaceChildren(btn);
     }
+    // an action form submits as it would without script unless the host handles the event and prevents it
+    this.#table.addEventListener('submit', (e) => {
+      const form = (e.target as Element).closest<HTMLFormElement>('form.a11y-table__action');
+      if (!form) return;
+      const tr = form.closest('tr'), td = form.closest('td');
+      const a = actionFromForm(form);
+      const ok = this.dispatchEvent(new CustomEvent('a11y-table-action', { bubbles: true, cancelable: true, detail: { rowId: tr?.dataset.id, columnId: td?.dataset.column, ...a } }));
+      if (!ok) e.preventDefault();
+    });
     this.#table.addEventListener('click', (e) => {
       const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-sort], button[data-toggle]');
       if (!btn) return;
@@ -401,8 +424,8 @@ export class A11yTable extends HTMLElement {
     } else {
       t.removeAttribute('role'); t.removeAttribute('aria-multiselectable'); t.removeAttribute('aria-describedby');
       for (const th of t.tHead?.rows[0]?.cells ?? []) { th.removeAttribute('tabindex'); th.querySelector('button')?.removeAttribute('tabindex'); }
-      for (const tr of this.#rowNodes.values()) { tr.removeAttribute('aria-selected'); for (const td of tr.cells) td.removeAttribute('tabindex'); }
-      for (const tr of this.#groupNodes.values()) for (const td of tr.cells) { td.removeAttribute('tabindex'); td.querySelector('button')?.removeAttribute('tabindex'); }
+      for (const tr of this.#rowNodes.values()) { tr.removeAttribute('aria-selected'); for (const td of tr.cells) td.removeAttribute('tabindex'); for (const w of tr.querySelectorAll('[tabindex="-1"]')) w.removeAttribute('tabindex'); }
+      for (const tr of this.#groupNodes.values()) { for (const td of tr.cells) td.removeAttribute('tabindex'); for (const w of tr.querySelectorAll('[tabindex="-1"]')) w.removeAttribute('tabindex'); }
       t.removeEventListener('keydown', this.#onKeydown);
       t.removeEventListener('click', this.#onClick);
       t.removeEventListener('focusin', this.#onFocusin);
@@ -412,7 +435,8 @@ export class A11yTable extends HTMLElement {
 
   #prepareGridRow(tr: HTMLTableRowElement): void {
     for (const td of tr.cells) td.tabIndex = -1;
-    if (tr.hasAttribute('data-group')) { tr.querySelector('button[data-toggle]')?.setAttribute('tabindex', '-1'); return; }
+    for (const w of tr.querySelectorAll<HTMLElement>(INTERACTIVE)) w.setAttribute('tabindex', '-1'); // links and action buttons are reached from their cell, not by Tab
+    if (tr.hasAttribute('data-group')) return;
     if (this.hasAttribute('selectable')) tr.setAttribute('aria-selected', String(this.#selected.has(tr.dataset.id!)));
   }
 
@@ -479,9 +503,10 @@ export class A11yTable extends HTMLElement {
     switch (e.key) {
       // treegrid: on a group's first cell Right Arrow opens a closed group and Left Arrow closes an open one;
       // Left Arrow on the first cell of a row inside a group goes to the group
-      case 'ArrowRight': if (inWidget) { handled = false; break; } if (group && col === 0 && !expanded) this.#toggleGroup(group, 'cell'); else this.#moveTo(row, col + 1); break;
+      // inside a cell with several controls (an actions cell), Right and Left Arrow move between them
+      case 'ArrowRight': if (inWidget) { handled = this.#siblingWidget(cell, target, 1); break; } if (group && col === 0 && !expanded) this.#toggleGroup(group, 'cell'); else this.#moveTo(row, col + 1); break;
       case 'ArrowLeft': {
-        if (inWidget) { handled = false; break; }
+        if (inWidget) { handled = this.#siblingWidget(cell, target, -1); break; }
         if (group && col === 0 && expanded) { this.#toggleGroup(group, 'cell'); break; }
         const parent = col === 0 ? this.#parentRow(tr) : null;
         if (parent) this.#moveTo(this.#rows().indexOf(parent), 0); else this.#moveTo(row, col - 1);
@@ -495,8 +520,9 @@ export class A11yTable extends HTMLElement {
       case 'PageUp': this.#moveTo(row - step, col); break;
       case 'Enter': case 'F2': {
         if (inWidget) { handled = false; break; }
-        const widget = cell.querySelector<HTMLElement>(INTERACTIVE);
-        if (widget) { if (e.key === 'Enter' && widget instanceof HTMLButtonElement) widget.click(); else widget.focus(); }
+        // one button is pressed; a link, or the first of several controls, is focused (Enter again follows or presses it)
+        const widgets = cell.querySelectorAll<HTMLElement>(INTERACTIVE);
+        if (widgets.length) { const w = widgets[0]!; if (e.key === 'Enter' && widgets.length === 1 && w instanceof HTMLButtonElement) w.click(); else w.focus(); }
         else if (this.#canEdit(cell)) this.#startEdit(cell);
         else handled = false;
         break;
@@ -513,6 +539,15 @@ export class A11yTable extends HTMLElement {
     }
     if (handled) e.preventDefault();
   };
+
+  /** Focus the next or previous control inside the cell; false when there is none that way (the key then keeps its default). */
+  #siblingWidget(cell: HTMLTableCellElement, from: HTMLElement, step: 1 | -1): boolean {
+    const widgets = [...cell.querySelectorAll<HTMLElement>(INTERACTIVE)];
+    const next = widgets[widgets.indexOf(from.closest<HTMLElement>(INTERACTIVE)!) + step];
+    if (!next) return false;
+    next.focus();
+    return true;
+  }
 
   #toggleSelect(tr: HTMLTableRowElement): void {
     const id = tr.dataset.id!;

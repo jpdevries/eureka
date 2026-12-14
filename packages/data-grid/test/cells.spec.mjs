@@ -1,0 +1,124 @@
+// Typed cells on the demo's `?cells=1` pages: a link column, a datetime column in Los Angeles time and an actions column
+// of small forms. Without script the forms post and the links follow; enhanced, the cells survive every redraw, the
+// grid stays one tab stop, Enter reaches the controls and the arrow keys move between them.
+import { test, expect, ready, afterView, violations, ENGINES } from './helpers.mjs';
+
+const whenValues = (page) => page.locator('tbody td[data-column="when"]').evaluateAll((tds) => tds.map((td) => td.dataset.value));
+/** The wall-clock month of an instant in Los Angeles. */
+const laMonth = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit' }).format(new Date(iso));
+const focusedName = (page) => page.evaluate(() => { const a = document.activeElement; return `${a.tagName.toLowerCase()}:${a.textContent.trim()}`; });
+
+test.describe('without script', () => {
+  test.beforeEach(({ javaScriptEnabled }) => test.skip(javaScriptEnabled, 'the no-JS project'));
+
+  test('the header declares the types, the cells carry links, <time> and forms, and a form posts', async ({ page }) => {
+    await page.goto('/baseline/?cells=1&n=60');
+    await expect(page.locator('th[data-column="order"]')).toHaveAttribute('data-type', 'link');
+    await expect(page.locator('th[data-column="when"]')).toHaveAttribute('data-time-zone', 'America/Los_Angeles');
+    await expect(page.locator('th[data-column="act"]')).toHaveAttribute('data-context', 'order');
+    expect(await page.locator('th[data-column="act"] a').count()).toBe(0); // nothing to sort
+    const first = page.locator('tbody tr').first();
+    await expect(first.locator('td[data-column="order"] a')).toHaveAttribute('href', /^\/orders\/exc-\d{4}\/$/);
+    await expect(first.locator('td[data-column="joined"] time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+    await expect(first.locator('td[data-column="when"] time')).toHaveText(/ P[SD]T$/);
+    const forms = first.locator('td[data-column="act"] form');
+    expect(await forms.count()).toBeGreaterThan(0);
+    const button = forms.first().getByRole('button');
+    await expect(button).toHaveAccessibleName(/^(Pause|Resume|Reopen) EXC-\d{4}$/); // the row's order number names the action
+    const verb = await forms.first().locator('input[name="do"]').inputValue();
+    await button.click();
+    await expect(page.getByRole('heading', { name: 'Action received' })).toBeVisible();
+    await expect(page.locator('dd').nth(1)).toHaveText(verb);
+    await page.getByRole('link', { name: 'Back to the table' }).click();
+    await expect(page.locator('th[data-column="order"]')).toBeVisible();
+  });
+
+  test('a datetime range in the URL is read in the column zone; the link column sorts by its text', async ({ page }) => {
+    await page.goto('/baseline/?cells=1&n=120&size=all&f.when=2026-03-01T00:00..2026-03-31T23:59');
+    await expect(page.locator('caption')).toContainText('rows match the field filters');
+    const values = await whenValues(page);
+    expect(values.length).toBeGreaterThan(0);
+    for (const v of values) expect(laMonth(v)).toBe('2026-03');
+    await expect(page.locator('#a11y-table-f-when-min')).toHaveAttribute('type', 'datetime-local');
+    await expect(page.locator('#a11y-table-f-when-min')).toHaveValue('2026-03-01T00:00');
+    await page.goto('/baseline/?cells=1&n=120&size=all&sort=order&dir=descending');
+    await expect(page.locator('tbody tr').first().locator('td[data-column="order"] a')).toHaveText('EXC-0120');
+  });
+});
+
+test.describe('enhanced', () => {
+  test.beforeEach(({ javaScriptEnabled }) => test.skip(!javaScriptEnabled, 'needs script'));
+
+  for (const engine of ENGINES) {
+    test(`${engine}: rows drawn after a sort keep their links, times and forms; a datetime range filters in the zone`, async ({ page }) => {
+      await page.goto(`/grid/?cells=1&n=60&size=10&engine=${engine}`);
+      await ready(page, engine);
+      await afterView(page, () => page.getByRole('button', { name: /^Order( |$)/ }).click());
+      await afterView(page, () => page.getByRole('button', { name: /^Order( |$)/ }).click()); // descending: rows the server never drew
+      const first = page.locator('tbody tr').first();
+      await expect(first.locator('td[data-column="order"] a')).toHaveAttribute('href', '/orders/exc-0060/');
+      await expect(first.locator('td[data-column="when"] time')).toHaveText(/ P[SD]T$/);
+      expect(await first.locator('td[data-column="act"] form input[name="id"]').first().inputValue()).toBe('r60');
+      await afterView(page, () => page.locator('#a11y-table-f-when-min').fill('2026-03-01T00:00'));
+      await afterView(page, () => page.locator('#a11y-table-f-when-max').fill('2026-03-31T23:59'));
+      await expect(page.getByRole('status')).toContainText('rows match the field filters');
+      const values = await whenValues(page);
+      expect(values.length).toBeGreaterThan(0);
+      for (const v of values) expect(laMonth(v)).toBe('2026-03');
+      expect((await page.evaluate(() => location.search))).toContain('f.when=2026-03-01T00%3A00..2026-03-31T23%3A59');
+    });
+  }
+
+  test('grid mode: one tab stop, Enter reaches the controls, the arrow keys move between them, a single button fires the action event', async ({ page }) => {
+    await page.goto('/grid/?cells=1&n=60&size=all&g=status&x=%2A'); // grouped by status, so each group's rows share a set of actions
+    await ready(page, 'vanilla');
+    expect(await page.locator('[tabindex="0"]').count()).toBe(1);
+    expect(await page.locator('tbody :is(a, button):not([tabindex="-1"])').count()).toBe(0); // links and action buttons are reached from their cell
+    const two = page.locator('td.a11y-table__actions').filter({ has: page.locator('form:nth-child(2)') }).first(); // a paused row: Resume and Close
+    await two.focus();
+    await page.keyboard.press('Enter'); expect(await focusedName(page)).toMatch(/^button:Resume EXC-\d{4}$/);
+    await page.keyboard.press('ArrowRight'); expect(await focusedName(page)).toMatch(/^button:Close EXC-\d{4}$/);
+    await page.keyboard.press('ArrowRight'); expect(await focusedName(page)).toMatch(/^button:Close/); // no further control: stays
+    await page.keyboard.press('ArrowLeft'); expect(await focusedName(page)).toMatch(/^button:Resume/);
+    await page.keyboard.press('Escape'); expect(await page.evaluate(() => document.activeElement.tagName)).toBe('TD');
+    const link = page.locator('td[data-column="order"]').first();
+    await link.focus(); await page.keyboard.press('Enter'); expect(await focusedName(page)).toMatch(/^a:EXC-\d{4}$/); // a link is focused, not followed
+    await page.keyboard.press('Escape');
+    // a cell with one button: Enter presses it; the host handles the event and keeps the page
+    await page.evaluate(() => { window.__actions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__actions.push(e.detail); e.preventDefault(); }); });
+    const one = page.locator('td.a11y-table__actions').filter({ hasNot: page.locator('form:nth-child(2)') }).first();
+    const id = await one.locator('input[name="id"]').inputValue();
+    await one.focus(); await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.__actions)).toEqual([{ rowId: id, columnId: 'act', label: expect.stringMatching(/^(Pause|Reopen)$/), action: '/actions/', method: 'post', fields: { id, do: expect.stringMatching(/^(pause|reopen)$/) } }]);
+    expect(await page.evaluate(() => location.pathname)).toBe('/grid/');
+    expect(await page.evaluate(() => document.activeElement.closest('td') !== null)).toBe(true);
+  });
+
+  test('rows read from the table itself keep their links, forms and instants', async ({ page }) => {
+    await page.goto('/table/?cells=1&source=dom&n=30&size=all');
+    await ready(page, 'vanilla');
+    expect(await page.locator('script[data-rows]').count()).toBe(0);
+    await afterView(page, () => page.getByRole('button', { name: /^Order( |$)/ }).click());
+    await afterView(page, () => page.getByRole('button', { name: /^Order( |$)/ }).click());
+    const first = page.locator('tbody tr').first();
+    await expect(first.locator('td[data-column="order"] a')).toHaveAttribute('href', '/orders/exc-0030/');
+    await expect(first.locator('td[data-column="when"] time')).toHaveAttribute('datetime', /Z$/);
+    const row = await page.evaluate(() => { const r = document.querySelector('a11y-table').view.rows[0]; return { order: r.cells.order, href: r.links.order, when: r.cells.when, actions: r.actions.act.map((a) => [a.label, a.method, a.fields]) }; });
+    expect(row.order).toBe('EXC-0030'); expect(row.href).toBe('/orders/exc-0030/'); expect(row.when).toMatch(/Z$/);
+    expect(row.actions.length).toBeGreaterThan(0);
+    expect(row.actions[0][1]).toBe('post'); expect(row.actions[0][2]).toEqual({ id: 'r30', do: expect.any(String) });
+    expect(row.actions[0][0]).not.toContain('EXC'); // the label alone, without the row context the button also reads out
+  });
+
+  test('axe: the typed cells in grid mode', async ({ page }) => {
+    await page.goto('/grid/?cells=1&n=60&size=10&g=status&x=%2A');
+    await ready(page, 'vanilla');
+    expect(await violations(page)).toEqual([]);
+  });
+});
+
+test('axe: the typed cells on the no-JS page', async ({ page, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled, 'axe needs script; the baseline page has none of its own');
+  await page.goto('/baseline/?cells=1&n=60&size=10');
+  expect(await violations(page)).toEqual([]);
+});
