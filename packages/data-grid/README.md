@@ -163,6 +163,7 @@ The element reads its configuration from the table the server rendered; there is
 | `<th>` | `data-hidden` (with `hidden`) | Parsed, searched and sortable, never drawn: no body cells. Rows must arrive as JSON |
 | `<th>` | `data-time-zone` | A `datetime` column's IANA zone; the server's renderer always writes one (UTC unless the column says otherwise) |
 | `<th>` | `data-context` | An `actions` column: the column whose text names the row inside each action's accessible name |
+| `<th>` | `data-new-tab` | A `link` column fixed to open its own tab (`true`) or never (`false`); absent, the column follows the grid's setting (see [Links in their own tab](#links-in-their-own-tab)) |
 | `<tr>` | `data-id` | The row's id |
 | `<td>` | `data-value` | The raw value of a number, date or datetime cell; the text content is the formatted value, inside `<time datetime>` for the temporal types |
 | `<td>` | `<a href>` | A `link` cell: the text is the value, the href is `row.links[columnId]` |
@@ -185,6 +186,7 @@ creates the live region itself.
 | `engine` | `vanilla` (default) or `tanstack` |
 | `locale` | BCP 47 tag for collation and formatting; defaults to the document's `lang` |
 | `time-zone` | IANA zone for a `datetime` column whose header carries no `data-time-zone` (hand-written headers); defaults to the browser's zone |
+| `new-tabs` | The own-tab setting's default: present, links of `link` columns that follow the setting open their own tab unless the URL says `tabs=0`. The server renders with the same default |
 | `interactive` | Grid mode: `role="grid"` and the key map below. Can be toggled at runtime |
 | `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`) |
@@ -230,6 +232,7 @@ The URL is the state, on the server and in the browser alike:
 | `g` | A column to group by, repeated for nested levels (at most three) |
 | `x` | An expanded group's key, repeated; `x=*` expands all. A key is `country:France>status:active`, values URI-encoded |
 | `page`, `size` | The page number and rows per page (`all`) |
+| `tabs` | `1` or `0`: links of `link` columns that follow the setting open their own tab, or not. Written only when it differs from the host's default; a form sends a hidden `0` and then the checkbox's `1`, and the last one counts |
 
 Anything else in the URL is kept as it is on every link and form. `parseQuery(params, columns, defaults)` and
 `queryParams(query)` convert between a `URLSearchParams` and a `Query`.
@@ -326,6 +329,28 @@ sort, filter and page.
 
 A host that renders the table by hand, without the rows JSON, gets all three back from the DOM: the element reads
 the href, the instant in `data-value` and each form's fields when it builds its rows (the demo's `source=dom`).
+
+### Links in their own tab
+
+A `link` column can open each row's link in a tab of its own: `target="_orders-order-r12"`, a name unique to the row
+and the column within the grid, so a second click on the same order returns to the tab already open rather than
+opening another. Browsers treat an underscored name that is not `_blank`, `_self`, `_parent` or `_top` as an
+ordinary window name, and the underscore keeps it apart from a host's own. The link's text gains, visually hidden,
+"(opens in its own tab)", so its name says what it does.
+
+Who decides is layered:
+
+- A column with `newTab: true` always opens its own tab; with `newTab: false` never. The header carries it as
+  `data-new-tab`.
+- A column without it follows the grid's setting, which the user controls through an "Open links in their own tab"
+  checkbox the filter form renders whenever such a column exists. The setting travels in the URL as `tabs=1` or
+  `tabs=0`, so it works without script and survives every link and form.
+- The host sets the default: `{ newTabs: true }` in `parseQuery`'s defaults and in the `defaults` passed to
+  `renderFilterForm`, `renderPagination` and `linkTo` (so they write `tabs` only when it differs), and the
+  `new-tabs` attribute on the element. The demo's `?newtabs=1` pages show it.
+
+Enhanced, toggling the box repaints the link cells that follow the setting in place, and rows drawn later follow it
+too. The hidden text never enters the data: the element reads a link cell's visible text back from the DOM.
 
 ### Editing a row in your own dialog
 

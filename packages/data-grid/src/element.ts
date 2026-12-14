@@ -5,7 +5,7 @@
 import { DEFAULT_PAGE_SIZE, formatCell, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { cellContent, countText, num, renderFacetControls, renderGroupControls, renderRow, statusText, type GroupRender } from './render.js';
-import type { Action, Aggregate, Cell, Column, ColumnType, Engine, Query, Row, View } from './types.js';
+import type { Action, Aggregate, Cell, Column, ColumnType, Engine, Query, QueryDefaults, Row, View } from './types.js';
 
 interface Source { query(q: Query): Promise<View> | View }
 
@@ -23,11 +23,17 @@ class RemoteSource implements Source {
 }
 
 const INTERACTIVE = 'button, a[href], input:not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
-/** A cell's own text: the base of a `<ruby>` without its reading, else the text content. */
+/** The text of a node without its visually hidden parts (a link's "(opens in its own tab)"). */
+function visibleText(node: Node): string {
+  if (node instanceof Element && node.classList.contains('visually-hidden')) return '';
+  if (!node.hasChildNodes()) return node.textContent ?? '';
+  return [...node.childNodes].map(visibleText).join('');
+}
+/** A cell's own text: the base of a `<ruby>` without its reading, else the visible text content. */
 function cellText(td: HTMLTableCellElement): string {
   const ruby = td.querySelector('ruby');
-  if (!ruby) return (td.textContent ?? '').trim();
-  return [...ruby.childNodes].filter((n) => !(n instanceof Element && (n.tagName === 'RT' || n.tagName === 'RP'))).map((n) => n.textContent ?? '').join('').trim();
+  if (!ruby) return visibleText(td).trim();
+  return [...ruby.childNodes].filter((n) => !(n instanceof Element && (n.tagName === 'RT' || n.tagName === 'RP'))).map(visibleText).join('').trim();
 }
 /** An action as its rendered form holds it: the button's label without the row context, the URL, the method and the hidden fields. */
 function actionFromForm(form: HTMLFormElement): Action {
@@ -69,6 +75,10 @@ export class A11yTable extends HTMLElement {
   #locale = 'en-US';
   /** The grid's name (the `name` attribute): prefixes its query parameters and control ids so several grids share a page. */
   #name: string | undefined;
+  /** What the URL does not say: the own-tab setting's default (the `new-tabs` attribute). */
+  #defaults: QueryDefaults = {};
+  /** The own-tab setting the rows were last drawn with; a change repaints the link cells that follow it. */
+  #lastTabs = false;
   #scroller: HTMLElement | null = null;
   #lastPage = 0;
   // grid mode
@@ -126,7 +136,7 @@ export class A11yTable extends HTMLElement {
       if (c.type !== 'text' && c.type !== 'link' && !isRedacted(c) && !isActions(c) && v !== null) td.dataset.value = String(v); else delete td.dataset.value;
       const l = row.lang?.[c.id] ?? c.lang;
       if (l) td.setAttribute('lang', l); else td.removeAttribute('lang');
-      td.innerHTML = cellContent(row, c, this.#locale, this.#columns);
+      td.innerHTML = cellContent(row, c, this.#locale, this.#columns, { newTabs: this.#query.newTabs, name: this.#name });
     }
     if (this.#grid) { this.#prepareGridRow(tr); this.#settleCurrentCell(); }
   }
@@ -153,14 +163,17 @@ export class A11yTable extends HTMLElement {
       ...(th.dataset.aggregate ? { aggregate: th.dataset.aggregate as Aggregate } : {}), ...(th.dataset.facet ? { facet: th.dataset.facet as 'values' | 'range' } : {}),
       ...(th.dataset.lang ? { lang: th.dataset.lang } : {}), ...(th.dataset.sortBy ? { sortBy: th.dataset.sortBy } : {}), ...(th.dataset.ruby ? { ruby: th.dataset.ruby } : {}), ...(th.hasAttribute('data-hidden') ? { hidden: true } : {}),
       // a datetime header without a zone takes the element's, else the browser's; the server's renderer always writes one
-      ...(th.dataset.type === 'datetime' ? { timeZone: th.dataset.timeZone || this.getAttribute('time-zone') || Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(th.dataset.context ? { context: th.dataset.context } : {})
+      ...(th.dataset.type === 'datetime' ? { timeZone: th.dataset.timeZone || this.getAttribute('time-zone') || Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...(th.dataset.context ? { context: th.dataset.context } : {}),
+      ...(th.dataset.newTab !== undefined ? { newTab: th.dataset.newTab === 'true' } : {})
     }));
     this.#redacted = this.#columns.filter(isRedacted).map((c) => c.id);
     const url = new URL(location.href);
     this.#name = this.getAttribute('name') || undefined;
+    this.#defaults = { newTabs: this.hasAttribute('new-tabs') };
     const sizeAttr = this.getAttribute('page-size');
     const pageSize = sizeAttr === 'all' ? 0 : sizeAttr ? Number(sizeAttr) : DEFAULT_PAGE_SIZE;
-    this.#query = parseQuery(url.searchParams, this.#columns, { pageSize, facets: !!this.querySelector('.a11y-table__facets'), name: this.#name }); // facets only when there are controls to show them
+    this.#query = parseQuery(url.searchParams, this.#columns, { pageSize, facets: !!this.querySelector('.a11y-table__facets'), name: this.#name, ...this.#defaults }); // facets only when there are controls to show them
+    this.#lastTabs = this.#query.newTabs;
     for (const tr of this.#tbody.rows) if (tr.dataset.id && !tr.hasAttribute('data-group')) this.#rowNodes.set(tr.dataset.id, tr);
 
     const src = this.getAttribute('src');
@@ -261,6 +274,7 @@ export class A11yTable extends HTMLElement {
       form.addEventListener('change', (e) => {
         const el = e.target as HTMLSelectElement | HTMLInputElement;
         if (el.name === paramName('g', this.#name)) { const groupBy = [...form.querySelectorAll<HTMLSelectElement>(`select[name="${paramName('g', this.#name)}"]`)].map((s) => s.value).filter((v, i, a) => v && a.indexOf(v) === i); this.#run({ groupBy, expanded: [], page: 1 }); }
+        else if (el.name === paramName('tabs', this.#name) && el instanceof HTMLInputElement && el.type === 'checkbox') this.#run({ newTabs: el.checked });
         else if (el.name.startsWith(paramName('f.', this.#name))) this.#run({ ...this.#fieldFilters(), page: 1 });
       });
       form.addEventListener('click', (e) => {
@@ -369,6 +383,8 @@ export class A11yTable extends HTMLElement {
     const wanted: HTMLTableRowElement[] = new Array(view.rows.length);
     let tpl: HTMLTemplateElement | null = null;
     const g: GroupRender = { control: 'button', query: q, groupKeys: view.groupKeys ?? [], treegrid: this.#grid };
+    const cells = { newTabs: q.newTabs, name: this.#name };
+    const tabsChanged = q.newTabs !== this.#lastTabs; this.#lastTabs = q.newTabs;
     const usedGroups = new Set<string>();
     for (let i = 0; i < view.rows.length; i++) {
       const row = view.rows[i]!;
@@ -394,7 +410,7 @@ export class A11yTable extends HTMLElement {
         const sig = this.#engine ? '' : JSON.stringify(row);
         if (!tr) {
           tpl ??= document.createElement('template');
-          tpl.innerHTML = renderRow(row, this.#columns, null, this.#locale);
+          tpl.innerHTML = renderRow(row, this.#columns, null, this.#locale, undefined, cells);
           tr = tpl.content.firstElementChild as HTMLTableRowElement;
           this.#rowNodes.set(row.id, tr);
           if (this.#grid) this.#prepareGridRow(tr);
@@ -402,6 +418,10 @@ export class A11yTable extends HTMLElement {
         } else if (sig && tr.dataset.sig !== sig) {
           if (tr.dataset.sig !== undefined || this.hasAttribute('data-ready')) this.#repaintRow(tr, row);
           tr.dataset.sig = sig;
+        } else if (tabsChanged) {
+          // the own-tab setting changed: the link cells that follow it get or lose their targets
+          for (const c of this.#columns) if (c.type === 'link' && c.newTab === undefined) { const td = tr.querySelector<HTMLTableCellElement>(`td[data-column="${c.id}"]`); if (td) td.innerHTML = cellContent(row, c, this.#locale, this.#columns, cells); }
+          if (this.#grid) this.#prepareGridRow(tr);
         }
         if (row.tree) tr.dataset.depth = String(row.tree.depth); else delete tr.dataset.depth;
         if (row.tree && this.#grid) { tr.setAttribute('aria-level', String(row.tree.depth + 1)); tr.setAttribute('aria-setsize', String(row.tree.setSize)); tr.setAttribute('aria-posinset', String(row.tree.posInSet)); }
@@ -426,7 +446,7 @@ export class A11yTable extends HTMLElement {
     if (this.#sizeSelect) this.#sizeSelect.value = q.pageSize === 0 ? 'all' : String(q.pageSize);
     // every other parameter in the URL (another grid's state included) is kept as it is right now, not as it was at hydration
     const keep = new URLSearchParams([...new URL(location.href).searchParams].filter(([k]) => !isQueryParam(k, this.#name)));
-    const params = queryParams(q, keep, this.#name).toString();
+    const params = queryParams(q, keep, this.#name, this.#defaults).toString();
     history.replaceState(null, '', location.pathname + (params ? `?${params}` : ''));
     this.#syncControls(view);
     if (announce) this.#announce(this.#nextAnnouncement ?? statusText(view, q, this.#columns, this.#count));
@@ -658,7 +678,7 @@ export class A11yTable extends HTMLElement {
     this.#engine?.update(tr.dataset.id!, column.id, value); // the engine re-sorts on the next query; the row stays put now
     // repaint from the row so a ruby reading and the cell's language survive the edit
     const row = this.#view?.rows.find((r) => r.id === tr.dataset.id);
-    if (row) { row.cells[column.id] = value; td.innerHTML = cellContent(row, column, this.#locale, this.#columns); } else td.textContent = text;
+    if (row) { row.cells[column.id] = value; td.innerHTML = cellContent(row, column, this.#locale, this.#columns, { newTabs: this.#query.newTabs, name: this.#name }); } else td.textContent = text;
     td.focus();
     this.dispatchEvent(new CustomEvent('a11y-table-change', { bubbles: true, detail: { rowId: tr.dataset.id, columnId: column.id, value, previous } }));
   }

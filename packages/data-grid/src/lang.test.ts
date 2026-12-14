@@ -12,7 +12,7 @@ const columns: Column[] = [COLUMNS[0]!, ...JA_COLUMNS, ...COLUMNS.slice(1)];
 const rows: Row[] = withJapanese(generateRows(240));
 // one Korean name in the Japanese column: the row's own language wins over the column's
 rows[3] = { ...rows[3]!, cells: { ...rows[3]!.cells, name_ja: 'Kim Min-jun', name_kana: 'きむ みんじゅん', name_romaji: 'Kim Min-jun' }, lang: { name_ja: 'ko' } };
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, ...p });
 function make(): Engine[] { const v = new VanillaEngine(), t = new TanStackEngine(); v.setData(rows, columns); t.setData(rows, columns); return [v, t]; }
 const engines = make().map((e) => [e.name, e] as const);
 const ja = new Intl.Collator('ja', { numeric: true, sensitivity: 'base' });

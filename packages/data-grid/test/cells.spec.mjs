@@ -181,3 +181,66 @@ test.describe('a host edits a row in its own dialog', () => {
     await expect(page.locator('tbody tr').first().locator('td[data-column="name"]')).toHaveText(before);
   });
 });
+
+test.describe('links in their own tab', () => {
+  const targets = (page) => page.locator('tbody td[data-column="order"] a').evaluateAll((as) => as.map((a) => a.getAttribute('target')));
+
+  test('no script: the checkbox carries the setting through the URL, default off or on, and the links say what they do', async ({ page, javaScriptEnabled }) => {
+    test.skip(javaScriptEnabled, 'the no-JS project');
+    await page.goto('/baseline/?cells=1&n=30&size=10');
+    expect(await targets(page)).toEqual(new Array(10).fill(null));
+    const box = page.getByLabel('Open links in their own tab');
+    await expect(box).not.toBeChecked();
+    await box.check();
+    await page.getByRole('button', { name: 'Filter' }).click();
+    expect(new URL(page.url()).searchParams.getAll('tabs')).toEqual(['0', '1']); // the hidden 0, then the box
+    const t = await targets(page);
+    expect(t).toHaveLength(10);
+    expect(new Set(t).size).toBe(10); // one tab per row
+    for (const x of t) expect(x).toMatch(/^_a11y-table-order-r\d+$/);
+    await expect(page.locator('tbody td[data-column="order"] a').first()).toHaveAccessibleName(/^EXC-\d{4} \(opens in its own tab\)$/);
+    await expect(page.getByLabel('Open links in their own tab')).toBeChecked();
+    await page.getByRole('link', { name: 'Next page' }).click(); // the setting travels with the other links
+    expect(new URL(page.url()).searchParams.get('tabs')).toBe('1');
+    expect((await targets(page))[0]).toMatch(/^_a11y-table-order-r\d+$/);
+    // default on: the clean URL opens tabs; unchecking sends tabs=0
+    await page.goto('/baseline/?cells=1&n=30&size=10&newtabs=1');
+    await expect(page.getByLabel('Open links in their own tab')).toBeChecked();
+    expect((await targets(page))[0]).toMatch(/^_a11y-table-order-/);
+    await page.getByLabel('Open links in their own tab').uncheck();
+    await page.getByRole('button', { name: 'Filter' }).click();
+    expect(new URL(page.url()).searchParams.getAll('tabs')).toEqual(['0']);
+    expect(await targets(page)).toEqual(new Array(10).fill(null));
+  });
+
+  test('enhanced: toggling the box repaints the links in place and new rows follow; the grid stays one tab stop', async ({ page, javaScriptEnabled }) => {
+    test.skip(!javaScriptEnabled, 'needs script');
+    await page.goto('/grid/?cells=1&n=30&size=10');
+    await ready(page, 'vanilla');
+    const first = page.locator('tbody tr').first();
+    await first.evaluate((tr) => { tr.dataset.marker = 'same-node'; });
+    await first.locator('td[data-column="order"]').focus();
+    await afterView(page, () => page.getByLabel('Open links in their own tab').check());
+    expect(new URL(page.url()).searchParams.get('tabs')).toBe('1');
+    await expect(page.locator('tbody tr').first()).toHaveAttribute('data-marker', 'same-node');
+    const t = await targets(page);
+    expect(new Set(t).size).toBe(10);
+    await expect(page.locator('tbody td[data-column="order"] a').first()).toHaveAccessibleName(/\(opens in its own tab\)$/);
+    expect(await page.locator('tbody a:not([tabindex="-1"])').count()).toBe(0);
+    expect(await page.locator('table [tabindex="0"]').count()).toBe(1); // the current cell is still the one tab stop
+    await afterView(page, () => page.getByRole('button', { name: 'Next page' }).click()); // rows the server never drew
+    expect((await targets(page)).every((x) => /^_a11y-table-order-r\d+$/.test(x))).toBe(true);
+    await afterView(page, () => page.getByLabel('Open links in their own tab').uncheck());
+    expect(new URL(page.url()).searchParams.has('tabs')).toBe(false);
+    expect(await targets(page)).toEqual(new Array(10).fill(null));
+    expect(await page.evaluate(() => document.querySelector('a11y-table').view.rows[0].cells.order)).toMatch(/^EXC-\d{4}$/); // the hidden text never enters the data
+    // the element's default: with new-tabs the clean URL opens tabs, and the box reflects it
+    await page.goto('/grid/?cells=1&n=30&size=10&newtabs=1');
+    await ready(page, 'vanilla');
+    await expect(page.getByLabel('Open links in their own tab')).toBeChecked();
+    expect((await targets(page))[0]).toMatch(/^_a11y-table-order-/);
+    await afterView(page, () => page.getByLabel('Open links in their own tab').uncheck());
+    expect(new URL(page.url()).searchParams.get('tabs')).toBe('0');
+    expect(await targets(page)).toEqual(new Array(10).fill(null));
+  });
+});

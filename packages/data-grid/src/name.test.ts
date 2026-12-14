@@ -9,7 +9,7 @@ import { VanillaEngine } from './engine-vanilla.js';
 import { linkTo, renderFacetControls, renderFilterForm, renderGroupControls, renderPagination } from './render.js';
 import type { Query } from './types.js';
 
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 50, newTabs: false, ...p });
 const url = new URLSearchParams('customers.sort=amount&customers.dir=descending&customers.q=ada&customers.f.status=active&orders.sort=name&orders.page=3&theme=dark&q=unrelated');
 
 describe('the query protocol with a name', () => {
