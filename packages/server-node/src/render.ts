@@ -16,6 +16,13 @@ export interface FragmentOptions {
   catalog?: (lang: string) => Catalog | undefined;
   /** Where the icon sprite and other assets are served (default "/assets/"). */
   assetsBasePath?: string;
+  /**
+   * Wrap the fragment in `<div class="eureka-root">` (default true): the stylesheet keys its font, box sizing, container
+   * and colours off that root, so without it the listing does not lay out. `false` when the host provides the root
+   * itself, as the default document does. A string adds classes to it (`eureka-root--fill` gives the frame a bounded
+   * height to scroll inside).
+   */
+  root?: boolean | string;
 }
 
 export interface DefaultRendererOptions extends FragmentOptions {
@@ -27,6 +34,8 @@ export interface DefaultRendererOptions extends FragmentOptions {
   bodyClass?: string;
   /** An id for the document's <main>, so a host's skip link can target it. */
   mainId?: string;
+  /** The element bundle's URL, added to `scripts` when enhancing (default "/assets/js/eureka-browser.js"); `false` when `scripts` already names it. */
+  elementScript?: string | false;
 }
 
 /**
@@ -40,9 +49,10 @@ export function renderFragment(ctx: PageContext, o: FragmentOptions = {}): strin
   const assets = o.assetsBasePath ?? '/assets/';
   const catalog = (o.catalog ?? loadCatalog)(ctx.lang);
   const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(ctx.gotoNotFound !== undefined ? { gotoNotFound: ctx.gotoNotFound } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: assets } });
-  if (!o.enhance) return form;
   const attrs = Object.entries({ api: basePath, assets, lang: ctx.lang, ...(o.elementAttributes ?? {}) }).map(([k, v]) => ` ${k}="${escapeHtml(v)}"`).join('');
-  return `<eureka-browser${attrs}>${form}</eureka-browser>`;
+  const inner = o.enhance ? `<eureka-browser${attrs}>${form}</eureka-browser>` : form;
+  if (o.root === false) return inner;
+  return `<div class="eureka-root${typeof o.root === 'string' && o.root ? ' ' + escapeHtml(o.root) : ''}">${inner}</div>`;
 }
 
 export function createDefaultRenderer(o: DefaultRendererOptions = {}) {
@@ -50,10 +60,10 @@ export function createDefaultRenderer(o: DefaultRendererOptions = {}) {
     lang: ctx.lang,
     title: o.title ?? 'Eureka Media Browser',
     stylesheets: [o.stylesheetHref ?? '/assets/css/eureka.css'],
-    scripts: [...(o.scripts ?? []), ...(o.enhance ? ['/assets/js/eureka-browser.js'] : [])],
-    bodyClass: ['modal-section', o.bodyClass].filter(Boolean).join(' '),
+    scripts: [...(o.scripts ?? []), ...(o.enhance && o.elementScript !== false && !(o.scripts ?? []).includes(o.elementScript ?? '/assets/js/eureka-browser.js') ? [o.elementScript ?? '/assets/js/eureka-browser.js'] : [])],
+    ...(o.bodyClass ? { bodyClass: o.bodyClass } : {}),
     ...(o.mainId ? { mainId: o.mainId } : {}),
-    body: renderFragment(ctx, o)
+    body: renderFragment(ctx, { ...o, root: false }) // the document's own #root.eureka-root is the root
   });
 }
 

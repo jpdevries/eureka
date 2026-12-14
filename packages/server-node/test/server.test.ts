@@ -170,14 +170,22 @@ describe('rendering inside a host page', () => {
     await fetch(`${origin}/assets/components/eureka/?path=assets%2Fimg`);
     const ctx = rendered[0]!;
     const form = renderFragment(ctx);
-    expect(form.startsWith('<form')).toBe(true); expect(form).not.toContain('<html'); expect(form).toContain('enctype="multipart/form-data"');
+    expect(form.startsWith('<div class="eureka-root"><form')).toBe(true); expect(form.endsWith('</div>')).toBe(true); // the stylesheet lays out from this root
+    expect(form).not.toContain('<html'); expect(form).toContain('enctype="multipart/form-data"');
     expect(form).toContain('action="/assets/components/eureka/"');
+    expect(renderFragment(ctx, { root: false }).startsWith('<form')).toBe(true);
+    expect(renderFragment(ctx, { root: 'eureka-root--fill' }).startsWith('<div class="eureka-root eureka-root--fill">')).toBe(true);
     const enhanced = renderFragment(ctx, { enhance: true, elementAttributes: { 'data-host': 'x' }, assetsBasePath: '/static/eureka/' });
-    expect(enhanced).toMatch(/^<eureka-browser api="\/assets\/components\/eureka\/" assets="\/static\/eureka\/" lang="en" data-host="x"><form/);
+    expect(enhanced).toMatch(/^<div class="eureka-root"><eureka-browser api="\/assets\/components\/eureka\/" assets="\/static\/eureka\/" lang="en" data-host="x"><form/);
     expect(enhanced).toContain('/static/eureka/img/icons.svg#'); // the sprite follows the assets base
     const doc = createDefaultRenderer({ mainId: 'content', enhance: true })(ctx);
     expect(doc).toMatch(/^<!doctype html>/); expect(doc).toContain('<main id="content">'); expect(doc).toContain('<eureka-browser api=');
+    expect(doc.match(/class="eureka-root"/g)).toHaveLength(1); // the document's root, not a second one from the fragment
+    expect(doc).not.toContain('modal-section'); // a 2.0 body class the 3.0 stylesheet never reads
     expect(doc).toContain('<script type="module" src="/assets/js/eureka-browser.js"></script>');
+    const own = createDefaultRenderer({ enhance: true, scripts: ['/static/eureka/js/eureka-browser.js'], elementScript: false })(ctx);
+    expect(own.match(/eureka-browser\.js/g)).toHaveLength(1); // the host's bundle alone, no 404 twin
+    expect(createDefaultRenderer({ enhance: true, scripts: ['/x/eureka-browser.js'], elementScript: '/x/eureka-browser.js' })(ctx).match(/eureka-browser\.js/g)).toHaveLength(1); // the same path named twice is still one tag
     expect(createDefaultRenderer()(ctx)).toContain('<main>');
   });
 });

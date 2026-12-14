@@ -125,11 +125,16 @@ const handle = createEurekaHandler({
 });
 ```
 
-`renderFragment(ctx, options)` returns the `<form>` of spec 03 (NOJS-01), or with `enhance` the form inside
-`<eureka-browser>` with its `api`, `assets` and `lang` attributes set (add more through `elementAttributes`).
-`assetsBasePath` is where the icon sprite is served (default `/assets/`); `catalog` overrides where translations come
-from. The host adds the stylesheet and, when enhancing, the element bundle. To keep the default document but give its
-`<main>` an id for a skip link, pass `mainId` to `createDefaultRenderer`.
+`renderFragment(ctx, options)` returns `<div class="eureka-root">` around the `<form>` of spec 03 (NOJS-01), or
+with `enhance` around the form inside `<eureka-browser>` with its `api`, `assets` and `lang` attributes set (add
+more through `elementAttributes`). The root is what the stylesheet lays out from (its font, box sizing, container and
+colours), so the fragment needs nothing on the host's `<body>`; `root: 'eureka-root--fill'` adds the class that gives
+the wide frame a bounded height to scroll inside, and `root: false` leaves the wrapper to the host. `assetsBasePath`
+is where the icon sprite is served (default `/assets/`); `catalog` overrides where translations come from. The host
+adds the stylesheet and, when enhancing, the element bundle. To keep the default document but give its `<main>` an
+id for a skip link, pass `mainId` to `createDefaultRenderer`; when the host serves the bundle itself and names it in
+`scripts`, pass `elementScript: false` (or the same path) so no second tag is added. The default document no longer
+puts 2.0's `modal-section` class on `<body>`; the 3.0 stylesheet never read it.
 
 The Level 0 form posts `multipart/form-data`, since it carries uploads. The handler also reads an
 `application/x-www-form-urlencoded` body on that route (a test client, or a host's own form without files), so a
