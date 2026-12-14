@@ -53,9 +53,28 @@ the operating system prefers, and a page that declares `color-scheme: light dark
 the grid's root: the `<a11y-table>` element, or on a page without the element a wrapper with class `a11y-table` (or
 `a11y-table--frame`) around the head, table and foot.
 
-Theming is custom properties, read from any ancestor, `:root` included: `--a11y-table-border`, `--a11y-table-head`,
-`--a11y-table-stripe`, `--a11y-table-focus`, `--a11y-table-selected`, and `--a11y-table-font` (unset, the grid
-inherits the page's font). A host value always wins over the defaults.
+Theming is custom properties, read from any ancestor, `:root` included. A host value always wins over the defaults;
+the stylesheet declares no colour, padding or focus value outside this registry:
+
+| Property | Default | Themes |
+|---|---|---|
+| `--a11y-table-border` | `light-dark(#c8c8c8, #555)` | Cell and control-box borders |
+| `--a11y-table-head` | `light-dark(#f3f3f3, #2a2a2a)` | Header cells and group rows |
+| `--a11y-table-stripe` | `light-dark(#fafafa, #1e1e1e)` | Every other body row |
+| `--a11y-table-focus` | `light-dark(#0b57d0, #8ab4f8)` | The focus ring and the edit field's border |
+| `--a11y-table-selected` | `light-dark(#e3ecfb, #2b3a55)` | A selected row in grid mode |
+| `--a11y-table-font` | `inherit` | The grid's font family |
+| `--a11y-table-line-height` | `1.4` | The grid's line height |
+| `--a11y-table-cell-padding-block`, `--a11y-table-cell-padding-inline` | `.35rem`, `.6rem` | Cell padding; the group indentation and the edit field follow. Density is these two and the line height |
+| `--a11y-table-radius` | `0` | Corner radius of the grouping and facet boxes and of the edit field (the table's own borders are collapsed, so it takes none) |
+| `--a11y-table-focus-width`, `--a11y-table-focus-offset` | `2px`, `2px` | The focus ring on sort controls and, in grid mode, on cells (where the ring is drawn inside the cell, the offset is the negative width) |
+| `--a11y-table-head-size` | `3rem` | In the frame layout, the scroll padding under the stuck header row until the element measures it |
+
+A compact grid for a dense dashboard, for instance:
+
+```css
+.dashboard { --a11y-table-cell-padding-block: .15rem; --a11y-table-cell-padding-inline: .4rem; --a11y-table-line-height: 1.25; }
+```
 
 ## Use
 
