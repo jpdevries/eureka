@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { createFilesystemSource, createEurekaHandler, startServer, type PageContext } from '../src/index.js';
+import { createFilesystemSource, createEurekaHandler, createDefaultRenderer, renderFragment, startServer, type PageContext } from '../src/index.js';
 import { requestLanguage } from '../src/handler.js';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -127,6 +127,11 @@ describe('Level 0 protocol (03)', () => {
     const r = await fetch(`${origin}/assets/components/eureka/`, { method: 'POST', body: fd });
     expect(await r.text()).toContain('<p id="cd">assets/img/redwoods</p>');
   });
+  it('reads a urlencoded POST the same way, so a test client or a host form without files works', async () => {
+    const body = new URLSearchParams({ eureka__mediaSourceId: '0', 'eureka__upload-dir': 'assets/img', 'eureka__media-browser_0__browsing': '0||assets/img/redwoods' });
+    const r = await fetch(`${origin}/assets/components/eureka/`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
+    expect(await r.text()).toContain('<p id="cd">assets/img/redwoods</p>');
+  });
   it('goes to a typed folder, whichever button submitted, and keeps the folder on an unknown path (NOJS-32b)', async () => {
     const post = async (goto: string, extra: Record<string, string> = {}) => {
       rendered = [];
@@ -156,6 +161,24 @@ describe('Level 0 protocol (03)', () => {
     const c = await fetch(`${origin}/assets/components/eureka/`, { method: 'POST', body: choose });
     const text = await c.text();
     expect(text).toContain('Eureka!'); expect(text).toContain('uploads/form-upload.png');
+  });
+});
+
+describe('rendering inside a host page', () => {
+  it('renderFragment is the Level 0 form alone, or the form inside <eureka-browser>; the default renderer wraps it in a document with an optional main id', async () => {
+    rendered = [];
+    await fetch(`${origin}/assets/components/eureka/?path=assets%2Fimg`);
+    const ctx = rendered[0]!;
+    const form = renderFragment(ctx);
+    expect(form.startsWith('<form')).toBe(true); expect(form).not.toContain('<html'); expect(form).toContain('enctype="multipart/form-data"');
+    expect(form).toContain('action="/assets/components/eureka/"');
+    const enhanced = renderFragment(ctx, { enhance: true, elementAttributes: { 'data-host': 'x' }, assetsBasePath: '/static/eureka/' });
+    expect(enhanced).toMatch(/^<eureka-browser api="\/assets\/components\/eureka\/" assets="\/static\/eureka\/" lang="en" data-host="x"><form/);
+    expect(enhanced).toContain('/static/eureka/img/icons.svg#'); // the sprite follows the assets base
+    const doc = createDefaultRenderer({ mainId: 'content', enhance: true })(ctx);
+    expect(doc).toMatch(/^<!doctype html>/); expect(doc).toContain('<main id="content">'); expect(doc).toContain('<eureka-browser api=');
+    expect(doc).toContain('<script type="module" src="/assets/js/eureka-browser.js"></script>');
+    expect(createDefaultRenderer()(ctx)).toContain('<main>');
   });
 });
 

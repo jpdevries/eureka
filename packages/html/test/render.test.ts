@@ -334,6 +334,10 @@ describe('document shell', () => {
     expect(doc).toContain('<link rel="stylesheet" href="/a.css">');
     expect(doc).toContain('<div id="root" class="eureka-root"><p>x</p></div>');
     expect(doc).toContain('<script type="module" src="/e.js"></script>');
+    expect(doc).toContain('<main>'); // no id unless asked
+  });
+  it('gives <main> an id for a host skip link', () => {
+    expect(renderDocument({ lang: 'en', body: '', mainId: 'content' })).toContain('<main id="content">');
   });
 });
 
