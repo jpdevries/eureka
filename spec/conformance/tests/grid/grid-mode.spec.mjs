@@ -1,0 +1,163 @@
+// Spec 12, grid mode: GRID_INTERACTIVE_URL holds an <a11y-table interactive>. Skipped when there is no such page.
+import { test, expect, GRID_INTERACTIVE_URL, grid, table, columns, canSort, drawn, gridName, param, params, ready, afterView, axeCheck } from './helpers.mjs';
+
+const cell = (page) => page.evaluate(() => {
+  const a = document.activeElement, td = a.closest('td, th');
+  if (!td) return `${a.tagName.toLowerCase()}`;
+  const rows = [...td.closest('table').querySelectorAll('thead tr, tbody tr')];
+  return `${td.tagName.toLowerCase()} r${rows.indexOf(td.parentElement)} c${td.cellIndex}${a !== td ? ' >' + a.tagName.toLowerCase() : ''}`;
+});
+
+test.beforeEach(async ({ page }) => {
+  test.skip(!GRID_INTERACTIVE_URL, 'no GRID_INTERACTIVE_URL');
+  await page.goto(GRID_INTERACTIVE_URL);
+  test.skip((await page.locator('a11y-table[interactive]').count()) === 0, 'the page has no <a11y-table interactive>');
+  await ready(page);
+});
+
+test('GRID-70,71,74 a grid with one tab stop, every control inside reached from its cell, and a key description', async ({ page }) => {
+  const t = table(page);
+  await expect(t).toHaveAttribute('role', /^(grid|treegrid)$/);
+  await expect(t).toHaveAccessibleDescription(/arrow keys/i);
+  expect(await t.locator('[tabindex="0"]').count()).toBe(1);
+  expect(await t.locator(':is(a[href], button, input:not([type="hidden"]), select):not([tabindex="-1"])').count()).toBe(0);
+  await t.locator('[tabindex="0"]').focus();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement.closest('table') !== null)).toBe(false); // Tab leaves the grid
+  await page.keyboard.press('Shift+Tab');
+  expect(await page.evaluate(() => document.activeElement.closest('table') !== null)).toBe(true);
+});
+
+test('GRID-72 the key map: arrows, Home, End, Control, Page keys, Enter on a control', async ({ page }) => {
+  const cols = (await columns(page)).filter(drawn);
+  const last = cols.length - 1;
+  await table(page).locator('tbody td').first().focus();
+  expect(await cell(page)).toBe('td r1 c0');
+  await page.keyboard.press('ArrowRight'); expect(await cell(page)).toBe('td r1 c1');
+  await page.keyboard.press('ArrowDown'); expect(await cell(page)).toBe('td r2 c1');
+  await page.keyboard.press('ArrowLeft'); expect(await cell(page)).toBe('td r2 c0');
+  await page.keyboard.press('ArrowUp'); expect(await cell(page)).toBe('td r1 c0');
+  await page.keyboard.press('End'); expect(await cell(page)).toBe(`td r1 c${last}`);
+  await page.keyboard.press('Home'); expect(await cell(page)).toBe('td r1 c0');
+  await page.keyboard.press('Control+Home'); expect(await cell(page)).toBe('th r0 c0');
+  await page.keyboard.press('PageDown'); expect(await cell(page)).toMatch(/^td r\d+ c0$/);
+  await page.keyboard.press('Control+End'); expect(await cell(page)).toMatch(new RegExp(`^td r\\d+ c${last}$`));
+  const sortable = cols.find(canSort);
+  if (sortable) {
+    const col = cols.indexOf(sortable);
+    await page.keyboard.press('Control+Home');
+    for (let i = 0; i < col; i++) await page.keyboard.press('ArrowRight');
+    expect(await cell(page)).toBe(`th r0 c${col}`);
+    const name = await gridName(page);
+    await afterView(page, () => page.keyboard.press('Enter')); // Enter on a cell with one button presses it
+    expect((await params(page))[param('sort', name)]).toBe(sortable.id);
+    expect(await cell(page)).toBe(`th r0 c${col}`); // focus stays on the cell
+  }
+});
+
+test('GRID-72,73 editing, where the page allows it: Enter edits, Escape cancels, Enter commits and the change event fires', async ({ page }) => {
+  const el = page.locator('a11y-table[interactive]').first();
+  const editable = (await columns(page)).filter(drawn).find((c) => c.editable && ['text', 'number'].includes(c.type));
+  test.skip(!(await el.evaluate((e) => e.hasAttribute('editable'))) || !editable, 'no editable text or number column on this page');
+  const td = table(page).locator(`tbody tr:not([data-group]) td[data-column="${editable.id}"]`).first();
+  const before = (await td.textContent()).trim();
+  await td.focus();
+  await page.keyboard.press('Enter');
+  const input = td.locator('input');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveAccessibleName(new RegExp(`^${editable.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, editing`));
+  await page.keyboard.type('x');
+  await page.keyboard.press('Escape');
+  await expect(td).toHaveText(before);
+  await expect(td).toBeFocused();
+  await page.evaluate(() => { window.__changes = []; document.querySelector('a11y-table').addEventListener('a11y-table-change', (e) => window.__changes.push(e.detail)); });
+  await page.keyboard.press('F2'); // selects the current text, so typing replaces it
+  await page.keyboard.type(editable.type === 'number' ? '42' : 'Conformance');
+  await page.keyboard.press('Enter');
+  await expect(td).toHaveText(editable.type === 'number' ? '42' : 'Conformance');
+  await expect(td).toBeFocused();
+  const changes = await page.evaluate(() => window.__changes);
+  expect(changes).toHaveLength(1);
+  expect(changes[0]).toMatchObject({ rowId: expect.any(String), columnId: editable.id, value: editable.type === 'number' ? 42 : 'Conformance', previous: before });
+});
+
+test('GRID-70,72 a treegrid while grouped: row attributes, Right and Left Arrow on group rows, Space toggles', async ({ page }) => {
+  const groupable = (await columns(page)).find((c) => c.groupable && !c.hidden && !['redacted', 'actions'].includes(c.type));
+  test.skip(!groupable, 'no groupable column on this page');
+  const name = await gridName(page);
+  await afterView(page, () => grid(page).locator(`select[name="${param('g', name)}"]`).first().selectOption(groupable.id));
+  const t = table(page);
+  await expect(t).toHaveAttribute('role', 'treegrid');
+  const group = t.locator('tbody tr[data-group]').first();
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(group).toHaveAttribute('aria-level', '1');
+  await expect(group).toHaveAttribute('aria-posinset', '1');
+  await expect(group).toHaveAttribute('aria-setsize', /^\d+$/);
+  await group.locator('th, td').first().focus();
+  await afterView(page, () => page.keyboard.press('ArrowRight'));
+  await expect(t.locator('tbody tr[data-group]').first()).toHaveAttribute('aria-expanded', 'true');
+  await expect(t.locator('tbody tr[data-depth="1"]').first()).toHaveAttribute('aria-level', '2');
+  await page.keyboard.press('ArrowDown'); expect(await cell(page)).toBe('td r2 c0');
+  await page.keyboard.press('ArrowLeft'); expect(await cell(page)).toBe('th r1 c0'); // up to the group
+  await afterView(page, () => page.keyboard.press('ArrowLeft'));
+  await expect(t.locator('tbody tr[data-group]').first()).toHaveAttribute('aria-expanded', 'false');
+  await afterView(page, () => page.keyboard.press(' '));
+  await expect(t.locator('tbody tr[data-group]').first()).toHaveAttribute('aria-expanded', 'true');
+  await afterView(page, () => grid(page).locator(`select[name="${param('g', name)}"]`).first().selectOption(''));
+  await expect(t).toHaveAttribute('role', 'grid');
+  expect(await t.locator('tbody tr[aria-level]').count()).toBe(0);
+});
+
+test('GRID-72 selection, where the page allows it: Space selects, aria-selected and the select event follow', async ({ page }) => {
+  const el = page.locator('a11y-table[interactive]').first();
+  test.skip(!(await el.evaluate((e) => e.hasAttribute('selectable'))), 'the page does not allow selection');
+  await page.evaluate(() => { window.__selects = []; document.querySelector('a11y-table').addEventListener('a11y-table-select', (e) => window.__selects.push(e.detail.selected)); });
+  const row = table(page).locator('tbody tr:not([data-group])').first();
+  await expect(row).toHaveAttribute('aria-selected', 'false');
+  await row.locator('td').first().focus();
+  await page.keyboard.press(' ');
+  await expect(row).toHaveAttribute('aria-selected', 'true');
+  const id = await row.getAttribute('data-id');
+  expect(await page.evaluate(() => window.__selects)).toEqual([[id]]);
+  expect(await el.evaluate((e) => e.selected)).toEqual([id]);
+  await page.keyboard.press(' ');
+  await expect(row).toHaveAttribute('aria-selected', 'false');
+});
+
+test('GRID-72 Enter on a cell with a link focuses it; with several controls, the arrow keys move between them and Escape returns', async ({ page }) => {
+  const cols = await columns(page);
+  const link = cols.find((c) => c.type === 'link'), actions = cols.find((c) => c.type === 'actions');
+  test.skip(!link && !actions, 'no link or actions column on this page');
+  if (link) {
+    const td = table(page).locator(`tbody td[data-column="${link.id}"]`).filter({ has: page.locator('a[href]') }).first();
+    await td.focus(); await page.keyboard.press('Enter');
+    expect(await cell(page)).toMatch(/ >a$/);
+    await page.keyboard.press('Escape');
+    expect(await cell(page)).not.toMatch(/>/);
+  }
+  if (actions) {
+    const two = table(page).locator(`tbody td[data-column="${actions.id}"]`).filter({ has: page.locator('form:nth-child(2)') }).first();
+    test.skip((await two.count()) === 0, 'no actions cell with several controls on this page');
+    await two.focus(); await page.keyboard.press('Enter');
+    expect(await cell(page)).toMatch(/ >button$/);
+    const first = await page.evaluate(() => document.activeElement.textContent);
+    await page.keyboard.press('ArrowRight');
+    expect(await page.evaluate(() => document.activeElement.textContent)).not.toBe(first);
+    await page.keyboard.press('ArrowLeft');
+    expect(await page.evaluate(() => document.activeElement.textContent)).toBe(first);
+    await page.keyboard.press('Escape');
+    expect(await cell(page)).not.toMatch(/>/);
+  }
+});
+
+test('GRID-93 axe: grid mode, with a focused cell, and as a treegrid', async ({ page }) => {
+  await table(page).locator('tbody td').first().focus();
+  await axeCheck(page, 'grid');
+  const groupable = (await columns(page)).find((c) => c.groupable && !c.hidden && !['redacted', 'actions'].includes(c.type));
+  if (groupable) {
+    const name = await gridName(page);
+    await afterView(page, () => grid(page).locator(`select[name="${param('g', name)}"]`).first().selectOption(groupable.id));
+    await afterView(page, () => grid(page).getByRole('button', { name: 'Expand all' }).click());
+    await axeCheck(page, 'treegrid');
+  }
+});

@@ -23,7 +23,33 @@ fixtures, placeholder media, and `/nojs`, the Level 0 page.
 | `level0` | `tests/level0/` against `/nojs` | Chromium, JavaScript disabled |
 | `enhanced` | `tests/level1/`, `tests/level2/` | Chromium, 1280×720 |
 | `enhanced-narrow` | `tests/level1/layout.spec.mjs` | Pixel 7 emulation (narrow layout) |
+| `grid-level0` | `tests/grid/level0.spec.mjs` (spec 12) | Chromium, JavaScript disabled, against `GRID_URL` |
+| `grid-enhanced` | `tests/grid/enhanced.spec.mjs`, `grid-mode.spec.mjs` | Chromium, against `GRID_URL` and `GRID_INTERACTIVE_URL` |
 | `perf` | `tests/perf/` (v3 only) | Chromium, CPU throttled 4×: the spec 10 §4 budgets with the 5,000-item fixture, recorded in `results/perf.json`. Sizes are always asserted, timings only with `PERF_ENFORCE=1`; `npm run perf:v3` runs it alone, enforcing |
+
+## The data grid
+
+`npm run test:grid` (or `npm run conformance:grid` at the root) runs spec
+12 against a page: `GRID_URL` names a page holding one grid (the Level 0
+markup, with or without `<a11y-table>` around it) and
+`GRID_INTERACTIVE_URL`, optionally, a page whose element has
+`interactive`. Without them the suite starts the package's demo server
+(`packages/data-grid/demo/server.mjs`, port `GRID_PORT`, default 3106; run
+`npm run build` first) and uses its pages with every feature on.
+
+```bash
+GRID_URL=https://staging.example.com/admin/orders/ npm run test:grid
+GRID_URL=https://staging.example.com/admin/orders/ GRID_INTERACTIVE_URL=https://staging.example.com/admin/orders/?grid=1 npm run test:grid
+```
+
+The tests read the page's header to learn the columns and assert only what
+it declares, so they are data-agnostic: a requirement about a feature the
+page lacks (facets, grouping, redaction, a cell type, editing, selection)
+is skipped and says so in the report. The page needs at least one
+sortable column, and its filter should match nothing for the string
+`zz-nothing-matches-this`. Enhanced tests need the element on `GRID_URL`;
+without it they are skipped. axe runs over the Level 0 page (with the
+page's scripts blocked), the enhanced page, grid mode and the treegrid.
 
 ## How the baseline is handled
 

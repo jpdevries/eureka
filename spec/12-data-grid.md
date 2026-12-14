@@ -1,0 +1,403 @@
+# 12. Data grid
+
+Status: draft, seeded from `@mrktps/eureka-data-grid` 3.0.0-alpha.2 and the
+`<a11y-table>` reference implementation. The grid is a component of its own:
+a host may use it with or without the media browser, and the media browser
+plans to use it for the table layout and for sheets beside media files
+(`packages/data-grid/PROPOSAL-csvw-sheets.md`).
+
+The contract is stated in terms of the HTML a server renders and the URL
+that names every state, then of the behaviour an enhancing script adds on
+top of that HTML. A host that renders the table from another back end, or
+from its own templates, conforms by producing this HTML and speaking this
+URL protocol; the enhancing script then works on it unchanged. The
+conformance suite (`conformance/tests/grid/`) is pointed at a page and
+asserts these requirements against it, with JavaScript disabled and
+enabled.
+
+Requirement ids are `GRID-nn`. Ranges: 01–09 levels, 10–29 the HTML
+contract, 30–39 the URL protocol, 40–44 rows and views as JSON, 45–49
+redaction, 50–59 cell types, 60–69 the enhanced behaviour, 70–79 grid
+mode, 80–84 languages, 90–94 theming.
+
+## 1. Levels
+
+- **GRID-01** Level 0 is the server-rendered page: a `<table>` with sort
+  links, a filter form, pagination links and a page-size form, every
+  state a URL (§3). It MUST work with no CSS and no script.
+- **GRID-02** Level 1 is Level 0 enhanced in place by the element
+  (`<a11y-table>` around the Level 0 markup): the same DOM, with the links
+  and forms taking effect without a round trip and the URL kept current
+  (§6). A Level 1 page MUST be a conforming Level 0 page first.
+- **GRID-03** Grid mode is Level 1 with the `interactive` attribute: the
+  WAI-ARIA grid (or treegrid) pattern on the same table, one tab stop,
+  optional editing and selection (§7).
+- **GRID-04** A page MAY hold several grids. Each one that shares the URL
+  with another MUST have a name (GRID-33), so their parameters and control
+  ids are distinct.
+
+## 2. The HTML contract
+
+The reference markup is what `renderTable`, `renderFilterForm` and
+`renderPagination` in `@mrktps/eureka-data-grid/render` produce. Where a
+requirement names a class, the class is a hook for CSS and for the element;
+the conformance suite locates controls by role and name except for the
+attributes listed here, which are the contract.
+
+### The table
+
+- **GRID-10** The grid is a `<table>` with a `<caption>`. The caption
+  carries the table's title and, in a `.a11y-table__summary` span, a count
+  sentence: "{n} rows", or "{m} of {n} rows match “{q}”" (and "the field
+  filters", or "and the field filters") when filtered, so the number of
+  rows shown is readable from the caption at every level.
+- **GRID-11** Every column has a `<th scope="col">` in the one header row
+  with `data-column="{id}"` and `data-type` in `text | number | date |
+  datetime | link | actions | redacted` (`text` MAY be omitted on the
+  type but MUST NOT be omitted on the attribute). The header's text
+  content, outside any control, is the column's label.
+- **GRID-12** A header cell declares what the column can do through
+  boolean `data-*` attributes: `data-sortable`, `data-editable`,
+  `data-groupable`; and through valued ones: `data-aggregate` (`count |
+  sum | min | max | uniqueCount`), `data-facet` (`values | range`),
+  `data-lang` (BCP 47), `data-sort-by` and `data-ruby` (another column's
+  id), `data-time-zone` (an IANA zone, `datetime` columns), `data-context`
+  (a column id, `actions` columns). A `data-hidden` column also carries
+  the `hidden` attribute and renders no body cells (GRID-83).
+- **GRID-13** A sortable column's header holds its sort control: at Level
+  0 an `<a href rel="nofollow">` to the URL that sorts by it (ascending,
+  or descending when it is already sorted ascending), with the label as
+  the link text. The header of the sorted column carries
+  `aria-sort="ascending|descending"`; no other header carries `aria-sort`.
+  A column that cannot be sorted (not sortable, `redacted`, `actions`,
+  hidden) has no sort control.
+- **GRID-14** Every body row is a `<tr data-id="{row id}">`; every body
+  cell is a `<td data-column="{id}">` in header order, one per drawn
+  column. Row ids are unique within the table.
+- **GRID-15** A `number`, `date` or `datetime` cell carries the machine
+  value in `data-value` (a number; `YYYY-MM-DD`; an ISO instant) and the
+  formatted value as its text. A `date` or `datetime` cell's text is
+  inside `<time datetime="{the same value}">`. A `text` or `link` cell
+  carries no `data-value`; its text is its value.
+- **GRID-16** When the table shows one page of a larger set, it carries
+  `aria-rowcount` (the rows across every page, plus one for the header)
+  and every row `aria-rowindex` (its 1-based position in that set, plus
+  one). An unpaged table carries neither.
+- **GRID-17** A grouped table's group rows are `<tr data-id="{group
+  key}" data-group data-expanded="true|false" data-depth="{0..}">` with
+  the class `a11y-table__group`. Their first drawn cell is a `<th
+  scope="row">` holding the toggle control (a link at Level 0, with
+  `aria-expanded`; a button when enhanced) whose text is the group's
+  value (or "(blank)"), followed by a `.a11y-table__count` with "{n}
+  rows". The grouping columns show their value down to the row's own
+  level; other columns show their aggregate, or nothing. Rows inside a
+  group carry `data-depth` for their level. Nesting is at most three
+  levels.
+- **GRID-18** A redacted column's cells (GRID-45) and an actions column's
+  cells (GRID-55) follow their own rules; every other `data-*` attribute
+  on a cell is reserved.
+
+### The controls
+
+- **GRID-20** The filter is a `<form method="get" class="a11y-table__filter"
+  role="search">` whose action is the page. It holds a labelled
+  `<input type="search">` named `q` (prefixed, GRID-33) with the current
+  filter as its value, a submit button, and as hidden inputs every other
+  parameter of the current state except `page` (and except the group and
+  field parameters when the form carries those controls itself), so a
+  submission keeps the sort, the page size and the expansion and goes
+  back to page 1. With a name, the form's accessible name is "{name}
+  filter"; without, the search landmark may be unnamed.
+- **GRID-21** When any column is groupable, the filter form carries a
+  `<fieldset class="a11y-table__groupby">` with one labelled `<select
+  name="g">` per level in use plus one more (at most three), each
+  offering "None" or "No further grouping" and the groupable columns not
+  already used at another level. When grouped it also offers "Expand all"
+  and "Collapse all" (links at Level 0).
+- **GRID-22** When any column has a facet, the filter form carries a
+  `<fieldset class="a11y-table__facets">` with, per faceted column, a
+  labelled control: for `values`, a `<select name="f.{id}">` whose options
+  are the column's distinct values with their counts among the rows
+  passing every other filter ("(blank)" for the empty value, and the
+  current value with "(0)" when no row has it); for `range`, two labelled
+  inputs `f.{id}.min` and `f.{id}.max` of type `number` (number columns),
+  `date` (date columns) or `datetime-local` (datetime columns, in the
+  column's zone, GRID-52), with the facet's extremes as placeholders.
+- **GRID-23** Pagination is a `<nav class="a11y-table__pagination">` with
+  the accessible name "Pagination" (or "{name} pagination"), holding
+  "Previous page" and "Next page" (links with `rel="prev"`/`rel="next"`
+  at Level 0; `<span aria-disabled="true">` when there is no such page)
+  around "Page {p} of {n}", followed by a `<form method="get"
+  class="a11y-table__size">` with a labelled `<select name="size">`
+  offering 25, 50, 100, 250 and "All", a submit button, and the rest of
+  the state as hidden inputs except `page`.
+- **GRID-24** Every control's `id` is prefixed `a11y-table-` (or
+  `{name}-`): `…filter`, `…size`, `…g1`, `…g2`, `…g3`, `…f-{column}`,
+  `…f-{column}-min` and `…-max`. Labels reference controls by these ids
+  and MUST resolve to a control inside the same grid.
+- **GRID-25** Every link of the protocol (sort, toggle, pagination,
+  expand all, collapse all) carries `rel="nofollow"`, since each is one
+  of many views of the same resource.
+
+### The rows block
+
+- **GRID-26** A Level 1 page MAY carry the table's rows as JSON in
+  `<script type="application/json" data-rows>` inside the element,
+  shaped as GRID-40, so the element has every row and not only the page
+  drawn. Without it the element reads the rows from the table (GRID-61)
+  and knows only those; a page whose table does not hold every row
+  SHOULD carry the block or set `src` (GRID-62).
+
+## 3. The URL protocol
+
+- **GRID-30** The state of a grid is its page's query string, read by the
+  server and by the element alike: `sort` and `dir` (`ascending |
+  descending`); `q`; `f.{column}` (the exact value for a `values` facet,
+  `{min}..{max}` for a range, either side possibly empty; a form sends
+  `f.{column}.min` and `.max` instead, and a server MUST read both forms);
+  `g` repeated per grouping level in order; `x` repeated per expanded
+  group key, or `x=*` for all; `page` (1-based); `size` (a number, or
+  `all`).
+- **GRID-31** A parameter that names an unknown column, a column that
+  cannot do the thing (sort a non-sortable, group a redacted or actions
+  column, filter a column without a facet), an unknown direction or an
+  invalid number is ignored, never an error. A page beyond the last is
+  clamped to the last.
+- **GRID-32** Written URLs omit defaults: no `sort` when unsorted, no
+  `page` for page 1, no `size` for the default page size, no `x` when
+  nothing is expanded. Parameters outside the protocol are kept as they
+  are, so a host's own parameters survive every link and form.
+- **GRID-33** A named grid (`<a11y-table name="orders">`, or the same
+  name given to the render functions) prefixes every parameter with
+  `{name}.` (`orders.sort`, `orders.f.status`) and reads only those; its
+  control ids are prefixed `{name}-`. Two named grids on one page keep
+  separate state in one URL, and a link or form of one leaves the
+  other's parameters as they are.
+- **GRID-34** A group key is `{column}:{value}` per level joined with
+  `>`, the values percent-encoded (`country:France>status:active`), so
+  `>` and `:` in data cannot split a key. A blank value is the empty
+  string.
+- **GRID-35** A `range` filter on a `datetime` column reads each bound as
+  an ISO instant when it carries an offset, else as wall-clock time in the
+  column's zone (`2026-03-01T23:30`); a date alone as the upper bound
+  means the end of that day in the zone (GRID-52).
+
+## 4. Rows and views as JSON
+
+Normative shapes are in [`schema/grid.json`](schema/grid.json)
+(`$defs`: `column`, `row`, `action`, `query`, `view`), validated by
+`conformance/validate-schemas.mjs`.
+
+- **GRID-40** A row is `{ id, cells, display?, lang?, links?, actions?,
+  group?, tree? }`: `cells` maps column ids to a string, a number or
+  `null` (an ISO date or instant for the temporal types); `display` the
+  text of a redacted column's cell; `lang` a cell's language where it
+  differs from its column's; `links` a `link` column's href; `actions`
+  an `actions` column's forms; `group` and `tree` are present on group
+  rows and in grouped views (schema).
+- **GRID-41** A view is `{ rows, total, visible, pageCount, page, start,
+  groupKeys?, facets? }` (schema). A server answering the element's `src`
+  requests MUST return one, read from the same URL protocol (GRID-30)
+  plus `facets=1` when facets are wanted, and MAY add `count` for the
+  size of the whole table.
+- **GRID-42** Rows sent to the browser MUST already be redacted
+  (GRID-46); the element drops a redacted value that arrives anyway.
+
+## 5. Redaction
+
+- **GRID-45** A `redacted` column's cells show the server's display text
+  and carry no `data-value`. The cell has no value in the browser: not in
+  `data-value`, not in the rows block, not in a view.
+- **GRID-46** In JSON the column has no key in `cells`; its text travels
+  as `display[column]`.
+- **GRID-47** A redacted column is never sortable, searchable,
+  groupable, aggregated, faceted or editable, whatever other attributes
+  its header carries: the header renders no sort control; `sort`, `g` and
+  `f.{column}` naming it are ignored (GRID-31); no group-by or facet
+  control offers it; the text filter never matches its value or its
+  display text; group rows show an empty cell for it.
+- **GRID-48** The element never stores a redacted value: one that arrives
+  in the rows block or in a view is deleted before anything reads it,
+  with one console warning. No event or property of the element carries
+  it.
+- **GRID-49** There is no client-side reveal. Display text SHOULD be
+  words ("Ending 4821", "Hidden"), not symbol characters.
+
+## 6. Cell types
+
+- **GRID-50** `date` is a calendar day, `YYYY-MM-DD`, formatted for the
+  locale with no time and no zone, compared as a day.
+- **GRID-51** `datetime` is an instant (ISO 8601 with an offset or `Z`).
+  It is shown in the column's zone, named in the header's
+  `data-time-zone` (the server's renderer MUST write one, UTC when the
+  column names none; the element's `time-zone` attribute, else the
+  browser's zone, fills a hand-written header without one), with the
+  zone's short name in the text ("Mar 1, 2026, 11:30 PM PST"), and
+  sorted, aggregated (`min`, `max`) and compared by the instant.
+- **GRID-52** A `datetime` range facet's inputs are `datetime-local`,
+  whose values are wall-clock times in the column's zone, read as GRID-35.
+  An edit typed without an offset is read in the column's zone.
+- **GRID-53** `link`: the cell's text is its value (sorted, searched,
+  grouped and faceted as text) and the cell content is `<a href="{row.links[column]}">{text}</a>`;
+  without an href, the text alone. A link column is never editable.
+- **GRID-54** `actions`: the column has no value and is never sortable,
+  searchable, groupable, faceted, aggregated or editable. Its header has
+  no sort control and MAY carry `data-context` naming the column whose
+  text names the row.
+- **GRID-55** An actions cell carries the class `a11y-table__actions`
+  and, per action, `<form method="post|get" action="{url}"
+  class="a11y-table__action">` holding one `<input type="hidden">` per
+  field and a `<button type="submit">` whose accessible name is the
+  action's label followed by the row's name from the context column (or
+  the first drawn column), the latter visually hidden: "Resolve
+  EXC-0004". A POST action MUST work at Level 0.
+- **GRID-56** When the element enhances an actions cell, submitting a
+  form dispatches a cancelable `a11y-table-action` event (`{ rowId,
+  columnId, label, action, method, fields }`); the form submits unless
+  the host cancels the event.
+
+## 7. The enhanced behaviour
+
+- **GRID-60** The element enhances the Level 0 markup it contains and
+  nothing else: the server's rows stay the row nodes (sorting reorders
+  them, filtering and paging detach and reattach them); only rows the
+  server never sent are created, with the same markup. When it has
+  hydrated it sets `data-ready="{engine name}"` on itself and resolves
+  its `ready` promise; `ready` exists only once the element is defined.
+- **GRID-61** Without a rows block or `src`, the element reads its rows
+  from the table: the `data-value`, the text (the base of a `<ruby>`
+  without its reading), the cell's `lang`, a link's href, an actions
+  cell's forms (label without the hidden context, action, method, hidden
+  fields) and a redacted cell's text as `display`.
+- **GRID-62** With `src`, the element fetches a view (GRID-41) for every
+  change from that URL with the protocol parameters (and `facets=1` when
+  it shows facet controls) and holds one page at a time.
+- **GRID-63** Sort links become `<button type="button">`s with the same
+  text; group toggles become buttons with `aria-expanded`; the filter
+  applies on every keystroke and on submit; the group-by selects, the
+  facet controls and the page-size select apply on change (their submit
+  buttons are removed); pagination links become buttons that carry
+  `aria-disabled="true"` at the ends. No control navigates.
+- **GRID-64** After every change the element writes the state to the URL
+  with `history.replaceState` (GRID-32; prefixed for a named grid, every
+  other parameter kept as it currently is), updates the caption's count
+  sentence, `aria-sort`, `aria-rowcount` and `aria-rowindex`, and redraws
+  the group-by and facet controls (keeping focus and the caret where they
+  were).
+- **GRID-65** The element creates one `role="status"` live region
+  (`.a11y-table__status`, right after the filter form) and announces the
+  result of every change: the sort ("Sorted by Amount, descending."), the
+  grouping ("Grouped by Country, then Status: 23 groups."), the count
+  sentence and the page ("Page 2 of 20."); a toggle announces "{group}
+  expanded, {n} rows." or "collapsed".
+- **GRID-66** The element dispatches, bubbling: `a11y-table-view` after
+  every render (`{ query, total, visible, page, pageCount, rows }`),
+  `a11y-table-change` after an edit (`{ rowId, columnId, value, previous
+  }`), `a11y-table-select` when the selection changes (`{ selected }`) and
+  `a11y-table-action` (GRID-56). It exposes `query`, `view`, `selected`,
+  `engineName` and `ready`.
+- **GRID-67** Attributes: `name` (GRID-33), `page-size`, `count`, `src`,
+  `engine`, `locale` (default: the document's `lang`), `time-zone`,
+  `interactive`, `editable`, `selectable`, `multiselect`, `page-step`,
+  `frame`. `interactive` MAY change at runtime.
+
+## 8. Grid mode
+
+- **GRID-70** With `interactive`, the table carries `role="grid"`, or
+  `role="treegrid"` while grouped, and `aria-multiselectable="true"` with
+  `multiselect`. Group rows then carry `aria-expanded`, and every row in a
+  grouped view `aria-level`, `aria-setsize` and `aria-posinset`; outside
+  a treegrid none of these row attributes is present.
+- **GRID-71** The grid is one tab stop: exactly one cell has
+  `tabindex="0"`, every other cell and every control inside the table
+  (sort buttons, toggles, links, action buttons) `tabindex="-1"`. Tab
+  leaves the grid; Shift+Tab returns to the current cell.
+- **GRID-72** Keys on a cell: the arrow keys move between cells; Home and
+  End to the first and last cell of the row, with Control of the grid;
+  Page Up and Page Down move `page-step` rows (default 10); on a group
+  row's first cell Right Arrow expands a collapsed group and Left Arrow
+  collapses an expanded one, and on the first cell of a row inside a
+  group Left Arrow moves to its group; Space toggles a group row or, with
+  `selectable`, selects or deselects a data row (`aria-selected`); Enter
+  on a cell with one button presses it, on a cell with a link or with
+  several controls focuses the first, and inside a cell with several
+  controls Right and Left Arrow move between them and Escape returns to
+  the cell.
+- **GRID-73** With `editable`, on a cell of a `data-editable` column
+  Enter, F2 or a printable key starts an edit in an `<input>` replacing
+  the cell's content (labelled "{column}, editing"; typing starts with
+  that character); Enter commits and focuses the cell, Escape cancels and
+  restores the content, Tab commits and leaves the grid, blur commits. A
+  commit that changes the value updates `data-value`, repaints the cell
+  from the row (a ruby reading survives), updates the engine, and
+  dispatches `a11y-table-change`. Redacted, link, actions and hidden
+  columns are never editable.
+- **GRID-74** A visually hidden paragraph describing the keys is
+  referenced by the table's `aria-describedby`. Clicking a cell moves the
+  current cell there; Shift-, Control- or Command-click toggles the row's
+  selection.
+- **GRID-75** After a change removes the current cell, the tab stop moves
+  to a drawn cell (clamped to the rows and columns shown).
+
+## 9. Languages
+
+- **GRID-80** A column's `data-lang` is written as `lang` on every cell
+  of the column, on group labels and on the group's value cell, and
+  chooses the collation for sorting and for facet order. A row's
+  `lang[column]` overrides it on that cell and is written as the cell's
+  `lang`.
+- **GRID-81** `data-sort-by` names another column whose values order this
+  one (in that column's collation); grouping on this column orders the
+  groups the same way; the URL still names this column.
+- **GRID-82** `data-ruby` names another column shown as the reading:
+  `<ruby>{text}<rt>{reading}</rt></ruby>`, the `<rt>` carrying its own
+  `lang` when the reading's column differs from the cell's. Editing edits
+  the base text alone.
+- **GRID-83** A `data-hidden` column (with `hidden` on the header) draws
+  no body cells and no group-by or facet control, but is searched by the
+  text filter and may sort or be a sort key. A table with hidden columns
+  MUST hand the element its rows as JSON.
+
+## 10. Theming
+
+- **GRID-90** The stylesheet styles the grid only: no rule targets
+  `html`, `body` or `:root`, and it declares no `color-scheme`. Its
+  colours follow the host's colour scheme through `light-dark()`.
+- **GRID-91** It reads every token below on the grid's root
+  (`a11y-table`, `.a11y-table`, `.a11y-table--frame`) with the listed
+  default as the `var()` fallback, and declares no colour, padding or
+  focus value for the grid's surfaces outside this registry. A host value
+  on any ancestor wins.
+
+| Token | Default |
+|---|---|
+| `--a11y-table-border` | `light-dark(#c8c8c8, #555)` |
+| `--a11y-table-head` | `light-dark(#f3f3f3, #2a2a2a)` |
+| `--a11y-table-stripe` | `light-dark(#fafafa, #1e1e1e)` |
+| `--a11y-table-focus` | `light-dark(#0b57d0, #8ab4f8)` |
+| `--a11y-table-selected` | `light-dark(#e3ecfb, #2b3a55)` |
+| `--a11y-table-font` | `inherit` |
+| `--a11y-table-line-height` | `1.4` |
+| `--a11y-table-cell-padding-block` | `.35rem` |
+| `--a11y-table-cell-padding-inline` | `.6rem` |
+| `--a11y-table-radius` | `0` |
+| `--a11y-table-focus-width` | `2px` |
+| `--a11y-table-focus-offset` | `2px` |
+| `--a11y-table-head-size` | `3rem` |
+
+- **GRID-92** Under `@media (forced-colors: active)` a selected row keeps
+  a visible outline in `Highlight`.
+- **GRID-93** Default colour pairs MUST meet WCAG 2.2 AA contrast; the
+  conformance suite checks every state with axe.
+
+## 11. Conformance
+
+`conformance/tests/grid/` runs against any page: `GRID_URL` names a page
+holding one grid (Level 0 markup, with or without the element), and
+`GRID_INTERACTIVE_URL` optionally a page whose element has `interactive`.
+Without them the suite starts the package's demo server and runs against
+its pages. The suite reads the header to learn the columns and asserts
+only what the header declares, so it is data-agnostic; it needs at least
+one sortable column, and exercises facets, grouping, redaction and the
+cell types only where the page has them. See
+[conformance/README.md](conformance/README.md#the-data-grid).

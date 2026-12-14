@@ -36,11 +36,13 @@ React wrapper, a server-rendered PHP page or anything else can conform too.
 | 09 | [i18n.md](09-i18n.md) | Message catalog, ICU, locale loading |
 | 10 | [performance.md](10-performance.md) | Worker contract, rendering budgets |
 | 11 | [media-sources.md](11-media-sources.md) | Backend contract: filesystem, S3-compatible storage, cloud drives |
+| 12 | [data-grid.md](12-data-grid.md) | The data grid (`@mrktps/eureka-data-grid`): HTML contract, URL protocol, JSON shapes, redaction, cell types, enhanced and grid-mode behaviour, theming |
 | — | [api/openapi.yaml](api/openapi.yaml) | The REST API |
 
-All eleven documents exist in draft. Normative data: `data/keymap.json`,
+All twelve documents exist in draft. Normative data: `data/keymap.json`,
 `data/theme-tokens.json`, `api/openapi.yaml`, `schema/*.json` (validated by
-`spec/conformance/validate-schemas.mjs`, run with `npm run validate:schemas`).
+`spec/conformance/validate-schemas.mjs`, run with `npm run validate:schemas`;
+`schema/grid.json` holds the data grid's rows, views, columns and queries).
 
 ## Conformance levels
 
@@ -73,7 +75,9 @@ embeds the implementation under test, and asserts through the
 accessibility tree (`getByRole`, `getByLabel`), never through class names.
 Level 0 runs with JavaScript disabled. Every state is checked with axe.
 See [conformance/README.md](conformance/README.md) for running it and for
-how known v2 defects are recorded as expected failures.
+how known v2 defects are recorded as expected failures. The data grid
+(12) has its own projects in the same suite, pointed at any URL with
+`GRID_URL` (`npm run conformance:grid`).
 
 ### Running the Eureka 2.0 baseline
 
