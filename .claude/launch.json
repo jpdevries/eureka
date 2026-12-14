@@ -68,6 +68,15 @@
         "apps/demo"
       ],
       "port": 3104
+    },
+    {
+      "name": "grid-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "packages/data-grid/demo/server.mjs"
+      ],
+      "port": 3177,
+      "url": "http://localhost:3177"
     }
   ]
 }

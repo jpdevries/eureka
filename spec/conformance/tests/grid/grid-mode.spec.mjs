@@ -1,5 +1,5 @@
 // Spec 12, grid mode: GRID_INTERACTIVE_URL holds an <a11y-table interactive>. Skipped when there is no such page.
-import { test, expect, GRID_INTERACTIVE_URL, grid, table, columns, canSort, drawn, gridName, param, params, ready, afterView, axeCheck, selection } from './helpers.mjs';
+import { test, expect, GRID_INTERACTIVE_URL, grid, table, columns, canSort, drawn, gridName, param, params, ready, afterView, axeCheck, selection, disclosable } from './helpers.mjs';
 
 const cell = (page) => page.evaluate(() => {
   const a = document.activeElement, td = a.closest('td, th');
@@ -162,6 +162,7 @@ test('GRID-72 Enter on a cell with a link focuses it; with several controls, the
   if (link) {
     const td = table(page).locator(`tbody td[data-column="${link.id}"]`).filter({ has: page.locator('a[href]') }).first();
     await td.focus(); await page.keyboard.press('Enter');
+    if (await td.locator('.a11y-table__disclose').count()) { expect(await cell(page)).toMatch(/ >button$/); await page.keyboard.press('ArrowRight'); } // the detail toggle comes first (GRID-59)
     expect(await cell(page)).toMatch(/ >a$/);
     await page.keyboard.press('Escape');
     expect(await cell(page)).not.toMatch(/>/);
@@ -179,6 +180,30 @@ test('GRID-72 Enter on a cell with a link focuses it; with several controls, the
     await page.keyboard.press('Escape');
     expect(await cell(page)).not.toMatch(/>/);
   }
+});
+
+test('GRID-59 detail rows in grid mode, where a row has one: the toggle is a button that redraws in place, Down Arrow enters the detail and Up returns', async ({ page }) => {
+  const tr = await disclosable(page);
+  test.skip(!tr, 'no row with a detail on this page');
+  const id = await tr.getAttribute('data-id');
+  const toggle = tr.locator('button.a11y-table__disclose');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toHaveAttribute('tabindex', '-1');
+  await page.evaluate(() => { window.__details = []; document.querySelector('a11y-table').addEventListener('a11y-table-detail', (e) => window.__details.push(e.detail)); });
+  await afterView(page, () => toggle.click());
+  const detail = table(page).locator(`tr.a11y-table__detail[data-detail-of="${id}"]`);
+  await expect(detail).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(await page.evaluate(() => window.__details)).toEqual([{ rowId: id, open: true }]);
+  await tr.locator('td, th').nth(1).focus();
+  await page.keyboard.press('ArrowDown');
+  expect(await page.evaluate(() => document.activeElement.closest('tr').dataset.detailOf)).toBe(id);
+  expect(await table(page).locator('[tabindex="0"]').count()).toBe(1);
+  await page.keyboard.press('ArrowUp');
+  expect(await page.evaluate(() => [document.activeElement.closest('tr').dataset.id, document.activeElement.cellIndex])).toEqual([id, 1]);
+  await axeCheck(page, 'detail-open');
+  await afterView(page, () => toggle.click());
+  await expect(detail).toHaveCount(0);
 });
 
 test('GRID-93 axe: grid mode, with a focused cell, and as a treegrid', async ({ page }) => {

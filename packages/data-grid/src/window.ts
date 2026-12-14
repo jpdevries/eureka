@@ -87,7 +87,16 @@ export class RowWindow {
       const next = first.get(k + 1);
       let end: number;
       if (next) end = next.getBoundingClientRect().top;
-      else { let last: Element = tr; for (let i = 1; i < BLOCK_ROWS && last.nextElementSibling && (last.nextElementSibling as HTMLElement).dataset.id; i++) last = last.nextElementSibling; const after = last.nextElementSibling; end = after instanceof HTMLElement && after.classList.contains('a11y-table__spacer') ? after.getBoundingClientRect().top : last.getBoundingClientRect().bottom; }
+      else {
+        // the block's last node: its rows, and any detail row under one of them (GRID-59), which has no data-id but belongs to the block
+        let last: Element = tr, n = 1;
+        for (let ns = last.nextElementSibling as HTMLElement | null; ns; ns = last.nextElementSibling as HTMLElement | null) {
+          if (ns.dataset.detailOf) { last = ns; continue; }
+          if (!ns.dataset.id || n >= BLOCK_ROWS) break;
+          last = ns; n++;
+        }
+        const after = last.nextElementSibling; end = after instanceof HTMLElement && after.classList.contains('a11y-table__spacer') ? after.getBoundingClientRect().top : last.getBoundingClientRect().bottom;
+      }
       if (end > top) this.#heights.set(k, end - top);
     }
   }

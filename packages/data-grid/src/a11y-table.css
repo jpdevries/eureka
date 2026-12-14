@@ -26,7 +26,7 @@
 .a11y-table__summary { font-weight: 400; }
 .a11y-table__table th, .a11y-table__table td { border: 1px solid var(--_a11y-border); padding: var(--_a11y-pad-b) var(--_a11y-pad-i); text-align: start; }
 .a11y-table__table th { background: var(--_a11y-head); }
-.a11y-table__table tbody tr:nth-child(even) { background: var(--_a11y-stripe); }
+.a11y-table__table tbody tr:nth-child(even of :not(.a11y-table__detail, .a11y-table__spacer)) { background: var(--_a11y-stripe); }
 .a11y-table__table td[data-value] { text-align: end; font-variant-numeric: tabular-nums; }
 .a11y-table__table td[data-value] time { white-space: nowrap; }
 /* an actions cell: each action is a small inline form, so a POST works without script */
@@ -54,6 +54,12 @@
 .a11y-table__table tr[data-depth="1"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 1.4rem); }
 .a11y-table__table tr[data-depth="2"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 2.8rem); }
 .a11y-table__table tr[data-depth="3"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 4.2rem); }
+/* detail rows (GRID-59): the toggle sits first in the row's first data cell; the detail row spans the table */
+.a11y-table__disclose { all: unset; cursor: pointer; display: inline-block; inline-size: 1.1em; vertical-align: baseline; }
+.a11y-table__disclose::before { content: "▸" / ""; display: inline-block; transition: rotate .12s; } /* decorative: the hidden text is the name */
+.a11y-table__disclose[aria-expanded="true"]::before { rotate: 90deg; }
+.a11y-table__disclose:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
+.a11y-table__detail > td { background: var(--_a11y-stripe); padding-block: calc(var(--_a11y-pad-b) * 2); }
 /* the selection column (GRID-58): a checkbox per row that belongs to the host's form; the label's hidden text names the row */
 .a11y-table__table .a11y-table__select { inline-size: 1%; text-align: center; white-space: nowrap; }
 .a11y-table__select label { display: inline-block; cursor: pointer; }
