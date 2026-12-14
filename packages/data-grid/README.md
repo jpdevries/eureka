@@ -137,7 +137,10 @@ A queue that fills the viewport wants the filters beside the table, so the rows 
 the head in a collapsible panel: a "Filters" toggle (with `aria-expanded` and `aria-controls`) and the
 `.a11y-table__head` it names, `hidden` while the URL says `panel=0`. Set `panel` on the element (or
 `a11y-table--panel` on the wrapper) and the stylesheet lays the head out in a start-side column, the toggle above it,
-the status and the table beside it, with the controls stacked one per line; below 48em wide it stacks above the table.
+the table beside it from the top (the status region under the table, the foot under that), with the controls stacked
+one per line; below 48em wide it stacks above the table. `renderPanel` and `renderPanelToggle` take a `label` (default
+"Filters") and an `icon` (SVG markup, or a sprite symbol's id) for a design that draws panel toggles as icon buttons:
+the icon is decorative, the label stays the accessible name, and the toggle is a 24px target without the marker.
 
 ```js
 const head = renderPanel(query, renderFilterForm(query, url.pathname, undefined, { columns, view, href, facets: true }), { href });
