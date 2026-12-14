@@ -1006,6 +1006,27 @@ What still misses at 4×, and what would bring it in:
   Smaller blocks in the tile modes, or lighter rows (the row toolbar only
   for the focused or hovered row), would bring the worst frame down.
 
+### Data grid joins the release (2026-12-13)
+
+`packages/data-grid` is `@mrktps/eureka-data-grid`, the seventh public
+package and a member of the fixed `3.0.0-alpha` version group. It began
+as a spike (PR #160) comparing an engine written here with one on
+`@tanstack/table-core` 9 behind a single `Engine` seam, with 429
+parity cases proving the two agree on every query; the measurements and
+the verdict are in `packages/data-grid/FINDINGS.md`. What ships:
+`<a11y-table>`, which enhances a server-rendered `<table>` in place with
+sorting, a text filter, per-column facets, grouping with aggregates,
+pagination, a WAI-ARIA grid mode with keyboard editing and selection, a
+treegrid for grouped rows, the "frame" layout, and display-only redacted
+columns whose values never reach the browser. The server-side rendering
+functions and the URL query protocol are the same code the element runs,
+so every page works without JavaScript. The built-in engine is the
+default; the TanStack engine loads as its own chunk only when
+`engine="tanstack"` is asked for. The live demo site has a `data-grid/`
+section built from the package's own demo pages. A proposal for opening
+a CSV from the media browser in this grid, described by W3C CSV on the Web
+metadata, is `packages/data-grid/PROPOSAL-csvw-sheets.md`.
+
 ### 3.0 preview formats (planned)
 
 Spec 11 §6.1 (MS-76..MS-84), 02 HTML-66f and 07 STATE-10a now describe

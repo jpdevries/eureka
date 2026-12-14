@@ -10,7 +10,11 @@ export interface SourceCapabilities extends MutationCapabilities { /** Entries m
 export type MutationKind = keyof MutationCapabilities;
 export const MUTATIONS: readonly MutationKind[] = ['upload', 'createDirectory', 'rename', 'delete', 'move'];
 export const READ_ONLY: Readonly<Required<MutationCapabilities>> = Object.freeze({ upload: false, createDirectory: false, rename: false, delete: false, move: false });
-export interface Source { id: SourceId; name: string; capabilities?: SourceCapabilities }
+export interface Source {
+  id: SourceId; name: string; capabilities?: SourceCapabilities;
+  /** The file types the source accepts on upload, as an `accept` attribute lists them (`.csv`, `text/csv`, `image/*`); absent, anything. Written to the upload input; the server refuses the rest with 415. */
+  accept?: string[];
+}
 /** Does the source allow this mutation? Absent capabilities allow everything. */
 export const sourceAllows = (source: Source | undefined, kind: MutationKind): boolean => source?.capabilities?.[kind] !== false;
 

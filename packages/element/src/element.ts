@@ -1091,6 +1091,9 @@ export class EurekaBrowser extends HTMLElement {
     if (existing) { existing.click(); return; }
     const input = document.createElement('input');
     input.type = 'file'; input.multiple = true;
+    const state = this.#store.getState();
+    const accept = state.sources.all.find((s) => String(s.id) === String(state.listing.source))?.accept; // the source's file types (01 CON-04a)
+    if (accept?.length) input.accept = accept.join(',');
     input.addEventListener('change', () => void this.#upload(Array.from(input.files ?? [])), { once: true });
     input.click();
   }

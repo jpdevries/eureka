@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createEurekaHandler, createFilesystemSource, cssAssets, elementAssets, i18nAssets } from '@mrktps/eureka-server';
 import { seed } from './seed-media.mjs';
+import { buildStatic as buildDataGrid } from '../../../packages/data-grid/demo/build-static.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '..');
@@ -83,6 +84,7 @@ for (const [url, file] of Object.entries(assets)) {
   fs.copyFileSync(file, abs);
 }
 fs.copyFileSync(path.join(OUT, 'files', 'library', 'logos', 'favicon.svg'), path.join(OUT, 'favicon.svg')); // the generated mark
+buildDataGrid(path.join(OUT, 'data-grid')); // the data grid's own demo pages, from its package
 fs.writeFileSync(path.join(OUT, '.nojekyll'), ''); // Pages would otherwise run Jekyll, which drops _previews/
 const dirCount = Object.values(data.dirs).reduce((a, d) => a + Object.keys(d).length, 0);
 console.log(`static demo in ${path.relative(process.cwd(), OUT) || '.'}: ${data.sources.length} sources, ${dirCount} directories, ${Object.keys(data.files).length} files (${(bytes / 1024).toFixed(0)} KB), version ${version}`);

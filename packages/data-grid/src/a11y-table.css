@@ -1,0 +1,101 @@
+/* a11y-table: the grid's stylesheet. It styles the grid only: nothing here touches the page, its body or its colour
+   scheme. Theming is custom properties, set on any ancestor (or :root): the colours (--a11y-table-border, -head,
+   -stripe, -focus, -selected), the font and line height (-font, -line-height), the cell padding
+   (-cell-padding-block, -cell-padding-inline), the corner radius of the control boxes and the edit field (-radius) and
+   the focus ring (-focus-width, -focus-offset). The defaults below follow the host's color-scheme via light-dark(). */
+:where(a11y-table, .a11y-table, .a11y-table--frame) {
+  --_a11y-border: var(--a11y-table-border, light-dark(#c8c8c8, #555));
+  --_a11y-head: var(--a11y-table-head, light-dark(#f3f3f3, #2a2a2a));
+  --_a11y-stripe: var(--a11y-table-stripe, light-dark(#fafafa, #1e1e1e));
+  --_a11y-focus: var(--a11y-table-focus, light-dark(#0b57d0, #8ab4f8));
+  --_a11y-selected: var(--a11y-table-selected, light-dark(#e3ecfb, #2b3a55));
+  --_a11y-pad-b: var(--a11y-table-cell-padding-block, .35rem);
+  --_a11y-pad-i: var(--a11y-table-cell-padding-inline, .6rem);
+  --_a11y-radius: var(--a11y-table-radius, 0);
+  --_a11y-focus-width: var(--a11y-table-focus-width, 2px);
+  --_a11y-focus-offset: var(--a11y-table-focus-offset, 2px);
+  font-family: var(--a11y-table-font, inherit);
+  line-height: var(--a11y-table-line-height, 1.4);
+}
+.a11y-table__filter, .a11y-table__size, .a11y-table__pagination { margin-block: .75rem; display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.a11y-table__pagination { margin-inline-end: 1.5rem; }
+.a11y-table__status { margin-block: .5rem; min-height: 1.4em; font-size: .9rem; }
+.a11y-table__hint { margin: 0; flex-basis: 100%; font-size: .85rem; opacity: .85; }
+.a11y-table__table { border-collapse: collapse; width: 100%; }
+.a11y-table__table caption { text-align: start; font-weight: 600; padding-block: .5rem; }
+.a11y-table__summary { font-weight: 400; }
+.a11y-table__table th, .a11y-table__table td { border: 1px solid var(--_a11y-border); padding: var(--_a11y-pad-b) var(--_a11y-pad-i); text-align: start; }
+.a11y-table__table th { background: var(--_a11y-head); }
+.a11y-table__table tbody tr:nth-child(even of :not(.a11y-table__detail, .a11y-table__spacer)) { background: var(--_a11y-stripe); }
+.a11y-table__table td[data-value] { text-align: end; font-variant-numeric: tabular-nums; }
+.a11y-table__table td[data-value] time { white-space: nowrap; }
+/* an actions cell: each action is a small inline form, so a POST works without script */
+.a11y-table__actions { white-space: nowrap; }
+.a11y-table__action { display: inline; }
+.a11y-table__action + .a11y-table__action { margin-inline-start: .35rem; }
+.a11y-table__table th button { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
+/* a spacer stands in for rows the window has not drawn (GRID-69): it is only height */
+.a11y-table__spacer { visibility: hidden; }
+.a11y-table__spacer > * { display: none; }
+/* grouping: group rows carry the toggle in the first cell; rows inside a group are indented by depth */
+.a11y-table__groupby, .a11y-table__facets { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-block: .5rem; padding: .35rem .75rem; border: 1px solid var(--_a11y-border); border-radius: var(--_a11y-radius); }
+.a11y-table__facet { display: inline-flex; gap: .35rem; align-items: center; }
+.a11y-table__range input { inline-size: 7.5em; }
+.a11y-table__search { margin: 0; display: inline-flex; gap: .5rem; align-items: center; }
+.a11y-table__group { background: var(--_a11y-head); font-weight: 600; }
+.a11y-table__table tbody tr.a11y-table__group:nth-child(even) { background: var(--_a11y-head); }
+.a11y-table__groupcell { text-align: start; }
+.a11y-table__groupcell [aria-expanded] { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
+.a11y-table__groupcell [aria-expanded]::before { content: "▸"; display: inline-block; inline-size: 1.1em; transition: rotate .12s; }
+.a11y-table__groupcell [aria-expanded="true"]::before { rotate: 90deg; }
+.a11y-table__groupcell a[aria-expanded] { text-decoration: underline; color: inherit; }
+.a11y-table__count { font-weight: 400; opacity: .8; }
+/* the indentation lands on the first data cell: after the selection cell when there is one */
+.a11y-table__table tr[data-depth="1"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 1.4rem); }
+.a11y-table__table tr[data-depth="2"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 2.8rem); }
+.a11y-table__table tr[data-depth="3"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 4.2rem); }
+/* detail rows (GRID-59): the toggle sits first in the row's first data cell; the detail row spans the table */
+.a11y-table__disclose { all: unset; cursor: pointer; display: inline-block; inline-size: 1.1em; vertical-align: baseline; }
+.a11y-table__disclose::before { content: "▸" / ""; display: inline-block; transition: rotate .12s; } /* decorative: the hidden text is the name */
+.a11y-table__disclose[aria-expanded="true"]::before { rotate: 90deg; }
+.a11y-table__disclose:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
+.a11y-table__detail > td { background: var(--_a11y-stripe); padding-block: calc(var(--_a11y-pad-b) * 2); }
+/* the selection column (GRID-58): a checkbox per row that belongs to the host's form; the label's hidden text names the row */
+.a11y-table__table .a11y-table__select { inline-size: 1%; text-align: center; white-space: nowrap; }
+.a11y-table__select label { display: inline-block; cursor: pointer; }
+.a11y-table__select input { margin: 0; vertical-align: middle; }
+.a11y-table__table th button:focus-visible, .a11y-table__table th a:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
+.a11y-table__table th[aria-sort="ascending"] button::after, .a11y-table__table th[aria-sort="ascending"] a::after { content: " ▲"; }
+.a11y-table__table th[aria-sort="descending"] button::after, .a11y-table__table th[aria-sort="descending"] a::after { content: " ▼"; }
+/* grid mode */
+:is([role="grid"], [role="treegrid"]) td:focus, :is([role="grid"], [role="treegrid"]) th:focus { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: calc(-1 * var(--_a11y-focus-width)); }
+:is([role="grid"], [role="treegrid"]) tr[aria-selected="true"] { background: var(--_a11y-selected) !important; }
+:is([role="grid"], [role="treegrid"]) td.a11y-table__editing { padding: 0; }
+:is([role="grid"], [role="treegrid"]) td.a11y-table__editing input { box-sizing: border-box; width: 100%; height: 100%; font: inherit; padding: var(--_a11y-pad-b) var(--_a11y-pad-i); border: var(--_a11y-focus-width) solid var(--_a11y-focus); border-radius: var(--_a11y-radius); }
+/* The frame: Eureka's "holy grail" (spec 04 LAY-10..12). The host gives the element a bounded block size (a flex column
+   page, a fixed-height panel); the head (filter, status) and the foot (pagination, page size) stay on screen and the
+   table scrolls between them with its header row stuck to the top. The table itself is untouched, so column alignment
+   and the table's semantics are what they are in the flow layout. */
+:is(a11y-table[frame], .a11y-table--frame) { display: flex; flex-direction: column; flex: 1 1 auto; min-block-size: 0; min-inline-size: 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__head, :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { flex: 0 0 auto; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll { flex: 1 1 auto; min-block-size: 0; overflow: auto; scrollbar-gutter: stable; overscroll-behavior: contain; scroll-padding-block-start: var(--a11y-table-head-size, 3rem); }
+/* Collapsed borders are drawn half outside the cell box and only the box sticks, so rows showed
+   through a 1px strip above the stuck header. In the frame the cells draw their own borders instead. */
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table { border-collapse: separate; border-spacing: 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table :is(th, td) { border-width: 0 1px 1px 0; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table :is(th, td):first-child { border-inline-start-width: 1px; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll thead th { position: sticky; inset-block-start: 0; z-index: 1; border-block-start-width: 1px; }
+:is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { border-block-start: 1px solid var(--_a11y-border); padding-block-start: .25rem; }
+/* demo page in the frame layout: fixed header, main fills the rest */
+
+/* the content-visibility experiment (spec: measure, confirm the accessibility tree is unaffected) */
+.a11y-table--cv tbody tr { content-visibility: auto; contain-intrinsic-size: auto 2.1rem; }
+/* variant 2: table rows cannot take size containment, so these rows are CSS grids (as Eureka's are, 04 LAY-20) and
+   then content-visibility can skip their layout. Whether the row and cell roles survive the display change is what
+   the benchmark's accessibility-tree count answers. */
+.a11y-table--cv2 { display: block; }
+.a11y-table--cv2 thead, .a11y-table--cv2 tbody { display: block; }
+.a11y-table--cv2 tr { display: grid; grid-template-columns: 1.4fr 2fr 1fr 1.2fr .8fr .6fr 1fr .7fr; }
+.a11y-table--cv2 tbody tr { content-visibility: auto; contain-intrinsic-size: auto 2.1rem; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+@media (forced-colors: active) { :is([role="grid"], [role="treegrid"]) tr[aria-selected="true"] { outline: var(--_a11y-focus-width) solid Highlight; } }

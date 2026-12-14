@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eureka.markup.tips/spec/3/schema/grid.json",
+  "title": "Data grid",
+  "description": "The data grid's JSON shapes (12 GRID-40, GRID-41): a column as a host declares it, a row as it travels in the rows block or a view, and the view a server answers for `src` requests. Also the query the element asks.",
+  "$defs": {
+    "cell": {
+      "description": "A cell value: text, a number, or nothing. Dates are `YYYY-MM-DD`; instants are ISO 8601 with an offset.",
+      "type": ["string", "number", "null"]
+    },
+    "column": {
+      "type": "object",
+      "required": ["id", "label", "type", "sortable"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "pattern": "^[^.\\s]+$" },
+        "label": { "type": "string" },
+        "type": { "enum": ["text", "number", "date", "datetime", "link", "actions", "redacted"] },
+        "sortable": { "type": "boolean" },
+        "editable": { "type": "boolean" },
+        "groupable": { "type": "boolean" },
+        "aggregate": { "enum": ["count", "sum", "min", "max", "uniqueCount"] },
+        "facet": { "enum": ["values", "range"] },
+        "lang": { "type": "string", "minLength": 2 },
+        "sortBy": { "type": "string" },
+        "hidden": { "type": "boolean" },
+        "ruby": { "type": "string" },
+        "timeZone": { "type": "string", "description": "An IANA zone; `datetime` columns. UTC when absent." },
+        "context": { "type": "string", "description": "`actions` columns: the column whose text names the row in each action's accessible name." }
+      },
+      "additionalProperties": false
+    },
+    "action": {
+      "type": "object",
+      "required": ["label", "action"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "action": { "type": "string", "minLength": 1, "description": "The form's URL." },
+        "method": { "enum": ["get", "post"] },
+        "fields": { "type": "object", "additionalProperties": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "required": ["key", "columnId", "value", "count", "expanded"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "columnId": { "type": "string" },
+        "value": { "$ref": "#/$defs/cell" },
+        "count": { "type": "integer", "minimum": 0 },
+        "expanded": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "tree": {
+      "type": "object",
+      "required": ["depth", "setSize", "posInSet"],
+      "properties": {
+        "depth": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "setSize": { "type": "integer", "minimum": 1 },
+        "posInSet": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "row": {
+      "type": "object",
+      "required": ["id", "cells"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "cells": { "type": "object", "additionalProperties": { "$ref": "#/$defs/cell" } },
+        "display": { "type": "object", "additionalProperties": { "type": "string" }, "description": "A redacted column's display text (GRID-46)." },
+        "lang": { "type": "object", "additionalProperties": { "type": "string" } },
+        "links": { "type": "object", "additionalProperties": { "type": "string" } },
+        "actions": { "type": "object", "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/action" } } },
+        "detail": { "type": "string", "description": "The row's detail as markup, shown in a detail row under it on demand (GRID-59)." },
+        "group": { "$ref": "#/$defs/group" },
+        "tree": { "$ref": "#/$defs/tree" }
+      },
+      "additionalProperties": false
+    },
+    "sort": {
+      "type": "object",
+      "required": ["id", "dir"],
+      "properties": { "id": { "type": "string" }, "dir": { "enum": ["ascending", "descending"] } },
+      "additionalProperties": false
+    },
+    "query": {
+      "description": "What the element asks an engine or a `src` server, as `parseQuery` reads it from the URL (GRID-30).",
+      "type": "object",
+      "required": ["sort", "filter", "filters", "groupBy", "expanded", "facets", "page", "pageSize"],
+      "properties": {
+        "sort": { "oneOf": [{ "$ref": "#/$defs/sort" }, { "type": "null" }] },
+        "filter": { "type": "string" },
+        "filters": { "type": "object", "additionalProperties": { "type": "string" } },
+        "groupBy": { "type": "array", "items": { "type": "string" }, "maxItems": 3 },
+        "expanded": { "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "const": "all" }] },
+        "facets": { "type": "boolean" },
+        "page": { "type": "integer", "minimum": 1 },
+        "pageSize": { "type": "integer", "minimum": 0 },
+        "newTabs": { "type": "boolean", "description": "Links of link columns without their own newTab open in their own tab (GRID-57)." },
+        "details": { "type": "array", "items": { "type": "string" }, "description": "Rows whose detail row is shown (GRID-59)." }
+      },
+      "additionalProperties": false
+    },
+    "facet": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "values"], "properties": { "kind": { "const": "values" }, "values": { "type": "array", "items": { "type": "array", "prefixItems": [{ "type": "string" }, { "type": "integer", "minimum": 0 }], "minItems": 2, "maxItems": 2 } } }, "additionalProperties": false },
+        { "type": "object", "required": ["kind", "min", "max"], "properties": { "kind": { "const": "range" }, "min": { "$ref": "#/$defs/cell" }, "max": { "$ref": "#/$defs/cell" } }, "additionalProperties": false }
+      ]
+    },
+    "view": {
+      "description": "What an engine answers and a `src` server returns (GRID-41). `count` is the size of the whole table, optional.",
+      "type": "object",
+      "required": ["rows", "total", "visible", "pageCount", "page", "start"],
+      "properties": {
+        "rows": { "type": "array", "items": { "$ref": "#/$defs/row" } },
+        "total": { "type": "integer", "minimum": 0 },
+        "visible": { "type": "integer", "minimum": 0 },
+        "pageCount": { "type": "integer", "minimum": 1 },
+        "page": { "type": "integer", "minimum": 1 },
+        "start": { "type": "integer", "minimum": 0 },
+        "groupKeys": { "type": "array", "items": { "type": "string" } },
+        "facets": { "type": "object", "additionalProperties": { "$ref": "#/$defs/facet" } },
+        "count": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

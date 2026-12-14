@@ -113,6 +113,13 @@ fields are present, in this order:
   identically whether reached by GET or POST.
 - **NOJS-34** The server MUST escape filenames and directory names it
   echoes into attributes and text.
+- **NOJS-35** When the server refuses an action posted by the form (a
+  file type the source does not accept, a mutation its capabilities
+  rule out, a bad path), it MUST answer with the page, not JSON: the same
+  markup as NOJS-33, at the error's status, with the message first in
+  the form as `<p class="eureka__notice" role="alert" tabindex="-1"
+  autofocus>`, so a person without script sees it where they were and a
+  screen reader reads it first. Server faults (5xx) MAY stay JSON.
 
 ## Hydration contract
 

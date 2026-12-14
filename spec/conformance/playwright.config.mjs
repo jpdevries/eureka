@@ -14,6 +14,10 @@ const targets = {
   v3: { args: '--static ../../packages/element/demo --render v3' }
 };
 const t = targets[TARGET];
+// The data grid suite (spec 12) runs against GRID_URL (and GRID_INTERACTIVE_URL for grid mode); without one, against the
+// package's demo server, which Playwright starts beside the fixture server.
+const GRID_PORT = Number(process.env.GRID_PORT ?? 3106);
+const gridServer = process.env.GRID_URL ? [] : [{ command: `node ../../packages/data-grid/demo/server.mjs --port ${GRID_PORT}`, url: `http://localhost:${GRID_PORT}/`, reuseExistingServer: true, timeout: 10000 }];
 
 export default defineConfig({
   testDir: './tests',
@@ -31,21 +35,19 @@ export default defineConfig({
     locale: 'en-US',
     timezoneId: 'UTC'
   },
-  webServer: {
-    command: `node fixture-server.mjs --port ${PORT} ${t.args}`,
-    url: `http://localhost:${PORT}/__fixtures/listings`,
-    reuseExistingServer: true,
-    timeout: 10000
-  },
+  webServer: [
+    { command: `node fixture-server.mjs --port ${PORT} ${t.args}`, url: `http://localhost:${PORT}/__fixtures/listings`, reuseExistingServer: true, timeout: 10000 },
+    ...gridServer
+  ],
   projects: [
     {
       name: 'level0',
-      testMatch: /level0\/.*\.spec\.mjs/,
+      testMatch: /^(?!.*\/grid\/).*level0\/.*\.spec\.mjs/,
       use: { ...devices['Desktop Chrome'], javaScriptEnabled: false }
     },
     {
       name: 'enhanced',
-      testMatch: /(level1|level2)\/.*\.spec\.mjs/,
+      testMatch: /^(?!.*\/grid\/).*(level1|level2)\/.*\.spec\.mjs/,
       use: { ...devices['Desktop Chrome'] }
     },
     {
@@ -53,6 +55,17 @@ export default defineConfig({
       name: 'perf',
       testMatch: /perf\/.*\.spec\.mjs/,
       use: { ...devices['Desktop Chrome'], trace: 'off', screenshot: 'off' }
+    },
+    {
+      // spec 12: the data grid, Level 0 with script off, then enhanced and grid mode
+      name: 'grid-level0',
+      testMatch: /grid\/level0\.spec\.mjs/,
+      use: { ...devices['Desktop Chrome'], javaScriptEnabled: false }
+    },
+    {
+      name: 'grid-enhanced',
+      testMatch: /grid\/(enhanced|grid-mode)\.spec\.mjs/,
+      use: { ...devices['Desktop Chrome'] }
     },
     {
       name: 'enhanced-narrow',

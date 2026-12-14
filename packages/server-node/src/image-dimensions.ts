@@ -1,8 +1,14 @@
 // Image dimensions from the head of a file, with bounded extra reads where the header points elsewhere (11 MS-04, MS-74).
-// image-size covers the formats whose size sits in the first bytes (PNG, GIF, WebP, BMP, SVG, JPEG 2000, JPEG XL); TIFF keeps it in
+// image-size covers the formats whose size sits in the first bytes (PNG, GIF, WebP, BMP, SVG, JPEG 2000); TIFF keeps it in
 // an IFD that writers may place at the end of the file, and a JPEG's SOF can follow large APP segments, so both get a parser that
 // asks for more bytes by range; HEIF and AVIF get their own because the coded size needs the clean-aperture crop (MS-76).
-import { imageSize } from 'image-size';
+import { imageSize, disableTypes } from 'image-size';
+
+// image-size's ICNS, JPEG XL and HEIF parsers can loop without end on crafted bytes (GHSA-w3rx-r6r6-pgpr,
+// GHSA-5p2g-fcmc-qvqq; no fixed release at 1.2.x), and a listing probes every file with an image extension, so an
+// uploaded file could stall the event loop. They never run: HEIF and AVIF have their own parser below, ICNS and JPEG XL
+// simply get no dimensions.
+disableTypes(['icns', 'jxl', 'heif']);
 
 /** Bytes `start`..`end` inclusive of the file; may return fewer at the end of the file. */
 export type RangeReader = (start: number, end: number) => Promise<Buffer>;
@@ -10,8 +16,18 @@ export type RangeReader = (start: number, end: number) => Promise<Buffer>;
 const MORE = 64 * 1024;
 const MAX_EXTRA = 4 * 1024 * 1024;
 
-/** Width and height from these bytes alone, or null when they are not enough (or not an image). */
+/** ICNS, JPEG XL (bare codestream or container) and any ISO BMFF file: the formats image-size must not see (above). */
+export function isUnbounded(b: Buffer): boolean {
+  if (b.length >= 4 && b.toString('latin1', 0, 4) === 'icns') return true;
+  if (b.length >= 2 && b[0] === 0xff && b[1] === 0x0a) return true;
+  if (b.length >= 12 && b.readUInt32BE(0) === 12 && b.toString('latin1', 4, 8) === 'JXL ') return true;
+  if (b.length >= 8 && b.toString('latin1', 4, 8) === 'ftyp') return true;
+  return false;
+}
+
+/** Width and height from these bytes alone, or null when they are not enough (or not an image, or a format image-size must not parse). */
 export function dimensionsOf(buf: Buffer): [number, number] | null {
+  if (isUnbounded(buf)) return null; // belt and braces with disableTypes above: never hand these to image-size
   try { const d = imageSize(buf); if (d.width && d.height) return [d.width, d.height]; } catch { /* not decodable from these bytes */ }
   return null;
 }

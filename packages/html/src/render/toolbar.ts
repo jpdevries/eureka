@@ -122,7 +122,8 @@ export function uploadControl(ctx: Ctx): Raw {
   if (!selectCan(state).upload) return html``;
   const cd = state.listing.path;
   const uploading = state.pending.uploading;
-  const input = html`<input type="file" id="${ids.id('upload')}" name="eureka__uploadFiles" multiple${attr('disabled', uploading)}${keyshortcuts(ctx, 'upload')}>`;
+  const accept = state.sources.all.find((s) => String(s.id) === String(state.listing.source))?.accept; // the source's file types, so the picker offers them (01 CON-04a)
+  const input = html`<input type="file" id="${ids.id('upload')}" name="eureka__uploadFiles" multiple${attr('accept', accept?.length ? accept.join(',') : null)}${attr('disabled', uploading)}${keyshortcuts(ctx, 'upload')}>`;
   const label = html`<label for="${ids.id('upload')}">${uploading ? html`<span class="spinner">${icon(ctx, 'circle-o-notch')}</span>${t('upload.dragFilesUploading')}` : t('upload.files')}${hidden(' ' + t('grammar.to') + ' ' + cd)}${level === 0 ? ':' : ''}${uploading ? '' : kbdHint(ctx, 'upload')}</label>`;
   if (level === 0) return html`<div class="eureka__upload-form"><div>${label} ${input} <button type="submit" name="eureka__action" value="upload">${t('upload.files')}</button></div></div>`;
   return html`<div class="eureka__upload-form"><form enctype="multipart/form-data" method="post" data-form="upload">${input}${label}</form></div>`;

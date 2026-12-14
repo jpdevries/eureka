@@ -1,5 +1,36 @@
 # @mrktps/eureka-html
 
+## 3.0.0-alpha.4
+
+### Patch Changes
+
+- [#178](https://github.com/jpdevries/eureka/pull/178) [`cbd6793`](https://github.com/jpdevries/eureka/commit/cbd679311a02c1f0162e28ee747205ac13eb801c) Thanks [@jpdevries](https://github.com/jpdevries)! - Uploads can be limited to file types: a source's `accept` list (`.csv`, `text/csv`, `image/*`) is listed with the
+  source, written to the upload input so the picker offers only those, and enforced with 415 before anything of the
+  request is stored. A Level 0 upload the server refuses now comes back as the page with the message in a focused alert
+  at the same status instead of JSON (03 NOJS-35). Image dimensions no longer go through `image-size`'s ICNS, JPEG XL or
+  HEIF parsers, which crafted bytes can keep looping (GHSA-w3rx-r6r6-pgpr, GHSA-5p2g-fcmc-qvqq).
+- Updated dependencies [[`cbd6793`](https://github.com/jpdevries/eureka/commit/cbd679311a02c1f0162e28ee747205ac13eb801c)]:
+  - @mrktps/eureka-core@3.0.0-alpha.4
+
+## 3.0.0-alpha.3
+
+### Patch Changes
+
+- [#169](https://github.com/jpdevries/eureka/pull/169) [`1473270`](https://github.com/jpdevries/eureka/commit/1473270904db4721a3f94b281b9a7ed5dd37c455) Thanks [@jpdevries](https://github.com/jpdevries)! - Hosting the Level 0 page inside another app's layout. `renderFragment(ctx, options)` renders the Level 0 form alone,
+  or inside `<eureka-browser>` with `enhance`, for a host's own `renderPage`; `createDefaultRenderer` is now that
+  fragment inside `renderDocument`, and takes `mainId` (as `renderDocument` does) so a skip link can target `<main>`.
+  The handler reads a `application/x-www-form-urlencoded` POST on the page route as it reads the multipart form, so a
+  test client or a host form without files is recognised.
+- Updated dependencies []:
+  - @mrktps/eureka-core@3.0.0-alpha.3
+
+## 3.0.0-alpha.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @mrktps/eureka-core@3.0.0-alpha.2
+
 ## 3.0.0-alpha.1
 
 ### Patch Changes

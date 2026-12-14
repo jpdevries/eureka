@@ -52,6 +52,10 @@ publishes it on every push to `main`.
   the library" or a build ships a different library.
 - Sources: `library` (writable) and `gallery`, a read-only view of the
   photos that shows a browse-only source.
+- `data-grid/`: the `<a11y-table>` demo pages from `@mrktps/eureka-data-grid`
+  (table mode, grid mode, the frame layout, a redacted column, the TanStack
+  engine), written by that package's `demo/build-static.mjs` with the rows
+  inline, and linked from the navigation.
 
 What it cannot show is the server-rendered page and the no-JavaScript form
 protocol; those need `server.mjs`. Preview locally by serving this

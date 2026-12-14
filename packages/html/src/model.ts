@@ -28,6 +28,8 @@ export interface Ctx {
   locationRequested?: boolean;
   /** Level 0: the Go to folder text that named no folder, for the notice and to refill the field (03 NOJS-32b). */
   gotoNotFound?: string;
+  /** Level 0: a refused action's message (03 NOJS-35), rendered as an alert the page focuses. */
+  error?: string;
   /** Level 1+: the Go to folder field's text (02 HTML-11a); element-local, never in State. */
   goto?: string;
   /** Level 1+: a Move to… / Copy to… destination that named no folder (02 HTML-91a), for the dialog's label; element-local. */
@@ -102,6 +104,8 @@ export interface PageInput {
   locationRequested?: boolean;
   /** A no-JS Go to folder named no folder (03 NOJS-32b): the typed text, shown in a notice and kept in the field. */
   gotoNotFound?: string;
+  /** A no-JS action the server refused (03 NOJS-35): the message, shown in an alert the page focuses. */
+  error?: string;
   config?: PartialConfig;
   timeZone?: string;
   /** Catalog of the request locale (09 I18N-12); omitted for English, which is compiled in. Embedded in the page for hydration. */
@@ -120,7 +124,7 @@ export function contextFromPage(input: PageInput, level: Level = 0): Ctx {
   state = reduce(state, { type: 'tree/loaded', source: input.source.id, nodes: input.tree });
   const records = Object.fromEntries(input.entries.map((e) => [e.path, buildDisplayRecord(e, { locale: input.lang, timeZone: input.timeZone, t })]));
   state = reduce(state, { type: 'listing/loaded', source: input.source.id, path: input.path, entries: input.entries, records });
-  return { state, t, ids: createIds(config.storagePrefix), level, iconSprite: `${config.assetsBasePath.replace(/\/+$/, '')}/img/icons.svg`, ...(input.uploaded ? { uploaded: input.uploaded } : {}), ...(input.locationRequested ? { locationRequested: true } : {}), ...(input.gotoNotFound !== undefined ? { gotoNotFound: input.gotoNotFound } : {}), ...(input.catalog && Object.keys(input.catalog).length ? { catalog: input.catalog } : {}) };
+  return { state, t, ids: createIds(config.storagePrefix), level, iconSprite: `${config.assetsBasePath.replace(/\/+$/, '')}/img/icons.svg`, ...(input.uploaded ? { uploaded: input.uploaded } : {}), ...(input.locationRequested ? { locationRequested: true } : {}), ...(input.gotoNotFound !== undefined ? { gotoNotFound: input.gotoNotFound } : {}), ...(input.error ? { error: input.error } : {}), ...(input.catalog && Object.keys(input.catalog).length ? { catalog: input.catalog } : {}) };
 }
 
 /** The part of state a server embeds for hydration (03 NOJS-41, 07 STATE-40). */

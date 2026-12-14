@@ -28,6 +28,8 @@ export interface GoogleDriveSourceOptions {
   /** Permanently delete instead of trashing (default false, MS-42). */
   permanentDelete?: boolean;
   readOnly?: boolean;
+  /** The file types uploads may have (`.csv`, `text/csv`, `image/*`); absent, anything. */
+  accept?: string[];
   capabilities?: SourceCapabilities;
   /** Ask Drive for the capture location and expose `location` on entries (01 CON-05). Off by default. */
   location?: boolean;

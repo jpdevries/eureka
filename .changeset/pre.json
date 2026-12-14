@@ -8,10 +8,25 @@
     "@mrktps/eureka-html": "3.0.0-alpha.0",
     "@mrktps/eureka-react": "3.0.0-alpha.0",
     "@mrktps/eureka-server": "3.0.0-alpha.0",
+    "@mrktps/eureka-data-grid": "3.0.0-alpha.0",
     "@mrktps/eureka-demo": "3.0.0-alpha.0",
     "@mrktps/eureka-spec-conformance": "3.0.0-draft.1"
   },
   "changesets": [
-    "first-alpha-of-eureka-3"
+    "data-grid-cell-types",
+    "data-grid-host-fixes",
+    "data-grid-joins-eureka-3",
+    "data-grid-languages",
+    "data-grid-link-targets",
+    "data-grid-search-hint",
+    "data-grid-search-syntax",
+    "data-grid-spec",
+    "data-grid-theming-tokens",
+    "data-grid-update-row",
+    "data-grid-windowing",
+    "first-alpha-of-eureka-3",
+    "server-fragment-root",
+    "server-host-layout",
+    "server-upload-accept"
   ]
 }

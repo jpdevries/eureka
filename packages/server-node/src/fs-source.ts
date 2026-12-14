@@ -56,6 +56,8 @@ export interface FilesystemSourceOptions {
   capabilities?: SourceCapabilities;
   /** Read EXIF GPS from image heads and expose `location` on entries (01 CON-05). Off by default: never read, never sent. */
   location?: boolean;
+  /** The file types uploads may have, as an `accept` attribute lists them (`.csv`, `text/csv`, `image/*`); absent, anything. Listed with the source, written to the upload input, enforced with 415. */
+  accept?: string[];
 }
 
 export const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.avif': 'image/avif', '.bmp': 'image/bmp', '.tiff': 'image/tiff', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.zip': 'application/zip' };
@@ -91,11 +93,29 @@ export async function isAnimated(abs: string, name: string): Promise<boolean> {
 export const DEFAULT_TREE_DEPTH = 3;
 export const clampDepth = (d: number | undefined): number => (Number.isFinite(d) && (d as number) >= 1 ? Math.min(Math.floor(d as number), 64) : DEFAULT_TREE_DEPTH);
 
-/** The capabilities a source declares from its options: read-only or explicit ones, plus `location` when opted in (01 CON-04/05). */
-export function capabilitiesFor(opts: { readOnly?: boolean; capabilities?: SourceCapabilities; location?: boolean }): { capabilities?: SourceCapabilities } {
+/** The capabilities a source declares from its options: read-only or explicit ones, plus `location` when opted in (01 CON-04/05), and the upload `accept` list. */
+export function capabilitiesFor(opts: { readOnly?: boolean; capabilities?: SourceCapabilities; location?: boolean; accept?: string[] }): { capabilities?: SourceCapabilities; accept?: string[] } {
   const base: SourceCapabilities | undefined = opts.readOnly ? { ...READ_ONLY } : opts.capabilities ? { ...opts.capabilities } : undefined;
-  if (!opts.location) return base ? { capabilities: base } : {};
-  return { capabilities: { ...(base ?? {}), location: true } };
+  const accept = opts.accept?.length ? { accept: [...opts.accept] } : {};
+  if (!opts.location) return base ? { capabilities: base, ...accept } : accept;
+  return { capabilities: { ...(base ?? {}), location: true }, ...accept };
+}
+/**
+ * Does a file pass the source's `accept` list: by extension (`.csv`, case-insensitively), by MIME type (`text/csv`),
+ * or by type family (`image/*`) against the declared content type or, failing that, the extension's known type.
+ */
+export function acceptsFile(source: Pick<Source, 'accept'>, filename: string, contentType?: string): boolean {
+  const list = source.accept;
+  if (!list?.length) return true;
+  const ext = path.extname(filename).toLowerCase();
+  const type = (contentType && contentType !== 'application/octet-stream' ? contentType : MIME[ext] ?? '').toLowerCase().split(';')[0]!.trim();
+  return list.some((a) => {
+    const want = a.trim().toLowerCase();
+    if (!want) return false;
+    if (want.startsWith('.')) return ext === want;
+    if (want.endsWith('/*')) return !!type && type.startsWith(want.slice(0, -1));
+    return type === want;
+  });
 }
 
 export class PathError extends Error { constructor(message: string, public readonly status: number) { super(message); this.name = 'PathError'; } }

@@ -1,0 +1,56 @@
+// The frame layout (`frame` attribute, `.a11y-table--frame` without the element): filter and status pinned at the top,
+// pagination pinned at the bottom, the table scrolling between them with its header row stuck. Runs with and without
+// script.
+import { test, expect, ready, violations } from './helpers.mjs';
+
+const inViewport = async (locator) => {
+  const box = await locator.boundingBox();
+  const vp = await locator.page().viewportSize();
+  return !!box && box.y >= 0 && box.y + box.height <= vp.height && box.x >= 0;
+};
+const scroller = (page) => page.locator('.a11y-table__scroll');
+
+test('pagination stays on screen while the table scrolls under a stuck header', async ({ page, javaScriptEnabled }) => {
+  await page.goto(`/${javaScriptEnabled ? 'table' : 'baseline'}/?frame=1&n=1000&size=250`);
+  if (javaScriptEnabled) await ready(page);
+  await expect(page.locator('tbody tr')).toHaveCount(250);
+  const nav = page.getByRole('navigation', { name: 'Pagination' });
+  const filter = page.getByLabel('Filter rows');
+  const nameHeader = page.locator('th[data-column="name"]');
+  const lastRow = page.locator('tbody tr').last();
+  expect(await inViewport(nav)).toBe(true);
+  expect(await inViewport(filter)).toBe(true);
+  expect(await inViewport(lastRow)).toBe(false); // 250 rows do not fit: the scroller is what scrolls
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true); // the page itself does not
+  const s = scroller(page);
+  expect(await s.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await s.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  expect(await inViewport(lastRow)).toBe(true);
+  expect(await inViewport(nameHeader)).toBe(true); // stuck
+  expect(await inViewport(nav)).toBe(true);
+  expect(await inViewport(filter)).toBe(true);
+  if (javaScriptEnabled) expect(await violations(page)).toEqual([]); // axe is script; the no-JS DOM is covered by axe.spec with the bundle blocked
+});
+
+test('with script: a new page starts at the top, and Control+End in grid mode scrolls the last row into view below the header', async ({ page, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled, 'needs script');
+  await page.goto('/grid/?frame=1&n=1000&size=250');
+  await ready(page);
+  const s = scroller(page);
+  await page.locator('tbody td').first().focus();
+  await page.keyboard.press('Control+End');
+  const last = page.locator('tbody tr').last().locator('td').last();
+  await expect(last).toBeFocused();
+  expect(await inViewport(last)).toBe(true);
+  expect(await inViewport(page.getByRole('navigation', { name: 'Pagination' }))).toBe(true);
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ArrowDown');
+  // scrolled: the focused row must not be hidden under the stuck header
+  const header = await page.locator('thead').boundingBox();
+  const cell = await page.locator('tbody tr').first().locator('td').first().boundingBox();
+  expect(cell.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+  await s.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('Page 2 of 4', { exact: true })).toBeVisible();
+  expect(await s.evaluate((el) => el.scrollTop)).toBe(0);
+});

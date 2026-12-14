@@ -334,6 +334,10 @@ describe('document shell', () => {
     expect(doc).toContain('<link rel="stylesheet" href="/a.css">');
     expect(doc).toContain('<div id="root" class="eureka-root"><p>x</p></div>');
     expect(doc).toContain('<script type="module" src="/e.js"></script>');
+    expect(doc).toContain('<main>'); // no id unless asked
+  });
+  it('gives <main> an id for a host skip link', () => {
+    expect(renderDocument({ lang: 'en', body: '', mainId: 'content' })).toContain('<main id="content">');
   });
 });
 
@@ -382,6 +386,19 @@ describe('Go to folder (02 HTML-11a, 03 NOJS-32b)', () => {
     expect(field).toContain('value="/assets/nope/"'); expect(field).toContain(' autofocus'); expect(field).toContain('aria-describedby="eureka__goto-status eureka__goto-help"');
     expect(field).not.toContain('aria-invalid');
     expect(out).not.toContain('role="alert"');
+  });
+  it('a refused no-JS action is an alert the page focuses, first in the form (03 NOJS-35)', () => {
+    const out = renderLevel0({ ...input, error: 'evil.exe is not a file type the filesystem source accepts (.png, image/*)' });
+    const alert = '<p class="alert-danger eureka__notice eureka__dangerous" role="alert" id="eureka__error" tabindex="-1" autofocus>evil.exe is not a file type the filesystem source accepts (.png, image/*)</p>';
+    expect(out).toContain(alert);
+    expect(out.indexOf(alert)).toBeLessThan(out.indexOf('<div')); // before everything else in the form
+    expect(renderLevel0(input)).not.toContain('role="alert"');
+  });
+  it('the upload input offers the current source\'s accepted types (01 CON-04a)', () => {
+    const accepting = { ...input, sources: [{ id: 0, name: 'filesystem', accept: ['.csv', 'text/csv'] }, { id: 1, name: 'cloud' }], source: { id: 0, name: 'filesystem', accept: ['.csv', 'text/csv'] } };
+    expect(renderLevel0(accepting)).toContain('name="eureka__uploadFiles" multiple accept=".csv,text/csv"');
+    expect(renderLevel0(input)).not.toContain(' accept=');
+    expect(renderEnhanced(accepting)).toContain('accept=".csv,text/csv"');
   });
   it('Level 1: its own form with the shortcut hint, in the toolbar whether or not the panel is open', () => {
     const ctx = contextFromPage(input, 1);

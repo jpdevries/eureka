@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { createFilesystemSource, createEurekaHandler, startServer, type PageContext } from '../src/index.js';
+import { createFilesystemSource, createEurekaHandler, createDefaultRenderer, renderFragment, startServer, type PageContext } from '../src/index.js';
 import { requestLanguage } from '../src/handler.js';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -127,6 +127,11 @@ describe('Level 0 protocol (03)', () => {
     const r = await fetch(`${origin}/assets/components/eureka/`, { method: 'POST', body: fd });
     expect(await r.text()).toContain('<p id="cd">assets/img/redwoods</p>');
   });
+  it('reads a urlencoded POST the same way, so a test client or a host form without files works', async () => {
+    const body = new URLSearchParams({ eureka__mediaSourceId: '0', 'eureka__upload-dir': 'assets/img', 'eureka__media-browser_0__browsing': '0||assets/img/redwoods' });
+    const r = await fetch(`${origin}/assets/components/eureka/`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body });
+    expect(await r.text()).toContain('<p id="cd">assets/img/redwoods</p>');
+  });
   it('goes to a typed folder, whichever button submitted, and keeps the folder on an unknown path (NOJS-32b)', async () => {
     const post = async (goto: string, extra: Record<string, string> = {}) => {
       rendered = [];
@@ -156,6 +161,66 @@ describe('Level 0 protocol (03)', () => {
     const c = await fetch(`${origin}/assets/components/eureka/`, { method: 'POST', body: choose });
     const text = await c.text();
     expect(text).toContain('Eureka!'); expect(text).toContain('uploads/form-upload.png');
+  });
+});
+
+describe('upload accept (01 CON-04a) and page-route errors (03 NOJS-35)', () => {
+  let acceptOrigin: string, acceptClose: () => Promise<void>; const acceptRendered: PageContext[] = [];
+  beforeAll(async () => {
+    const started = await startServer({ sources: [createFilesystemSource({ id: 'sheets', name: 'sheets', root: path.join(root, 'uploads'), accept: ['.csv', 'text/csv'] })], port: 0, basePath: '/', renderPage: async (ctx) => { acceptRendered.push(ctx); return `<!doctype html><title>stub</title><p id="err">${ctx.error ?? ''}</p>`; } });
+    acceptOrigin = `http://127.0.0.1:${started.port}`; acceptClose = started.close;
+  });
+  afterAll(async () => { await acceptClose(); });
+  it('lists the source with its accept list', async () => {
+    const { body } = await j(await fetch(`${acceptOrigin}/media/sources/`));
+    expect(validSources(body)).toBe(true);
+    expect((body as Array<{ accept?: string[] }>)[0]!.accept).toEqual(['.csv', 'text/csv']);
+  });
+  it('the API refuses a file outside the list with 415 and stores nothing of that request', async () => {
+    const fd = new FormData();
+    fd.append('eureka__uploadFiles', new File(['a,b'], 'ok.csv', { type: 'text/csv' }));
+    fd.append('eureka__uploadFiles', new File([PNG], 'nope.png', { type: 'image/png' }));
+    const { status, body } = await j(await fetch(`${acceptOrigin}/media/sources/sheets?path=/`, { method: 'POST', body: fd }));
+    expect(status).toBe(415); expect((body as { error: string }).error).toContain('nope.png is not a file type the sheets source accepts (.csv, text/csv)');
+    await expect(fs.access(path.join(root, 'uploads/ok.csv'))).rejects.toThrow();
+    const good = new FormData(); good.append('eureka__uploadFiles', new File(['a,b'], 'ok.csv', { type: 'text/csv' }));
+    expect((await j(await fetch(`${acceptOrigin}/media/sources/sheets?path=/`, { method: 'POST', body: good }))).status).toBe(200);
+    const byExt = new FormData(); byExt.append('eureka__uploadFiles', new File(['x'], 'plain.csv')); // no declared type: the extension decides
+    expect((await j(await fetch(`${acceptOrigin}/media/sources/sheets?path=/`, { method: 'POST', body: byExt }))).status).toBe(200);
+  });
+  it('the Level 0 form gets the page back with the message in an alert, at the same status, not JSON', async () => {
+    acceptRendered.length = 0;
+    const fd = new FormData(); fd.append('eureka__mediaSourceId', 'sheets'); fd.append('eureka__upload-dir', '/'); fd.append('eureka__uploadFiles', new File([PNG], 'photo.png', { type: 'image/png' }));
+    const r = await fetch(`${acceptOrigin}/`, { method: 'POST', body: fd });
+    expect(r.status).toBe(415); expect(r.headers.get('content-type')).toContain('text/html');
+    expect(await r.text()).toContain('<p id="err">photo.png is not a file type the sheets source accepts (.csv, text/csv)</p>');
+    expect(acceptRendered[0]).toMatchObject({ error: expect.stringContaining('photo.png'), path: '/', locationRequested: true });
+  });
+});
+
+describe('rendering inside a host page', () => {
+  it('renderFragment is the Level 0 form alone, or the form inside <eureka-browser>; the default renderer wraps it in a document with an optional main id', async () => {
+    rendered = [];
+    await fetch(`${origin}/assets/components/eureka/?path=assets%2Fimg`);
+    const ctx = rendered[0]!;
+    const form = renderFragment(ctx);
+    expect(form.startsWith('<div class="eureka-root"><form')).toBe(true); expect(form.endsWith('</div>')).toBe(true); // the stylesheet lays out from this root
+    expect(form).not.toContain('<html'); expect(form).toContain('enctype="multipart/form-data"');
+    expect(form).toContain('action="/assets/components/eureka/"');
+    expect(renderFragment(ctx, { root: false }).startsWith('<form')).toBe(true);
+    expect(renderFragment(ctx, { root: 'eureka-root--fill' }).startsWith('<div class="eureka-root eureka-root--fill">')).toBe(true);
+    const enhanced = renderFragment(ctx, { enhance: true, elementAttributes: { 'data-host': 'x' }, assetsBasePath: '/static/eureka/' });
+    expect(enhanced).toMatch(/^<div class="eureka-root"><eureka-browser api="\/assets\/components\/eureka\/" assets="\/static\/eureka\/" lang="en" data-host="x"><form/);
+    expect(enhanced).toContain('/static/eureka/img/icons.svg#'); // the sprite follows the assets base
+    const doc = createDefaultRenderer({ mainId: 'content', enhance: true })(ctx);
+    expect(doc).toMatch(/^<!doctype html>/); expect(doc).toContain('<main id="content">'); expect(doc).toContain('<eureka-browser api=');
+    expect(doc.match(/class="eureka-root"/g)).toHaveLength(1); // the document's root, not a second one from the fragment
+    expect(doc).not.toContain('modal-section'); // a 2.0 body class the 3.0 stylesheet never reads
+    expect(doc).toContain('<script type="module" src="/assets/js/eureka-browser.js"></script>');
+    const own = createDefaultRenderer({ enhance: true, scripts: ['/static/eureka/js/eureka-browser.js'], elementScript: false })(ctx);
+    expect(own.match(/eureka-browser\.js/g)).toHaveLength(1); // the host's bundle alone, no 404 twin
+    expect(createDefaultRenderer({ enhance: true, scripts: ['/x/eureka-browser.js'], elementScript: '/x/eureka-browser.js' })(ctx).match(/eureka-browser\.js/g)).toHaveLength(1); // the same path named twice is still one tag
+    expect(createDefaultRenderer()(ctx)).toContain('<main>');
   });
 });
 

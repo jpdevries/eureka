@@ -1,0 +1,202 @@
+// Spec 12, Level 1: the same page with the element enhancing it. Needs <a11y-table> around the Level 0 markup on
+// GRID_URL; a page without the element skips the suite.
+import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, counts, ready, afterView, axeCheck } from './helpers.mjs';
+const drawnText = (c) => drawn(c) && c.type === 'text';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto(GRID_URL);
+  test.skip((await page.locator('a11y-table').count()) === 0, 'the page has no <a11y-table>');
+  await ready(page);
+});
+
+test('GRID-60,66 the element hydrates in place: the server rows stay, data-ready and ready, the view event and properties', async ({ page }) => {
+  const el = page.locator('a11y-table').first();
+  await expect(el).toHaveAttribute('data-ready', /./);
+  const ids = await table(page).locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.dataset.id));
+  expect(ids.length).toBeGreaterThan(0);
+  const readyNow = await el.evaluate(async (e) => { await customElements.whenDefined('a11y-table'); let done = false; await Promise.race([e.ready.then(() => { done = true; }), new Promise((r) => setTimeout(r, 500))]); return done; });
+  expect(readyNow).toBe(true);
+  const props = await el.evaluate((e) => ({ query: typeof e.query, view: e.view && typeof e.view.total, selected: Array.isArray(e.selected), engineName: typeof e.engineName }));
+  expect(props).toEqual({ query: 'object', view: 'number', selected: true, engineName: 'string' });
+  const sortable = (await columns(page)).find(canSort);
+  test.skip(!sortable, 'no sortable column on this page');
+  const detail = await afterView(page, () => table(page).getByRole('button', { name: new RegExp(`^${sortable.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`) }).first().click());
+  expect(detail).toMatchObject({ query: expect.any(Object), total: expect.any(Number), visible: expect.any(Number), page: expect.any(Number), pageCount: expect.any(Number), rows: expect.any(Number) });
+  // the server's row nodes were reordered, not replaced
+  const after = await table(page).locator('tbody tr').evaluateAll((trs) => trs.map((tr) => tr.dataset.id));
+  expect(after.filter((id) => ids.includes(id)).length).toBeGreaterThan(0);
+});
+
+test('GRID-63,64,65 sort links are buttons; a sort updates the URL, aria-sort and the caption, and is announced', async ({ page }) => {
+  const cols = await columns(page);
+  const name = await gridName(page);
+  const sortable = cols.find(canSort);
+  test.skip(!sortable, 'no sortable column on this page');
+  for (const c of cols) expect(await table(page).locator(`thead th[data-column="${c.id}"] a`).count(), `${c.id}: no link survives`).toBe(0);
+  const button = table(page).locator(`thead th[data-column="${sortable.id}"] button`);
+  await expect(button).toHaveText(sortable.label);
+  const status = grid(page).locator('.a11y-table__status[role="status"]');
+  await expect(status).toHaveCount(1);
+  const before = page.url();
+  await afterView(page, () => button.click());
+  expect(page.url()).not.toBe(before);
+  const p = await params(page);
+  expect(p[param('sort', name)]).toBe(sortable.id);
+  await expect(table(page).locator(`thead th[data-column="${sortable.id}"]`)).toHaveAttribute('aria-sort', p[param('dir', name)]);
+  await expect(status).toHaveText(new RegExp(`Sorted by ${sortable.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, ${p[param('dir', name)]}`));
+  expect(await counts(page)).not.toEqual([]);
+});
+
+test('GRID-63,64,65 the filter applies as typed, the count sentence and the status follow, and a nonsense filter empties the table', async ({ page }) => {
+  const name = await gridName(page);
+  const input = grid(page).locator(`input[name="${param('q', name)}"]`);
+  expect(await grid(page).locator('form.a11y-table__filter button[type="submit"]').count()).toBe(0); // keystrokes filter now
+  const [total] = (await counts(page)).slice(-1);
+  await afterView(page, () => input.fill('zz-nothing-matches-this'));
+  expect(await counts(page)).toEqual([0, total]);
+  expect(await table(page).locator('tbody tr').count()).toBe(0);
+  await expect(grid(page).locator('[role="status"]')).toContainText('0 of');
+  expect((await params(page))[param('q', name)]).toBe('zz-nothing-matches-this');
+  await afterView(page, () => input.fill(''));
+  expect((await counts(page)).slice(-1)).toEqual([total]);
+  expect((await params(page))[param('q', name)]).toBeUndefined();
+});
+
+test('GRID-63,64 pagination buttons and the size select apply without a submit', async ({ page }) => {
+  const name = await gridName(page);
+  const nav = grid(page).getByRole('navigation', { name: name ? `${name} pagination` : 'Pagination' });
+  expect(await nav.locator('a').count()).toBe(0);
+  const next = nav.getByRole('button', { name: 'Next page' });
+  const prev = nav.getByRole('button', { name: 'Previous page' });
+  await expect(prev).toHaveAttribute('aria-disabled', 'true');
+  const [, pages] = (await nav.textContent()).replace(/,/g, '').match(/Page (\d+) of (\d+)/).map(Number);
+  if (pages > 1) {
+    await expect(next).toHaveAttribute('aria-disabled', 'false');
+    await afterView(page, () => next.click());
+    expect((await params(page))[param('page', name)]).toBe('2');
+    await expect(prev).toHaveAttribute('aria-disabled', 'false');
+    await expect(nav).toContainText('Page 2 of');
+    await expect(table(page)).toHaveAttribute('aria-rowcount', /^\d+$/);
+    await expect(table(page).locator('tbody tr').first()).toHaveAttribute('aria-rowindex', /^\d+$/);
+  }
+  const size = grid(page).locator('form.a11y-table__size');
+  expect(await size.locator('button[type="submit"]').count()).toBe(0);
+  await afterView(page, () => size.locator('select').selectOption('all'));
+  expect((await params(page))[param('size', name)]).toBe('all');
+  await expect(nav).toContainText('Page 1 of 1');
+  await expect(table(page)).not.toHaveAttribute('aria-rowcount', /./);
+});
+
+test('GRID-21,22,63,64 group-by and facet controls apply on change and the URL follows', async ({ page }) => {
+  const cols = await columns(page);
+  const name = await gridName(page);
+  const groupable = cols.find((c) => c.groupable && !c.hidden && !['redacted', 'actions'].includes(c.type));
+  const values = cols.find((c) => c.facet === 'values' && !c.hidden && c.type !== 'redacted');
+  test.skip(!groupable && !values, 'no groupable or faceted column on this page');
+  if (groupable) {
+    await afterView(page, () => grid(page).locator(`select[name="${param('g', name)}"]`).first().selectOption(groupable.id));
+    expect((await params(page))[param('g', name)]).toBe(groupable.id);
+    const group = table(page).locator('tbody tr[data-group]').first();
+    await expect(group).toHaveAttribute('data-expanded', 'false');
+    const toggle = group.locator('button[data-toggle]');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await afterView(page, () => toggle.click());
+    await expect(table(page).locator('tbody tr[data-group]').first().locator('button[data-toggle]')).toHaveAttribute('aria-expanded', 'true');
+    await expect(grid(page).locator('[role="status"]')).toContainText(/expanded, [\d,]+ rows/);
+    expect((await params(page))[param('x', name)]).toMatch(new RegExp(`^${groupable.id}:`));
+    await afterView(page, () => grid(page).getByRole('button', { name: 'Collapse all' }).click());
+    expect((await params(page))[param('x', name)]).toBeUndefined();
+    await afterView(page, () => grid(page).locator(`select[name="${param('g', name)}"]`).first().selectOption(''));
+    expect((await params(page))[param('g', name)]).toBeUndefined();
+  }
+  if (values) {
+    const select = grid(page).locator(`select[name="${param(`f.${values.id}`, name)}"]`);
+    const [value, text] = await select.locator('option').nth(1).evaluate((o) => [o.value, o.textContent]);
+    const n = Number(/\(([\d,]+)\)$/.exec(text)[1].replace(/,/g, ''));
+    await afterView(page, () => select.selectOption(value));
+    expect((await params(page))[param(`f.${values.id}`, name)]).toBe(value);
+    expect((await counts(page))[0]).toBe(n);
+    await expect(grid(page).locator(`select[name="${param(`f.${values.id}`, name)}"]`)).toHaveValue(value); // the redrawn control keeps the choice
+  }
+});
+
+test('GRID-47,48 a redacted column stays text through every redraw; the element holds no value for it', async ({ page }) => {
+  const cols = await columns(page);
+  const redacted = cols.filter((c) => c.type === 'redacted');
+  test.skip(!redacted.length, 'no redacted column on this page');
+  const sortable = cols.find(canSort);
+  if (sortable) { await afterView(page, () => table(page).locator(`thead th[data-column="${sortable.id}"] button`).click()); await afterView(page, () => table(page).locator(`thead th[data-column="${sortable.id}"] button`).click()); }
+  for (const c of redacted) {
+    expect(await table(page).locator(`tbody td[data-column="${c.id}"][data-value]`).count()).toBe(0);
+    expect(await table(page).locator(`thead th[data-column="${c.id}"] button`).count()).toBe(0);
+    const held = await page.evaluate((id) => { const e = document.querySelector('a11y-table'); return e.view.rows.some((r) => r.cells && id in r.cells); }, c.id);
+    expect(held).toBe(false);
+  }
+});
+
+test('GRID-53,55,56 links and action forms survive a redraw; submitting dispatches a cancelable action event', async ({ page }) => {
+  const cols = await columns(page);
+  const links = cols.filter((c) => c.type === 'link'), actions = cols.filter((c) => c.type === 'actions');
+  test.skip(!links.length && !actions.length, 'no link or actions column on this page');
+  const sortable = cols.find(canSort);
+  if (sortable) { await afterView(page, () => table(page).locator(`thead th[data-column="${sortable.id}"] button`).click()); await afterView(page, () => table(page).locator(`thead th[data-column="${sortable.id}"] button`).click()); }
+  for (const c of links) await expect(table(page).locator(`tbody td[data-column="${c.id}"] a[href]`).first()).toBeVisible();
+  for (const c of actions) {
+    const form = table(page).locator(`tbody td[data-column="${c.id}"] form.a11y-table__action`).first();
+    await expect(form).toBeVisible();
+    await page.evaluate(() => { window.__actions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__actions.push(e.detail); e.preventDefault(); }); });
+    const url = page.url();
+    await form.getByRole('button').click();
+    const events = await page.evaluate(() => window.__actions);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ rowId: expect.any(String), columnId: c.id, label: expect.any(String), action: expect.any(String), method: expect.stringMatching(/^(get|post)$/), fields: expect.any(Object) });
+    expect(page.url()).toBe(url); // cancelled: no navigation
+  }
+});
+
+test('GRID-68 updateRow repaints a row in place and tells the engine; refresh runs the query again', async ({ page }) => {
+  const cols = await columns(page);
+  const name = await gridName(page);
+  const text = cols.find((c) => c.type === 'text' && drawnText(c));
+  test.skip(!text, 'no drawn text column on this page');
+  const first = table(page).locator('tbody tr:not([data-group])').first();
+  const id = await first.getAttribute('data-id');
+  await first.evaluate((tr) => { tr.dataset.marker = 'same-node'; });
+  const result = await page.evaluate(([id, col]) => { const el = document.querySelector('a11y-table'); return [el.updateRow(id, { cells: { [col]: 'Conformance Edited' } }), el.updateRow('no-such-row-zz', { cells: { [col]: 'x' } }), el.view.rows.find((r) => r.id === id).cells[col]]; }, [id, text.id]);
+  expect(result).toEqual([true, false, 'Conformance Edited']);
+  const node = table(page).locator(`tbody tr[data-id="${id}"]`);
+  await expect(node).toHaveAttribute('data-marker', 'same-node');
+  await expect(node.locator(`td[data-column="${text.id}"]`)).toHaveText('Conformance Edited');
+  const input = grid(page).locator(`input[name="${param('q', name)}"]`);
+  await afterView(page, () => input.fill('conformance edited'));
+  expect(await table(page).locator('tbody tr').count()).toBeGreaterThanOrEqual(1); // found through the engine, unless the page fetches views from a server that does not know the change
+  await afterView(page, () => input.fill(''));
+  const detail = await afterView(page, () => page.evaluate(() => document.querySelector('a11y-table').refresh()));
+  expect(detail).toMatchObject({ total: expect.any(Number) });
+});
+
+test('GRID-93 axe: the Level 0 markup (every script blocked), plain and grouped', async ({ page, context }) => {
+  // axe itself needs script, so the Level 0 page is audited here with the page's own scripts blocked
+  await context.route('**/*.{js,mjs}', (route) => route.abort());
+  await page.goto(GRID_URL);
+  expect(await page.locator('a11y-table[data-ready]').count()).toBe(0);
+  await axeCheck(page, 'level0');
+  const name = await gridName(page);
+  const groupable = (await columns(page)).find((c) => c.groupable && !c.hidden && !['redacted', 'actions'].includes(c.type));
+  if (groupable) {
+    const url = new URL(page.url()); url.searchParams.append(param('g', name), groupable.id); url.searchParams.set(param('x', name), '*');
+    await page.goto(url.toString());
+    await axeCheck(page, 'level0-grouped');
+  }
+});
+
+test('GRID-93 axe: the enhanced page, plain and grouped', async ({ page }) => {
+  await axeCheck(page, 'enhanced');
+  const name = await gridName(page);
+  const groupable = (await columns(page)).find((c) => c.groupable && !c.hidden && !['redacted', 'actions'].includes(c.type));
+  if (groupable) {
+    await afterView(page, () => grid(page).locator(`select[name="${param('g', name)}"]`).first().selectOption(groupable.id));
+    await afterView(page, () => grid(page).getByRole('button', { name: 'Expand all' }).click());
+    await axeCheck(page, 'enhanced-grouped');
+  }
+});

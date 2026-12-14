@@ -7,37 +7,64 @@ import { escapeHtml, renderDocument, renderLevel0 } from '@mrktps/eureka-html';
 import { catalogCandidates, type Catalog } from '@mrktps/eureka-core';
 import type { PageContext } from './handler.js';
 
-export interface DefaultRendererOptions {
+export interface FragmentOptions {
+  /** Wrap the form in <eureka-browser> so the element bundle enhances it (Level 1+). */
+  enhance?: boolean;
+  /** Attributes for the <eureka-browser> host when enhancing, e.g. { api: '/' }. */
+  elementAttributes?: Record<string, string>;
+  /** Catalog for a request locale (09 I18N-12). Default: the files in @mrktps/eureka-core/i18n; English needs none. */
+  catalog?: (lang: string) => Catalog | undefined;
+  /** Where the icon sprite and other assets are served (default "/assets/"). */
+  assetsBasePath?: string;
+  /**
+   * Wrap the fragment in `<div class="eureka-root">` (default true): the stylesheet keys its font, box sizing, container
+   * and colours off that root, so without it the listing does not lay out. `false` when the host provides the root
+   * itself, as the default document does. A string adds classes to it (`eureka-root--fill` gives the frame a bounded
+   * height to scroll inside).
+   */
+  root?: boolean | string;
+}
+
+export interface DefaultRendererOptions extends FragmentOptions {
   /** URL of the stylesheet as seen by the browser (default "/assets/css/eureka.css"). */
   stylesheetHref?: string;
   /** Module scripts to include (the element bundle for Level 1+). */
   scripts?: string[];
   title?: string;
   bodyClass?: string;
-  /** Wrap the form in <eureka-browser> and load the element bundle (Level 1+). */
-  enhance?: boolean;
-  /** Attributes for the <eureka-browser> host when enhancing, e.g. { api: '/' }. */
-  elementAttributes?: Record<string, string>;
-  /** Catalog for a request locale (09 I18N-12). Default: the files in @mrktps/eureka-core/i18n; English needs none. */
-  catalog?: (lang: string) => Catalog | undefined;
+  /** An id for the document's <main>, so a host's skip link can target it. */
+  mainId?: string;
+  /** The element bundle's URL, added to `scripts` when enhancing (default "/assets/js/eureka-browser.js"); `false` when `scripts` already names it. */
+  elementScript?: string | false;
+}
+
+/**
+ * The Level 0 form for a request, as a fragment: the `<form>` (03 NOJS-01) or, with `enhance`, the form inside
+ * `<eureka-browser>`. A host with a page of its own (a header, navigation, a skip link) renders this into it from its
+ * `renderPage` and adds the stylesheet and, when enhancing, the element bundle itself. The default renderer is this
+ * fragment inside `renderDocument`.
+ */
+export function renderFragment(ctx: PageContext, o: FragmentOptions = {}): string {
+  const basePath = ctx.basePath.endsWith('/') ? ctx.basePath : ctx.basePath + '/';
+  const assets = o.assetsBasePath ?? '/assets/';
+  const catalog = (o.catalog ?? loadCatalog)(ctx.lang);
+  const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(ctx.gotoNotFound !== undefined ? { gotoNotFound: ctx.gotoNotFound } : {}), ...(ctx.error ? { error: ctx.error } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: assets } });
+  const attrs = Object.entries({ api: basePath, assets, lang: ctx.lang, ...(o.elementAttributes ?? {}) }).map(([k, v]) => ` ${k}="${escapeHtml(v)}"`).join('');
+  const inner = o.enhance ? `<eureka-browser${attrs}>${form}</eureka-browser>` : form;
+  if (o.root === false) return inner;
+  return `<div class="eureka-root${typeof o.root === 'string' && o.root ? ' ' + escapeHtml(o.root) : ''}">${inner}</div>`;
 }
 
 export function createDefaultRenderer(o: DefaultRendererOptions = {}) {
-  const catalogFor = o.catalog ?? loadCatalog;
-  return (ctx: PageContext): string => {
-    const basePath = ctx.basePath.endsWith('/') ? ctx.basePath : ctx.basePath + '/';
-    const catalog = catalogFor(ctx.lang);
-    const form = renderLevel0({ sources: ctx.sources, source: { id: ctx.source.id, name: ctx.source.name }, path: ctx.path, entries: ctx.entries, tree: ctx.tree, lang: ctx.lang, basePath, locationRequested: ctx.locationRequested ?? false, ...(ctx.uploaded ? { uploaded: ctx.uploaded } : {}), ...(ctx.gotoNotFound !== undefined ? { gotoNotFound: ctx.gotoNotFound } : {}), ...(catalog ? { catalog } : {}), config: { assetsBasePath: '/assets/' } });
-    const attrs = Object.entries({ api: basePath, assets: '/assets/', lang: ctx.lang, ...(o.elementAttributes ?? {}) }).map(([k, v]) => ` ${k}="${escapeHtml(v)}"`).join('');
-    return renderDocument({
-      lang: ctx.lang,
-      title: o.title ?? 'Eureka Media Browser',
-      stylesheets: [o.stylesheetHref ?? '/assets/css/eureka.css'],
-      scripts: [...(o.scripts ?? []), ...(o.enhance ? ['/assets/js/eureka-browser.js'] : [])],
-      bodyClass: ['modal-section', o.bodyClass].filter(Boolean).join(' '),
-      body: o.enhance ? `<eureka-browser${attrs}>${form}</eureka-browser>` : form
-    });
-  };
+  return (ctx: PageContext): string => renderDocument({
+    lang: ctx.lang,
+    title: o.title ?? 'Eureka Media Browser',
+    stylesheets: [o.stylesheetHref ?? '/assets/css/eureka.css'],
+    scripts: [...(o.scripts ?? []), ...(o.enhance && o.elementScript !== false && !(o.scripts ?? []).includes(o.elementScript ?? '/assets/js/eureka-browser.js') ? [o.elementScript ?? '/assets/js/eureka-browser.js'] : [])],
+    ...(o.bodyClass ? { bodyClass: o.bodyClass } : {}),
+    ...(o.mainId ? { mainId: o.mainId } : {}),
+    body: renderFragment(ctx, { ...o, root: false }) // the document's own #root.eureka-root is the root
+  });
 }
 
 const catalogCache = new Map<string, Catalog | undefined>();

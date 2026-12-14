@@ -86,6 +86,14 @@ await startServer({
   `--webdav-read-only`, credentials from `WEBDAV_USERNAME` +
   `WEBDAV_PASSWORD` (an app password) or `WEBDAV_TOKEN`. Tested against
   `test/fake-webdav.ts`.
+- All four sources take `accept: ['.csv', 'text/csv']` (extensions, types or families such as `image/*`) to take
+  only those files on upload (11 MS-09a): it is listed with the source, written to the upload input's `accept` so
+  the picker offers them, and enforced with 415 before anything of that request is stored. A Level 0 upload the
+  server refuses comes back as the page with the message in a focused alert at the same status, not as JSON
+  (03 NOJS-35).
+- Image dimensions never go through `image-size`'s ICNS, JPEG XL or HEIF parsers, which crafted bytes can keep
+  looping (GHSA-w3rx-r6r6-pgpr, GHSA-5p2g-fcmc-qvqq): HEIF and AVIF have their own parser, the other two get no
+  dimensions.
 - All four sources take `readOnly: true` (or `capabilities: { delete: false, … }`),
   listed with the source so clients drop the controls (spec 01 CON-04);
   the handler answers 403 to anything a source does not allow. The S3
@@ -104,6 +112,41 @@ await startServer({
   `elementAssets()` and `i18nAssets()` give the asset paths to serve
   (`/assets/css/eureka.css`, `/assets/js/eureka-browser.js`,
   `/assets/i18n/{lang}.json`); the CLI's `--render` and `--enhance` use them.
+
+## Inside your own page
+
+`createDefaultRenderer` gives a whole document. A host with a layout of its own (a header, navigation, a skip
+link) renders the Level 0 form as a fragment from its own `renderPage` and puts it where it belongs:
+
+```ts
+import { createEurekaHandler, createFilesystemSource, renderFragment } from '@mrktps/eureka-server';
+
+const handle = createEurekaHandler({
+  sources: [createFilesystemSource({ id: 0, name: 'filesystem', root: './media' })],
+  basePath: '/admin/media/',
+  renderPage: (ctx) => myLayout({
+    title: 'Media',
+    stylesheets: ['/static/eureka/css/eureka.css'],      // cssAssets(): the stylesheet and the icon sprite
+    scripts: ['/static/eureka/js/eureka-browser.js'],   // elementAssets(), when enhancing
+    main: renderFragment(ctx, { enhance: true, assetsBasePath: '/static/eureka/' })
+  })
+});
+```
+
+`renderFragment(ctx, options)` returns `<div class="eureka-root">` around the `<form>` of spec 03 (NOJS-01), or
+with `enhance` around the form inside `<eureka-browser>` with its `api`, `assets` and `lang` attributes set (add
+more through `elementAttributes`). The root is what the stylesheet lays out from (its font, box sizing, container and
+colours), so the fragment needs nothing on the host's `<body>`; `root: 'eureka-root--fill'` adds the class that gives
+the wide frame a bounded height to scroll inside, and `root: false` leaves the wrapper to the host. `assetsBasePath`
+is where the icon sprite is served (default `/assets/`); `catalog` overrides where translations come from. The host
+adds the stylesheet and, when enhancing, the element bundle. To keep the default document but give its `<main>` an
+id for a skip link, pass `mainId` to `createDefaultRenderer`; when the host serves the bundle itself and names it in
+`scripts`, pass `elementScript: false` (or the same path) so no second tag is added. The default document no longer
+puts 2.0's `modal-section` class on `<body>`; the 3.0 stylesheet never read it.
+
+The Level 0 form posts `multipart/form-data`, since it carries uploads. The handler also reads an
+`application/x-www-form-urlencoded` body on that route (a test client, or a host's own form without files), so a
+navigate or choose posted either way is recognised.
 
 `test/server.test.ts` is the contract test: it validates every response
 against the spec schemas and exercises the no-JS protocol.

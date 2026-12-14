@@ -14,7 +14,8 @@
       "@mrktps/eureka-html",
       "@mrktps/eureka-css",
       "@mrktps/eureka-react",
-      "@mrktps/eureka-server"
+      "@mrktps/eureka-server",
+      "@mrktps/eureka-data-grid"
     ]
   ],
   "linked": [],

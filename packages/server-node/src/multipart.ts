@@ -44,6 +44,19 @@ export function parseMultipart(buf: Buffer, contentType: string | undefined): Mu
   return out;
 }
 
+/**
+ * A posted form in either encoding: `multipart/form-data` (what the Level 0 form sends, 03 NOJS-01) or
+ * `application/x-www-form-urlencoded` (what a test client or a host's own form may send). Only multipart carries files.
+ */
+export function parseForm(buf: Buffer, contentType: string | undefined): Multipart {
+  if (/^application\/x-www-form-urlencoded/i.test(contentType ?? '')) {
+    const fields: Record<string, string[]> = {};
+    for (const [k, v] of new URLSearchParams(buf.toString('utf8'))) (fields[k] ??= []).push(v);
+    return { fields, files: [] };
+  }
+  return parseMultipart(buf, contentType);
+}
+
 /** Strip directory components and control characters from a client-supplied filename. */
 export function sanitizeFilename(name: string): string {
   const base = name.replace(/\\/g, '/').split('/').pop() ?? '';
