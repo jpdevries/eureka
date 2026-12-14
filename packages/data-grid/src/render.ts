@@ -20,17 +20,24 @@ export const searchHintText = (examples: readonly string[]): string => `Words ma
 export const SEARCH_HINT = searchHintText(['status:active', 'amount:100..500', 'joined:2024']);
 const quoteValue = (v: string): string => (/\s/.test(v) ? `"${v}"` : v);
 /**
- * Example terms for this grid's columns, so the hint never names a column the grid lacks: a `values` facet's first
- * value, a number column's range (from its facet when computed, else a round one) and a date or datetime column's
+ * Example terms for this grid's columns, so the hint never names a column the grid lacks and every example finds
+ * rows: a `values` facet's first value, a number column's range (its range facet's extremes when computed, else the
+ * extremes among `rows`, the page shown; no example when neither says anything) and a date or datetime column's
  * year, at most one of each.
  */
-export function searchExamples(columns: readonly Column[], facets?: Record<string, Facet>): string[] {
+export function searchExamples(columns: readonly Column[], facets?: Record<string, Facet>, rows: readonly Row[] = []): string[] {
   const usable = columns.map(normalizeColumn).filter((c) => !isRedacted(c) && !isActions(c) && !c.hidden);
   const out: string[] = [];
   const values = usable.find((c) => c.facet === 'values');
   if (values) { const f = facets?.[values.id]; const first = f?.kind === 'values' ? f.values.find(([v]) => v !== '')?.[0] : undefined; if (first !== undefined) out.push(`${values.id}:${quoteValue(first)}`); }
   const number = usable.find((c) => c.type === 'number');
-  if (number) { const f = facets?.[number.id]; const lo = f?.kind === 'range' && typeof f.min === 'number' ? Math.floor(f.min) : null, hi = f?.kind === 'range' && typeof f.max === 'number' ? Math.ceil(f.max) : null; out.push(lo !== null && hi !== null && hi > lo ? `${number.id}:${lo}..${hi}` : `${number.id}:100..500`); }
+  if (number) {
+    const f = facets?.[number.id];
+    let lo: number | null = null, hi: number | null = null;
+    if (f?.kind === 'range') { if (typeof f.min === 'number') lo = f.min; if (typeof f.max === 'number') hi = f.max; }
+    else for (const r of rows) { if (r.group) continue; const v = r.cells[number.id]; if (typeof v !== 'number' || Number.isNaN(v)) continue; if (lo === null || v < lo) lo = v; if (hi === null || v > hi) hi = v; }
+    if (lo !== null && hi !== null) { const a = Math.floor(lo), b = Math.ceil(hi); out.push(a === b ? `${number.id}:${a}` : `${number.id}:${a}..${b}`); }
+  }
   const temporal = usable.find((c) => isTemporal(c));
   if (temporal) { const f = facets?.[temporal.id]; const from = f?.kind === 'range' && f.min ? String(temporal.type === 'datetime' ? toWallTime(f.min, temporal.timeZone) : f.min).slice(0, 4) : ''; out.push(`${temporal.id}:${/^\d{4}$/.test(from) ? from : new Date().getUTCFullYear()}`); }
   if (!out.length) { const text = usable.find((c) => c.type === 'text' || c.type === 'link'); if (text) out.push(`${text.id}:word`); }
@@ -293,7 +300,7 @@ export function renderFilterForm(query: Query, action: string, keep: URLSearchPa
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const facets = o.facets !== false;
   const tabs = o.columns && offersOwnTab(o.columns);
-  const hint = o.hint === false ? '' : o.hint ?? (o.columns ? searchHintText(searchExamples(o.columns, o.view?.facets)) : SEARCH_HINT);
+  const hint = o.hint === false ? '' : o.hint ?? (o.columns ? searchHintText(searchExamples(o.columns, o.view?.facets, o.view?.rows)) : SEARCH_HINT);
   const controls = o.columns ? (tabs ? renderTabsControl(query, o.name) : '') + renderGroupControls(query, o.columns, 'link', o.href, o.name) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale, o.name) : '') : '';
   const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : []), ...(tabs ? ['tabs'] : [])] : ['q', 'page'];
   const id = idPrefix(o.name);

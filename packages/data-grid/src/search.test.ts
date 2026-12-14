@@ -82,7 +82,11 @@ describe('the hint', () => {
   });
   it('names the grid\'s own columns, from the facets when they are computed', () => {
     expect(searchExamples([col('name'), col('status'), col('amount'), col('joined')], { status: { kind: 'values', values: [['', 2], ['paused', 5], ['active', 9]] }, amount: { kind: 'range', min: 12.5, max: 987.1 }, joined: { kind: 'range', min: '2019-03-04', max: '2026-01-01' } })).toEqual(['status:paused', 'amount:12..988', 'joined:2019']);
-    expect(searchExamples(columns)).toEqual(['amount:100..500', `when:${new Date().getUTCFullYear()}`]); // no facet data: no values example, a round range, this year; the first columns of each kind
+    expect(searchExamples(columns)).toEqual([`when:${new Date().getUTCFullYear()}`]); // no facet data and no rows: no values example, no number example, this year; the first columns of each kind
+    const shown = [{ id: 'a', cells: { amount: 15.5 } }, { id: 'b', cells: { amount: 29.2 } }, { id: 'g', group: { key: 'k', columnId: 'city', value: 'x', count: 2, expanded: true }, cells: { amount: 44.7 } }];
+    expect(searchExamples([col('amount')], undefined, shown)).toEqual(['amount:15..30']); // the page's own extremes, never a group row's aggregate
+    expect(searchExamples([col('amount')], undefined, [{ id: 'a', cells: { amount: 15 } }])).toEqual(['amount:15']);
+    expect(searchExamples([col('amount')], { amount: { kind: 'range', min: 15, max: 30 } }, shown)).toEqual(['amount:15..30']); // the facet, across every page, wins over the page
     expect(searchExamples([col('city')], { city: { kind: 'values', values: [['New York', 3]] } })).toEqual(['city:"New York"']);
     expect(searchExamples([col('name'), col('order')])).toEqual(['name:word']); // text only
     expect(searchExamples([col('account'), col('act')])).toEqual([]); // nothing searchable by key
@@ -92,7 +96,9 @@ describe('the hint', () => {
   });
   it('is built from the columns the form renders, can be replaced, and can be left out', () => {
     const own = renderFilterForm(Q({}), '/p', undefined, { columns: [col('name'), col('status'), col('amount')], view: { ...view, facets: { status: { kind: 'values', values: [['active', 1]] } } }, href: () => '#' });
-    expect(own).toContain('narrows a column (status:active, amount:100..500); quotes');
+    expect(own).toContain('narrows a column (status:active); quotes'); // no range facet and no rows: no number example
+    const rows = renderFilterForm(Q({}), '/p', undefined, { columns: [col('name'), col('amount')], view: { ...view, rows: [{ id: 'a', cells: { amount: 20 } }, { id: 'b', cells: { amount: 25 } }] }, href: () => '#' });
+    expect(rows).toContain('narrows a column (amount:20..25); quotes');
     expect(own).not.toContain('joined:');
     const mine = renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', hint: 'Try name:ada' });
     expect(mine).toContain('<p class="a11y-table__hint" id="a11y-table-filter-hint">Try name:ada</p>');
