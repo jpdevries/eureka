@@ -1,5 +1,27 @@
 # @mrktps/eureka-server
 
+## 3.0.0-alpha.4
+
+### Minor Changes
+
+- [#178](https://github.com/jpdevries/eureka/pull/178) [`cbd6793`](https://github.com/jpdevries/eureka/commit/cbd679311a02c1f0162e28ee747205ac13eb801c) Thanks [@jpdevries](https://github.com/jpdevries)! - Uploads can be limited to file types: a source's `accept` list (`.csv`, `text/csv`, `image/*`) is listed with the
+  source, written to the upload input so the picker offers only those, and enforced with 415 before anything of the
+  request is stored. A Level 0 upload the server refuses now comes back as the page with the message in a focused alert
+  at the same status instead of JSON (03 NOJS-35). Image dimensions no longer go through `image-size`'s ICNS, JPEG XL or
+  HEIF parsers, which crafted bytes can keep looping (GHSA-w3rx-r6r6-pgpr, GHSA-5p2g-fcmc-qvqq).
+
+### Patch Changes
+
+- [#177](https://github.com/jpdevries/eureka/pull/177) [`66a63b3`](https://github.com/jpdevries/eureka/commit/66a63b3f5732b80625fc53721346bc11bc75399f) Thanks [@jpdevries](https://github.com/jpdevries)! - `renderFragment` now returns the form (or the element) inside `<div class="eureka-root">`, the root the stylesheet lays
+  out from, so a host page needs nothing on its `<body>`; `root: false` leaves the wrapper to the host and a string adds
+  classes such as `eureka-root--fill`. `createDefaultRenderer` takes `elementScript` so a host that serves the bundle
+  itself gets no second script tag, and no longer adds 2.0's `modal-section` body class.
+- Updated dependencies [[`cbd6793`](https://github.com/jpdevries/eureka/commit/cbd679311a02c1f0162e28ee747205ac13eb801c)]:
+  - @mrktps/eureka-html@3.0.0-alpha.4
+  - @mrktps/eureka-core@3.0.0-alpha.4
+  - @mrktps/eureka@3.0.0-alpha.4
+  - @mrktps/eureka-css@3.0.0-alpha.4
+
 ## 3.0.0-alpha.3
 
 ### Minor Changes

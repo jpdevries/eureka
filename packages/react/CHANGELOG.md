@@ -1,5 +1,13 @@
 # @mrktps/eureka-react
 
+## 3.0.0-alpha.4
+
+### Patch Changes
+
+- Updated dependencies [[`cbd6793`](https://github.com/jpdevries/eureka/commit/cbd679311a02c1f0162e28ee747205ac13eb801c)]:
+  - @mrktps/eureka-core@3.0.0-alpha.4
+  - @mrktps/eureka@3.0.0-alpha.4
+
 ## 3.0.0-alpha.3
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.4
+
+### Patch Changes
+
+- [#176](https://github.com/jpdevries/eureka/pull/176) [`b080fb0`](https://github.com/jpdevries/eureka/commit/b080fb063649409d864fd1383394e31c7f9ea68d) Thanks [@jpdevries](https://github.com/jpdevries)! - The search hint's examples come from the grid's own columns (a values facet's first value, a number column's range, a
+  date column's year) instead of the demo's, so a screen reader never hears columns the grid lacks; `renderFilterForm`
+  takes `hint` to replace the sentence or leave it out.
+
 ## 3.0.0-alpha.3
 
 ### Minor Changes
