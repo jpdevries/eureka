@@ -24,6 +24,16 @@ for (const engine of ENGINES) {
       await page.keyboard.press('Shift+Tab'); expect(await cell(page)).toBe('th r0 c0');
     });
 
+    test('the focus ring and the cell padding follow the theming tokens', async ({ page }) => {
+      if (engine !== 'vanilla') test.skip();
+      const td = page.locator('tbody td').first();
+      await td.focus();
+      const ring = () => td.evaluate((el) => { const s = getComputedStyle(el); return `${s.outlineWidth} ${s.outlineOffset} ${s.padding}`; });
+      expect(await ring()).toBe('2px -2px 5.6px 9.6px');
+      await page.evaluate(() => { document.documentElement.style.cssText = '--a11y-table-focus-width: 4px; --a11y-table-cell-padding-block: 8px; --a11y-table-cell-padding-inline: 16px'; });
+      expect(await ring()).toBe('4px -4px 8px 16px'); // a host value set on :root wins over the defaults
+    });
+
     test('the full key map', async ({ page }) => {
       await page.locator('tbody td').first().focus();
       expect(await cell(page)).toBe('td r1 c0');

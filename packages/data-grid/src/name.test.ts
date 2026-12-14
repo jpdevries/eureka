@@ -108,4 +108,13 @@ describe('the stylesheet', () => {
     expect(css).toContain('font-family: var(--a11y-table-font, inherit)');
     expect(css).not.toMatch(/var\(--a11y-table-(border|head|stripe|focus|selected)\)/); // rules read the private tokens
   });
+
+  it('reads the layout tokens with their defaults and draws no padding or focus ring outside them', () => {
+    for (const [t, dflt] of [['cell-padding-block', '.35rem'], ['cell-padding-inline', '.6rem'], ['radius', '0'], ['focus-width', '2px'], ['focus-offset', '2px'], ['line-height', '1.4']]) expect(css).toContain(`var(--a11y-table-${t}, ${dflt})`);
+    const rules = css.replace(/:where\(a11y-table, \.a11y-table, \.a11y-table--frame\) \{[^}]*\}/, ''); // everything but the token block
+    expect(css.match(/padding: var\(--_a11y-pad-b\) var\(--_a11y-pad-i\)/g)).toHaveLength(2); // the cells and the edit field
+    expect(rules).not.toMatch(/calc\(\.\d+rem/); // the group indentation starts from the cell padding token
+    expect(rules).not.toMatch(/outline(-offset)?: -?\d/); // so does every focus ring
+    expect(rules).not.toMatch(/border: \d+px solid var\(--_a11y-focus\)/); // and the edit field's border
+  });
 });
