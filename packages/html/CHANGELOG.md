@@ -1,5 +1,12 @@
 # @mrktps/eureka-html
 
+## 3.0.0-alpha.5
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @mrktps/eureka-core@3.0.0-alpha.5
+
 ## 3.0.0-alpha.4
 
 ### Patch Changes
