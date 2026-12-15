@@ -2,7 +2,7 @@
 // filtering and paging detach and reattach them, and only rows the server never sent (a later page in server mode)
 // are created, with the same render functions the server used. Table mode keeps the native table; the `interactive`
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
-import { DEFAULT_PAGE_SIZE, formatCellFull, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, pageSizeOptions, paramName, parseCell, parsePageSizes, parseQuery, queryParams, toggleDetail, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, formatCellFull, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, pageSizeOptions, paramName, parseCell, parsePageSizes, parseQuery, queryParams, srcUrl, toggleDetail, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { BLOCK_ROWS, RowWindow, type Anchor } from './window.js';
 import { BlockSource } from './blocks.js';
@@ -16,9 +16,7 @@ interface Source { query(q: Query): Promise<View> | View }
 class RemoteSource implements Source {
   constructor(private readonly src: string) {}
   async query(q: Query): Promise<View> {
-    const url = new URL(this.src, location.href);
-    for (const [k, v] of queryParams(q)) url.searchParams.set(k, v);
-    if (q.facets) url.searchParams.set('facets', '1');
+    const url = srcUrl(this.src, q, location.href);
     const res = await fetch(url, { headers: { accept: 'application/json' } });
     if (!res.ok) throw new Error(`a11y-table: ${res.status} from ${url}`);
     return (await res.json()) as View;

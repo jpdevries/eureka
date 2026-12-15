@@ -572,7 +572,11 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   fields) and a redacted cell's text as `display`.
 - **GRID-62** With `src`, the element fetches a view (GRID-41) for every
   change from that URL with the protocol parameters (and `facets=1` when
-  it shows facet controls) and holds one page at a time.
+  it shows facet controls) and holds one page at a time. A parameter the
+  query names replaces the URL's own, with every value of a repeated one
+  (`g`, `x`, `d`); the URL's other parameters stay (through alpha.17 one
+  value of each reached the server, so a second group level regrouped the
+  rows by itself and a second expanded group collapsed on load).
 - **GRID-62a** With `src`, hydrating asks the server for nothing it
   already drew: the first view is the markup's. From a view block
   (GRID-26a) the element takes the counts, the facets and, when the block
