@@ -1,5 +1,15 @@
 # @mrktps/eureka-server
 
+## 3.0.0-alpha.12
+
+### Patch Changes
+
+- Updated dependencies [[`1900511`](https://github.com/jpdevries/eureka/commit/1900511a27032fed575371520eb274bf034f3ecc)]:
+  - @mrktps/eureka@3.0.0-alpha.12
+  - @mrktps/eureka-core@3.0.0-alpha.12
+  - @mrktps/eureka-html@3.0.0-alpha.12
+  - @mrktps/eureka-css@3.0.0-alpha.12
+
 ## 3.0.0-alpha.11
 
 ### Patch Changes

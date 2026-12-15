@@ -12,12 +12,12 @@
     "build:static": "node scripts/build-static.mjs"
   },
   "dependencies": {
-    "@mrktps/eureka-core": "3.0.0-alpha.11",
-    "@mrktps/eureka-css": "3.0.0-alpha.11",
-    "@mrktps/eureka": "3.0.0-alpha.11",
-    "@mrktps/eureka-html": "3.0.0-alpha.11",
-    "@mrktps/eureka-react": "3.0.0-alpha.11",
-    "@mrktps/eureka-server": "3.0.0-alpha.11",
+    "@mrktps/eureka-core": "3.0.0-alpha.12",
+    "@mrktps/eureka-css": "3.0.0-alpha.12",
+    "@mrktps/eureka": "3.0.0-alpha.12",
+    "@mrktps/eureka-html": "3.0.0-alpha.12",
+    "@mrktps/eureka-react": "3.0.0-alpha.12",
+    "@mrktps/eureka-server": "3.0.0-alpha.12",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
