@@ -50,3 +50,21 @@ test('the page-size form shows everything on one page', async ({ page }) => {
   await expect(page.locator('tbody tr')).toHaveCount(120);
   expect(await page.locator('table').getAttribute('aria-rowcount')).toBeNull();
 });
+
+test("the host's page sizes (sizes=10,20,all) are the form's options, a URL size outside the list is added, and the filter box's placeholder is a query that works", async ({ page }) => {
+  await page.goto('/baseline/?n=120&sizes=10,20,all&size=10');
+  const select = page.getByLabel('Rows per page');
+  expect(await select.locator('option').allTextContents()).toEqual(['10', '20', 'All']);
+  await expect(select).toHaveValue('10');
+  await expect(page.locator('tbody tr')).toHaveCount(10);
+  await page.goto('/baseline/?n=120&sizes=10,20,all&size=30');
+  expect(await page.getByLabel('Rows per page').locator('option').allTextContents()).toEqual(['10', '20', '30', 'All']);
+  await expect(page.getByLabel('Rows per page')).toHaveValue('30');
+  const box = page.getByLabel('Filter rows');
+  const placeholder = await box.getAttribute('placeholder');
+  expect(placeholder).toMatch(/^city:/); // the hint's first example: the first values facet's first value
+  expect(placeholder).not.toMatch(/e\.g\./);
+  await box.fill(placeholder);
+  await page.getByRole('button', { name: 'Filter' }).click();
+  expect(Number((await page.locator('.a11y-table__summary').textContent()).match(/\d+/)[0])).toBeGreaterThan(0); // it finds rows
+});

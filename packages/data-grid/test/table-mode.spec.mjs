@@ -101,3 +101,15 @@ test('server-side pages: the browser holds one page, the server sorts and filter
   await afterView(page, () => page.getByLabel('Filter rows').fill('zürich'));
   await expect(status(page)).toContainText(/\d+ of 2,000 rows match/);
 });
+
+test('page-sizes on the element: its own options replace the server\'s, the current size among them, and they apply', async ({ page }) => {
+  await page.goto('/table/?n=120&sizes=10,20,all&size=30');
+  await ready(page);
+  const select = page.getByLabel('Rows per page');
+  expect(await select.locator('option').allTextContents()).toEqual(['10', '20', '30', 'All']);
+  await expect(select).toHaveValue('30');
+  await afterView(page, () => select.selectOption('20'));
+  await expect(page.locator('tbody tr')).toHaveCount(20);
+  await expect(page).toHaveURL(/size=20/);
+  await expect(page.getByLabel('Filter rows')).toHaveAttribute('placeholder', /^city:/);
+});

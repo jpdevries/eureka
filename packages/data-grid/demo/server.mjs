@@ -59,7 +59,9 @@ const cellsOf = (params, assets = '/') => (['1', 'links'].includes(params.get('c
 const selectOf = (params, cells) => (params.get('select') === '1' ? { name: 'id', form: 'demo-bulk', context: cells ? 'order' : 'name' } : null);
 const bulkForm = (assets = '/') => `<form id="demo-bulk" class="demo-bulk" method="${assets === '/' ? 'post' : 'get'}" action="${assets === '/' ? '/bulk/' : '../action/'}"><button type="submit">Archive selected</button> <small>The checked rows' ids travel with this form, with or without script.</small></form>`;
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout', 'dates', 'toggle', 'rows', 'fail'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout', 'dates', 'toggle', 'rows', 'fail', 'sizes'];
+/** `sizes=10,20,all`: the host's own "Rows per page" options, for the form and the element alike. */
+const sizesOf = (params) => params.get('sizes') ? params.get('sizes').split(',').map((s) => (s.trim() === 'all' ? 0 : Number(s))).filter((n) => Number.isInteger(n) && n >= 0) : undefined;
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 const INTRO = {
@@ -98,8 +100,9 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   const panel = params.get('layout') === 'panel'; // the filters beside the table, in a panel that collapses
   // `toggle=icon`: the panel toggle as an icon button, the way a design system with icon toggles would render it (GRID-27)
   const toggleOpts = params.get('toggle') === 'icon' ? { label: 'Filters', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4L3 5z"/></svg>' } : {};
+  const pageSizes = sizesOf(params);
   const filterForm = renderFilterForm(query, pathname, keep, { columns, view, href, facets, defaults });
-  const inner = `${panel ? renderPanel(query, filterForm, { href, ...toggleOpts }) : `<div class="a11y-table__head">${filterForm}</div>`}\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, undefined, defaults)}${select ? bulkForm(assets) : ''}</div>`;
+  const inner = `${panel ? renderPanel(query, filterForm, { href, ...toggleOpts }) : `<div class="a11y-table__head">${filterForm}</div>`}\n<div class="a11y-table__scroll">${table}</div>\n<div class="a11y-table__foot">${renderPagination(view, query, href, pathname, keep, undefined, defaults, { pageSizes })}${select ? bulkForm(assets) : ''}</div>`;
   let body, title;
   if (variant === 'baseline') {
     title = 'Baseline: the no-JS table';
@@ -107,6 +110,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
+    if (pageSizes) attrs.push(`page-sizes="${esc(params.get('sizes'))}"`);
     // `fail=sort` (or `page`, `q`, any query parameter): /rows.json answers 500 whenever that parameter is in the request; `fail=1` always, so the first fetch fails (GRID-96)
     if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}${cells ? `&cells=${cells.linksOnly ? 'links' : '1'}` : ''}${detail ? '&detail=1' : ''}${params.get('fail') ? `&fail=${esc(params.get('fail'))}` : ''}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
@@ -197,6 +201,7 @@ export function index() {
 <li>Detail rows (a toggle in each row's first cell shows a few more fields and a short history under it; without script the toggle is a link and the URL carries <code>d=</code> per shown row): <a href="/baseline/?detail=1&cells=1&d=r2">baseline</a>, <a href="/table/?detail=1&cells=1">table</a>, <a href="/grid/?detail=1&cells=1&d=r1">grid</a> (Down Arrow moves into the details), <a href="/grid/?detail=1&cells=1&select=1&g=country&x=%2A">grid, grouped, with the selection column</a>, <a href="/grid/?detail=1&n=10000&size=all&windowing=1&frame=1&d=r3">windowed</a></li>
 <li>Rows like the media browser's listing (the rows are one tab stop: Up and Down move between them, Right Arrow enters a row's controls and actions, Enter runs its primary action, Shift+F10 opens its menu; each row's actions sit on a line under it, drawn while the pointer or focus is on the row, and the Actions column is gone): <a href="/table/?rows=1&cells=1">table</a>, <a href="/table/?rows=1&cells=1&select=1&detail=1">with the selection column and detail rows</a>, <a href="/table/?rows=1&cells=1&g=country">grouped</a>, <a href="/table/?rows=1&cells=1&frame=1&size=250">in the frame</a>, <a href="/baseline/?rows=1&cells=1">baseline</a> (a plain table, every action visible)</li>
 <li>A link-only listing in rows mode (the link and date-time columns, no actions: Enter on a row follows its order link, respecting its target; in grid mode one Enter follows a cell's lone link and Shift+Enter focuses it): <a href="/table/?rows=1&cells=links">table, rows mode</a>, <a href="/table/?rows=1&cells=links&newtabs=1">with links in their own tab</a>, <a href="/grid/?cells=links">grid</a>.</li>
+<li>The host's own "Rows per page" options (<code>pageSizes</code> on <code>renderPagination</code> and <code>page-sizes</code> on the element; a size the list lacks is added so the select says what is shown): <a href="/baseline/?sizes=10,20,all&size=10">baseline</a>, <a href="/table/?sizes=10,20,all&size=10">table</a>, <a href="/table/?sizes=10,20,all&size=30">a URL size outside the list</a>. The filter box's placeholder is the hint's first example, a query that works as typed.</li>
 <li>Filters in a side panel (the head beside the table, with a toggle that collapses it; without script the toggle is a link and the URL carries <code>panel=0</code>; enhanced, the state is remembered for the session): <a href="/baseline/?layout=panel&cells=1&size=25">baseline</a>, <a href="/table/?layout=panel&cells=1&size=25">table</a>, <a href="/grid/?layout=panel&frame=1&cells=1&size=250">grid, in the frame</a>, <a href="/grid/?layout=panel&cells=1&size=25&panel=0">collapsed</a>, <a href="/table/?layout=panel&cells=1&size=25&toggle=icon">an icon toggle</a> (the label stays its name)</li>
 <li><a href="/two/">Two named grids on one page</a>: separate ids and query parameters, one URL</li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>

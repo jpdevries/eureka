@@ -1,6 +1,6 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, detailId, formatCell, formatCellFull, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleDetail, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, cellLang, detailId, formatCell, formatCellFull, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, pageSizeOptions, paramName, parseRange, queryParams, toWallTime, toggleDetail, toggleExpanded } from './data.js';
 import type { Action, Column, Facet, Query, QueryDefaults, Row, Selection, View } from './types.js';
 
 /**
@@ -356,6 +356,11 @@ export interface FilterFormOptions {
   defaults?: QueryDefaults;
   /** The hint under the filter: your own sentence, `false` for none, or (default) the syntax with examples from the columns. */
   hint?: string | false;
+  /**
+   * The filter box's `placeholder`: a literal query that works as typed (no "e.g."), `false` for none, or (default)
+   * the first of the hint's examples from the columns (`status:active`); none without columns.
+   */
+  placeholder?: string | false;
 }
 
 /** Does the grid offer the own-tab checkbox: when some link column follows the setting rather than fixing its own. */
@@ -407,20 +412,27 @@ export function renderFilterForm(query: Query, action: string, keep: URLSearchPa
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const facets = o.facets !== false;
   const tabs = o.columns && offersOwnTab(o.columns);
-  const hint = o.hint === false ? '' : o.hint ?? (o.columns ? searchHintText(searchExamples(o.columns, o.view?.facets, o.view?.rows)) : SEARCH_HINT);
+  const examples = o.columns ? searchExamples(o.columns, o.view?.facets, o.view?.rows) : null;
+  const hint = o.hint === false ? '' : o.hint ?? (examples ? searchHintText(examples) : SEARCH_HINT);
+  const placeholder = o.placeholder === false ? '' : o.placeholder ?? examples?.[0] ?? '';
   const controls = o.columns ? (tabs ? renderTabsControl(query, o.name) : '') + renderGroupControls(query, o.columns, 'link', o.href, o.name) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale, o.name) : '') : '';
   const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : []), ...(tabs ? ['tabs'] : [])] : ['q', 'page'];
   const id = idPrefix(o.name);
   const label = o.name ? ` aria-label="${esc(o.name)} filter"` : ''; // two named grids are two search landmarks, each named
-  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"${hint ? ` aria-describedby="${id}filter-hint"` : ''}> <button type="submit">Filter</button></p>${hint ? `<p class="a11y-table__hint" id="${id}filter-hint">${esc(hint)}</p>` : ''}${controls}</form>`;
+  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}${hint ? ` aria-describedby="${id}filter-hint"` : ''}> <button type="submit">Filter</button></p>${hint ? `<p class="a11y-table__hint" id="${id}filter-hint">${esc(hint)}</p>` : ''}${controls}</form>`;
 }
 
-export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults): string {
+export interface PaginationOptions {
+  /** The "Rows per page" options (0 for every row on one page), default 25, 50, 100, 250 and All; the current size is always among them. */
+  pageSizes?: readonly number[];
+}
+
+export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults, o: PaginationOptions = {}): string {
   const id = idPrefix(name);
   const prev = view.page > 1 ? `<a href="${esc(href({ page: view.page - 1 }))}" rel="prev nofollow" data-page="${view.page - 1}">Previous page</a>` : `<span aria-disabled="true">Previous page</span>`;
   const next = view.page < view.pageCount ? `<a href="${esc(href({ page: view.page + 1 }))}" rel="next nofollow" data-page="${view.page + 1}">Next page</a>` : `<span aria-disabled="true">Next page</span>`;
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
-  const options = PAGE_SIZES.map((s) => `<option value="${s === 0 ? 'all' : s}"${s === query.pageSize ? ' selected' : ''}>${s === 0 ? 'All' : s}</option>`).join('');
+  const options = pageSizeOptions(o.pageSizes, query.pageSize).map((s) => `<option value="${s === 0 ? 'all' : s}"${s === query.pageSize ? ' selected' : ''}>${s === 0 ? 'All' : num(s)}</option>`).join('');
   const size = `<form method="get" action="${esc(action)}" class="a11y-table__size">${extra}${hidden(query, ['size', 'page'], name, defaults)}<label for="${id}size">Rows per page</label> <select id="${id}size" name="${paramName('size', name)}">${options}</select> <button type="submit">Show</button></form>`;
   return `<nav class="a11y-table__pagination" aria-label="${name ? `${esc(name)} pagination` : 'Pagination'}">${prev} <span class="a11y-table__page">Page ${num(view.page)} of ${num(view.pageCount)}</span> ${next}</nav>${size}`;
 }

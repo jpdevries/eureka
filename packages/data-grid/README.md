@@ -114,7 +114,7 @@ export function page(url) {                                   // a URL object fo
   const href = (patch) => linkTo(url.pathname, query, patch);
   const head = renderFilterForm(query, url.pathname, undefined, { columns, view, href, facets: true });
   const table = renderTable({ title: 'Customers', columns, view, query, count: rows.length, href });
-  const foot = renderPagination(view, query, href, url.pathname);
+  const foot = renderPagination(view, query, href, url.pathname);   // …, keep, name, defaults, { pageSizes: [10, 20, 50, 0] } for your own sizes
   return `<a11y-table page-size="${query.pageSize || 'all'}" count="${rows.length}">
 <div class="a11y-table__head">${head}</div>
 <div class="a11y-table__scroll">${table}</div>
@@ -227,6 +227,7 @@ creates the live region itself.
 |---|---|
 | `name` | Prefixes the grid's query parameters (`orders.sort`, `orders.f.status`) and control ids (`orders-filter`), so two or more grids share one page and one URL. The server renders with the same name (see [Two grids on one page](#two-grids-on-one-page)) |
 | `page-size` | Rows per page (`all` for every row); the default when the URL has no `size` |
+| `page-sizes` | The "Rows per page" options (`10,20,50,all`), replacing the server's; the current size is always among them. `renderPagination`'s `pageSizes` option (`[10, 20, 50, 0]`) renders the same list for the no-JS form |
 | `count` | The number of rows in the whole table, for the caption and `aria-rowcount` when rows are fetched |
 | `src` | The URL that answers views as JSON (see above); without it the rows come from the inline JSON block |
 | `engine` | `vanilla` (default) or `tanstack` |
@@ -327,7 +328,9 @@ A key that names no searchable column stays plain text (`http://x` searches for 
 mistake; a redacted or actions column is never a key. The hint under the box (`.a11y-table__hint`, also the input's
 description) says this in a sentence whose examples are built from the grid's own columns: a `values` facet's first
 value, a number column's range, a date column's year. `renderFilterForm`'s `hint` option replaces the sentence
-with your own or, as `false`, leaves it out; style the paragraph as the page needs. The facet controls write their own
+with your own or, as `false`, leaves it out; style the paragraph as the page needs. The box's `placeholder` is the
+first of those examples, a literal query that works as typed (`status:active`, never "e.g. …"); the `placeholder`
+option sets your own or, as `false`, leaves it out. The facet controls write their own
 `f.<column>` parameters and combine with the search by AND.
 
 ## Grouping and facets

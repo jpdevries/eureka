@@ -105,4 +105,14 @@ describe('the hint', () => {
     const none = renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', hint: false });
     expect(none).not.toContain('a11y-table__hint'); expect(none).not.toContain('aria-describedby');
   });
+  it('the placeholder is the first example, a literal query; it can be set or left out; none without columns', () => {
+    const facets = { status: { kind: 'values' as const, values: [['active', 1]] as Array<[string, number]> } };
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('name'), col('status')], view: { ...view, facets }, href: () => '#' })).toContain('autocomplete="off" placeholder="status:active" aria-describedby=');
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('name'), col('status')], view: { ...view, facets }, href: () => '#', hint: false })).toContain('autocomplete="off" placeholder="status:active">'); // independent of the hint
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('city')], view: { ...view, facets: { city: { kind: 'values', values: [['New York', 3]] } } }, href: () => '#' })).toContain('placeholder="city:&quot;New York&quot;"');
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', placeholder: 'name:ada' })).toContain('placeholder="name:ada"');
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', placeholder: false })).not.toContain('placeholder=');
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('account')], view, href: () => '#' })).not.toContain('placeholder='); // no example, no placeholder
+    expect(renderFilterForm(Q({}), '/p', undefined, { name: 'orders' })).not.toContain('placeholder='); // no columns: the demo's examples name columns this grid may lack
+  });
 });
