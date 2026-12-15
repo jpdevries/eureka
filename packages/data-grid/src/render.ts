@@ -358,9 +358,24 @@ export interface FilterFormOptions {
   hint?: string | false;
   /**
    * The filter box's `placeholder`: a literal query that works as typed (no "e.g."), `false` for none, or (default)
-   * the first of the hint's examples from the columns (`status:active`); none without columns.
+   * the first of the hint's examples from the columns (`status:active`); none without columns. An options object
+   * joins more of the examples (`{ examples: 2 }`: `status:active amount:12..988`), see `searchPlaceholder`.
    */
-  placeholder?: string | false;
+  placeholder?: string | false | PlaceholderOptions;
+}
+/** How the default placeholder is built from the hint's examples. */
+export interface PlaceholderOptions {
+  /** How many examples to join, in the hint's order (default 1). */
+  examples?: number;
+  /** The longest the joined text may grow (default 32); an example that would pass it is left out. The first is always taken. */
+  maxLength?: number;
+}
+/** The default placeholder: the first `examples` of the hint's examples (see `searchExamples`) joined with a space, as a query that works as typed, while the text stays within `maxLength`. The first example is always taken, so there is a placeholder whenever there is an example. */
+export function searchPlaceholder(examples: readonly string[], o: PlaceholderOptions = {}): string {
+  const n = Math.max(1, Math.floor(o.examples ?? 1)), max = o.maxLength ?? 32;
+  let out = '';
+  for (const ex of examples.slice(0, n)) { const next = out ? `${out} ${ex}` : ex; if (out && next.length > max) break; out = next; }
+  return out;
 }
 
 /** Does the grid offer the own-tab checkbox: when some link column follows the setting rather than fixing its own. */
@@ -414,7 +429,7 @@ export function renderFilterForm(query: Query, action: string, keep: URLSearchPa
   const tabs = o.columns && offersOwnTab(o.columns);
   const examples = o.columns ? searchExamples(o.columns, o.view?.facets, o.view?.rows) : null;
   const hint = o.hint === false ? '' : o.hint ?? (examples ? searchHintText(examples) : SEARCH_HINT);
-  const placeholder = o.placeholder === false ? '' : o.placeholder ?? examples?.[0] ?? '';
+  const placeholder = o.placeholder === false ? '' : typeof o.placeholder === 'string' ? o.placeholder : examples ? searchPlaceholder(examples, o.placeholder) : '';
   const controls = o.columns ? (tabs ? renderTabsControl(query, o.name) : '') + renderGroupControls(query, o.columns, 'link', o.href, o.name) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale, o.name) : '') : '';
   const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : []), ...(tabs ? ['tabs'] : [])] : ['q', 'page'];
   const id = idPrefix(o.name);
