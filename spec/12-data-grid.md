@@ -627,7 +627,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   document's `lang`), `time-zone`, `interactive`, `editable`,
   `selectable`, `multiselect` (both implied by a selection column,
   GRID-58), `page-step`, `frame`, `panel` (GRID-27; `drawer`, GRID-27a),
-  `new-tabs` (GRID-57), `windowing` (GRID-69), `page-sizes` (`10,20,50,all`:
+  `new-tabs` (GRID-57), `windowing` (GRID-69; `windowing="src"`,
+  GRID-69a), `page-sizes` (`10,20,50,all`:
   the element's own "Rows per page" options, replacing the server's; the
   current size is always among them), `actions` (`focus`, GRID-56e),
   `menu-button` (`none`, GRID-56a). `interactive` and `menu-button` MAY
@@ -648,6 +649,42 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   focuses it, so the tab stop is always a real cell. A view with no more
   rows than the threshold, and the Level 0 page, are never windowed; the
   element trims a server-rendered page at hydration.
+- **GRID-69a** With `windowing="src"` and `src` (and no rows block), the
+  element shows the query's whole result as one continuous scroll instead
+  of a page of it: the view it draws stands for every visible row (the
+  window of GRID-69 plans its spacers over all of them, whatever their
+  number, and `aria-rowcount` and the caption count them all), and the
+  rows arrive in blocks of 200 (five window blocks) through the protocol
+  of GRID-62 (`page` and `size` naming the block; `facets=1` with the
+  first fetch alone) as the window plans them: the blocks within a
+  viewport of what is on screen and around the current cell, each asked
+  for once, blocks farther than two fetches away dropped again. A planned
+  block whose rows have not arrived keeps its spacer; no empty row is ever
+  drawn. The markup's first view (GRID-62a) seeds the cache: the page the
+  server drew (`page` in the URL) sits at its place in the result, its
+  rows keep their nodes, the scroll starts at its first row, and the first
+  request is for the blocks the window plans around it, rows the server
+  did not draw; with `src-hydrate="fetch"`, or a first view the markup
+  cannot carry, the block holding that page is fetched instead. A change of sort, filter, facet, grouping or
+  expansion drops the cache and starts at the top in the new order (GRID-94);
+  a page or size changes nothing, and the element removes the pagination
+  buttons and the size select, the scroll being the page (the Level 0
+  page still pages). `refresh()` drops the cache and fetches the block in
+  view first. The status region (GRID-65) says the rows on screen in place
+  of the page ("300,000 rows. Rows 4,001 to 4,040 of 300,000."), and says
+  them again when Page Up, Page Down, Home or End has scrolled the frame
+  (GRID-94a) once the rows are drawn; the pagination's page text shows the
+  same sentence and follows the scroll. In grid mode a move to a row whose
+  block has not arrived (Control+End, a Page key, an Arrow past the cache)
+  fetches the block, draws it and then focuses the cell; the tab stop
+  stays where it was meanwhile. A block the server fails is not silent
+  (GRID-96): the message after the status region names the rows it stands
+  for ("Couldn't load rows 401 to 600. Try again.") and its button asks for
+  them again; the message leaves when the window no longer wants that
+  block or its rows arrive, and comes back when the block is wanted again.
+  The row count the scroll can stand for is bounded by the browser's
+  layout size (about 16.7 million CSS pixels of rows in Chromium); Left
+  Arrow to a group row outside the cache is not made.
 
 ## 8. Grid mode
 

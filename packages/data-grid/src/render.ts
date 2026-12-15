@@ -98,13 +98,20 @@ export function countText(view: View, query: Query, count: number): string {
 
 const labels = (ids: readonly string[], columns: readonly Column[]): string => ids.map((id) => columns.find((c) => c.id === id)?.label ?? id).join(', then ');
 
-/** What the live region says after a change (table mode) and what the caption summary shows. */
-export function statusText(view: View, query: Query, columns: readonly Column[], count: number): string {
+/** The rows on screen of a continuous scroll (GRID-69a), 1-based and inclusive: "Rows 4,001 to 4,040 of 300,000". */
+export const rowsText = (inView: readonly [number, number], visible: number): string => `Rows ${num(inView[0])} to ${num(inView[1])} of ${num(visible)}`;
+
+/**
+ * What the live region says after a change (table mode) and what the caption summary shows. With `inView`, the rows
+ * on screen of a continuous scroll over a `src` dataset take the place of the page (GRID-69a).
+ */
+export function statusText(view: View, query: Query, columns: readonly Column[], count: number, inView?: readonly [number, number]): string {
   const parts: string[] = [];
   if (query.sort) { const c = columns.find((x) => x.id === query.sort!.id); if (c) parts.push(`Sorted by ${c.label}, ${query.sort.dir}.`); }
   if (query.groupBy.length) parts.push(`Grouped by ${labels(query.groupBy, columns)}: ${num(view.groupKeys?.filter((k) => !k.includes('>')).length ?? 0)} groups.`);
   parts.push(countText(view, query, count) + '.');
-  if (view.pageCount > 1) parts.push(`Page ${num(view.page)} of ${num(view.pageCount)}.`);
+  if (inView) parts.push(rowsText(inView, view.visible) + '.');
+  else if (view.pageCount > 1) parts.push(`Page ${num(view.page)} of ${num(view.pageCount)}.`);
   return parts.join(' ');
 }
 

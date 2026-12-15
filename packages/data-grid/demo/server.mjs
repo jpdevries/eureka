@@ -15,7 +15,7 @@ const args = process.argv.slice(2);
 const arg = (name, dflt) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : dflt; };
 const PORT = Number(arg('port', process.env.PORT ?? 3177));
 const DEFAULT_ROWS = Number(arg('rows', 1000));
-const MAX_ROWS = 50000;
+const MAX_ROWS = 300000; // the continuous scroll (windowing=src) is for datasets this size
 
 const datasets = new Map();
 /**
@@ -131,7 +131,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
-  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ` · link${cells.linksOnly ? ' and' : ','} date-time${cells.short ? ' (date alone)' : ''}${cells.linksOnly ? ' cells' : ' and action cells'}` : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${detail ? ' · detail rows' : ''}${panel ? ' · filter panel' : ''}${params.get('rows') === '1' ? ' · rows mode' : ''}${params.get('actions') === 'focus' ? ' · actions for focus only' : ''}${params.get('menu') === 'none' ? ' · no menu button' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
+  const knobs = `engine: ${engineName} · source: ${source} · rows: ${n}${frame ? ' · frame' : ''}${redacted ? ' · redacted account column' : ''}${ja ? ' · Japanese names' : ''}${cells ? ` · link${cells.linksOnly ? ' and' : ','} date-time${cells.short ? ' (date alone)' : ''}${cells.linksOnly ? ' cells' : ' and action cells'}` : ''}${defaults.newTabs ? ' · links open in their own tab by default' : ''}${params.get('windowing') === 'src' ? ' · continuous scroll over the server dataset' : params.has('windowing') ? ' · windowed rows' : ''}${select ? ' · selection column' : ''}${detail ? ' · detail rows' : ''}${panel ? ' · filter panel' : ''}${params.get('rows') === '1' ? ' · rows mode' : ''}${params.get('actions') === 'focus' ? ' · actions for focus only' : ''}${params.get('menu') === 'none' ? ' · no menu button' : ''}${facets ? '' : ' · no facets'}${cv === 2 ? ' · content-visibility on grid rows' : cv === 1 ? ' · content-visibility' : ''}`;
   const heading = customTitle ?? title;
   return `<!doctype html>
 <html lang="en">
@@ -215,6 +215,7 @@ export function index() {
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>
 <li>Windowed rows (only the rows near the viewport are in the DOM, spacers stand in for the rest; the grid still moves over every row): <a href="/table/?n=10000&size=all&windowing=1">10k, the page scrolls</a>, <a href="/grid/?n=10000&size=all&windowing=1&frame=1">10k in the frame, grid mode</a>, <a href="/grid/?n=50000&size=all&windowing=1&frame=1&g=country&x=%2A">50k grouped and expanded</a></li>
+<li>One continuous scroll over a server dataset (<code>windowing="src"</code>: the rows arrive in blocks as the scroll reaches them, the status says the rows on screen, nothing pages; without script the page still pages): <a href="/table/?source=server&n=300000&windowing=src&frame=1">300k in the frame</a>, <a href="/grid/?source=server&n=300000&windowing=src&frame=1">300k in the frame, grid mode</a>, <a href="/table/?source=server&n=300000&windowing=src">300k, the page scrolls</a>, <a href="/table/?source=server&n=300000&windowing=src&frame=1&page=50">starting at page 50</a>, <a href="/table/?source=server&n=300000&windowing=src&frame=1&fail=p3">rows 401 to 600 fail to load</a></li>
 </ul></main></body></html>`;
 }
 
@@ -248,8 +249,9 @@ export function createServer() {
         return;
       }
       if (p === '/rows.json') {
+        // `fail=p3`: the block at page 3 alone fails, so a continuous scroll (GRID-69a) shows its Try again for those rows
         const fail = url.searchParams.get('fail');
-        if (fail === '1' || (fail && url.searchParams.has(fail))) { res.writeHead(500, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end('{"error":"the demo was asked to fail this view"}'); return; }
+        if (fail === '1' || (fail && url.searchParams.has(fail)) || (fail && /^p\d+$/.test(fail) && url.searchParams.get('page') === fail.slice(1))) { res.writeHead(500, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end('{"error":"the demo was asked to fail this view"}'); return; }
         const n = sizeOf(url.searchParams);
         const { columns, engine } = dataset(n, isRedacted(url.searchParams), isJapanese(url.searchParams), cellsOf(url.searchParams), hasDetails(url.searchParams));
         const view = engine.query(parseQuery(url.searchParams, columns, { facets: url.searchParams.get('facets') === '1' }));

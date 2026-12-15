@@ -4,8 +4,9 @@
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
 import { DEFAULT_PAGE_SIZE, formatCellFull, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, pageSizeOptions, paramName, parseCell, parsePageSizes, parseQuery, queryParams, toggleDetail, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
-import { RowWindow, type Anchor } from './window.js';
-import { cellContent, countText, discloseIn, num, renderDetailRow, renderFacetControls, renderGroupControls, renderRow, statusText, type CellOptions, type GroupRender } from './render.js';
+import { BLOCK_ROWS, RowWindow, type Anchor } from './window.js';
+import { BlockSource } from './blocks.js';
+import { cellContent, countText, discloseIn, num, renderDetailRow, renderFacetControls, renderGroupControls, renderRow, rowsText, statusText, type CellOptions, type GroupRender } from './render.js';
 import { chordLabel, keyshortcuts, matchesChord } from './keys.js';
 import type { Action, Aggregate, Cell, Column, ColumnType, Engine, Query, QueryDefaults, Row, Selection, View } from './types.js';
 
@@ -122,6 +123,16 @@ export class A11yTable extends HTMLElement {
   #lastRendered: View | null = null;
   /** The first view when built from the table's rows (GRID-62a): their nodes record no signature from it, so the first fetched view repaints none of them. */
   #markupView: View | null = null;
+  /** The rows of that first view when they seed a continuous scroll's cache (GRID-69a): the same, by row, until the server's block replaces them. */
+  #markupRows = new WeakSet<Row>();
+  /** A continuous scroll over a `src` dataset (`windowing="src"`, GRID-69a): the status region should say the rows on screen once the window has settled (after a Page key, Home or End). */
+  #rangeWanted = false;
+  /** A grid-mode move to a row whose block is still on its way (GRID-69a): made when it arrives. */
+  #pendingMove: { row: number; col: number; focus: boolean | FocusOptions; view: View } | null = null;
+  /** The message drawn is about a block of rows, not a view: it leaves when the plan no longer wants a failed block, and comes back when it does. */
+  #blockError = false;
+  /** Try again was pressed for a block: a failure right after it is announced again. */
+  #blockRetry = false;
   #spacerNodes: HTMLTableRowElement[] = [];
   /** Each drawn or drawable row's position in the view (row id to index), for the current cell and the window's pins. */
   #indexOf = new Map<string, number>();
@@ -182,7 +193,7 @@ export class A11yTable extends HTMLElement {
    */
   updateRow(id: string, patch: Partial<Pick<Row, 'cells' | 'links' | 'actions' | 'display' | 'lang' | 'detail'>>): boolean {
     const tr = this.#rowNodes.get(id);
-    const current = this.#view?.rows.find((r) => r.id === id && !r.group);
+    const current = this.#view?.rows.find((r) => r?.id === id && !r.group); // a sparse view (GRID-69a) has holes
     if (!tr && !current) return false;
     const cells = { ...(patch.cells ?? {}) };
     for (const rid of this.#redacted) delete cells[rid];
@@ -250,8 +261,10 @@ export class A11yTable extends HTMLElement {
     this.#table = table; this.#tbody = table.tBodies[0];
     this.#scroller = table.closest<HTMLElement>('.a11y-table__scroll');
     const windowing = this.getAttribute('windowing');
+    // `windowing="src"` with `src` and no rows block: one continuous scroll over the dataset, every view windowed (GRID-69a)
+    const srcScroll = windowing === 'src' && this.hasAttribute('src') && !this.querySelector('script[type="application/json"][data-rows]');
     if (windowing !== null) {
-      this.#threshold = Number(windowing) || 300;
+      this.#threshold = srcScroll ? 0 : Number(windowing) || 300;
       this.#window = new RowWindow(this.#tbody);
       document.addEventListener('scroll', () => { if (this.#window?.active) { this.#winReplans = 0; this.#queueWindow(); } }, { capture: true, passive: true });
       let width = this.offsetWidth;
@@ -298,7 +311,7 @@ export class A11yTable extends HTMLElement {
     const first = src && !json && this.getAttribute('src-hydrate') !== 'fetch' ? this.#firstView(rows, viewBlock) : null;
     this.#count = Number(this.getAttribute('count')) || first?.count || rows.length;
     if (src && !json) {
-      this.#source = new RemoteSource(src);
+      this.#source = srcScroll ? new BlockSource(new RemoteSource(src), (rows) => this.#scrub(rows)) : new RemoteSource(src);
     } else {
       this.#engine = await this.#createEngine(this.getAttribute('engine'));
       this.#engine.setData(rows, this.#columns);
@@ -309,11 +322,18 @@ export class A11yTable extends HTMLElement {
     this.#setRowsMode(this.hasAttribute('rows') && !this.#grid);
     // The server already drew this query; the first render only reconciles attributes (and, in server mode, nothing moves).
     try {
-      this.#view = first ?? this.#scrubView(await this.#source.query(this.#query));
+      // a continuous scroll (GRID-69a) starts at the page the server drew: the markup's first view seeds the cache at that page (GRID-62a), else the
+      // block holding it is fetched; its first row is pinned, so the server's rows keep their nodes, and scrolled to
+      const scroll = this.#source instanceof BlockSource ? this.#source : null;
+      if (scroll && first) { if (first === this.#markupView) for (const r of first.rows) this.#markupRows.add(r); this.#view = scroll.seed(this.#query, first); }
+      else this.#view = first ?? this.#scrubView(await this.#source.query(this.#query));
+      const start = scroll ? first?.start ?? (this.#query.pageSize > 0 ? (this.#query.page - 1) * this.#query.pageSize : 0) : 0;
+      if (start > 0) this.#pin = start;
       this.#render(this.#view, false);
+      if (start > 0) this.#nodeAt(start + 1)?.scrollIntoView({ block: 'start' });
     } catch (e) {
       // a source that answers an error leaves the server's table as it is and says so (GRID-96); an engine's error is ours
-      if (!(this.#source instanceof RemoteSource)) throw e;
+      if (this.#engine) throw e;
       this.#fail("Couldn't load the table.", () => this.#run({}), e);
     }
     // the panel's remembered state, applied after the first render (a hydrating host sees the server's markup first) when the URL does not say
@@ -357,7 +377,7 @@ export class A11yTable extends HTMLElement {
   #scrub(rows: Row[]): Row[] {
     if (!this.#redacted.length) return rows;
     let leaked = false;
-    for (const r of rows) for (const id of this.#redacted) if (r.cells && id in r.cells) { delete r.cells[id]; leaked = true; }
+    for (const r of rows) { if (!r) continue; for (const id of this.#redacted) if (r.cells && id in r.cells) { delete r.cells[id]; leaked = true; } } // a sparse view has holes
     if (leaked && !this.#warnedRedacted) { this.#warnedRedacted = true; console.warn(`a11y-table: rows arrived with a value for a redacted column (${this.#redacted.join(', ')}); dropped. The server should not send it.`); }
     return rows;
   }
@@ -482,14 +502,16 @@ export class A11yTable extends HTMLElement {
     else (form ?? this.#table).insertAdjacentElement(form ? 'afterend' : 'beforebegin', this.#status);
     // pagination links become buttons
     const nav = this.querySelector('nav.a11y-table__pagination');
+    const scroll = this.#source instanceof BlockSource; // a continuous scroll: the page text says the rows on screen, and nothing pages (GRID-69a)
     if (nav) {
       const mk = (label: string, delta: number) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.dataset.delta = String(delta); b.addEventListener('click', () => { if (b.getAttribute('aria-disabled') !== 'true') this.#run({ page: (this.#view?.page ?? 1) + delta }); }); return b; };
-      this.#prev = mk('Previous page', -1); this.#next = mk('Next page', 1);
       this.#pageText = nav.querySelector('.a11y-table__page');
-      nav.replaceChildren(this.#prev, ' ', this.#pageText ?? '', ' ', this.#next);
+      if (scroll) nav.replaceChildren(this.#pageText ?? '');
+      else { this.#prev = mk('Previous page', -1); this.#next = mk('Next page', 1); nav.replaceChildren(this.#prev, ' ', this.#pageText ?? '', ' ', this.#next); }
     }
     const sizeForm = this.querySelector<HTMLFormElement>('form.a11y-table__size');
-    if (sizeForm) {
+    if (sizeForm && scroll) sizeForm.remove(); // the scroll is the page
+    else if (sizeForm) {
       this.#sizeSelect = sizeForm.querySelector('select');
       // `page-sizes` (10,20,50,all): the element's own list of options, replacing the server's; the current size is always among them
       const sizes = parsePageSizes(this.getAttribute('page-sizes'));
@@ -649,7 +671,7 @@ export class A11yTable extends HTMLElement {
       this.#query = q;
       mark('query');
       let view: View;
-      try { view = requery || !this.#view ? this.#scrubView(await this.#source.query(q)) : this.#view; }
+      try { view = requery || !this.#view ? this.#scrubView(await (this.#source instanceof BlockSource ? this.#source.query(q, this.#window?.visible()?.[0] ?? 0) : this.#source.query(q))) : this.#view; }
       catch (e) {
         measure('query');
         if (this.#query !== q) return; // superseded
@@ -687,7 +709,7 @@ export class A11yTable extends HTMLElement {
   #clearError(): void {
     if (!this.#error?.isConnected) return;
     const inside = this.#error.contains(document.activeElement);
-    this.#error.remove(); this.#retry = null;
+    this.#error.remove(); this.#retry = null; this.#blockError = false;
     if (inside) {
       const back = this.#errorFocus instanceof HTMLElement && this.#errorFocus.isConnected && this.#errorFocus !== document.body ? this.#errorFocus : this.#table.querySelector<HTMLElement>('[tabindex="0"]') ?? this.#filterInput;
       back?.focus();
@@ -716,14 +738,18 @@ export class A11yTable extends HTMLElement {
     if (!replan) this.#syncSort();
     if (this.#grid) this.#table.setAttribute('role', q.groupBy.length ? 'treegrid' : 'grid');
     const paged = view.visible > view.rows.length;
-    if (!replan) { this.#indexOf = new Map(view.rows.map((r, i) => [r.id, i])); if (this.#grid) this.#cur.row = Math.min(this.#cur.row, view.rows.length); }
+    if (!replan) { const index = new Map<string, number>(); view.rows.forEach((r, i) => index.set(r.id, i)); this.#indexOf = index; if (this.#grid) this.#cur.row = Math.min(this.#cur.row, view.rows.length); } // forEach skips a sparse view's holes
     // the window: which rows get nodes, and a spacer for each gap (GRID-69); without it every row of the page is drawn
+    // a new order or set of rows (a sort, a filter, a grouping, a page, a size) starts at the top of the frame, before the window plans for it; a toggle keeps the place (GRID-94)
+    const viewKey = JSON.stringify([q.sort, q.filter, q.filters, q.groupBy, q.page, q.pageSize]);
+    if (!replan && this.#scroller && this.hasAttribute('frame') && viewKey !== this.#lastViewKey && announce) this.#scroller.scrollTop = 0;
     const win = this.#window && view.rows.length > this.#threshold ? this.#window : null;
     if (!win) this.#window?.off();
     const sameRows = view === this.#lastRendered; this.#lastRendered = view;
     const anchor = win && sameRows ? win.capture() : null;
     const pins: number[] = []; if (this.#grid && this.#cur.row > 0) pins.push(this.#cur.row - 1); if (this.#pin !== null) pins.push(this.#pin); this.#pin = null;
-    const plan = win ? win.plan(view.rows.length, pins) : { ranges: [[0, view.rows.length]] as Array<[number, number]>, spacers: [0, 0] };
+    const blocks = this.#source instanceof BlockSource ? this.#source : null;
+    const plan = win ? win.plan(view.rows.length, pins, blocks?.has) : { ranges: [[0, view.rows.length]] as Array<[number, number]>, spacers: [0, 0], missing: [] };
     const windowed = !!win;
     if (paged || windowed) this.#table.setAttribute('aria-rowcount', String(view.visible + 1)); else this.#table.removeAttribute('aria-rowcount');
     // rows: reuse the nodes we have, create the ones we don't, put them in order, detach the rest
@@ -750,7 +776,9 @@ export class A11yTable extends HTMLElement {
     const drawn: number[] = [];
     plan.ranges.forEach(([from, to], k) => { const sp = spacer(k, plan.spacers[k]!); if (sp) wanted.push(sp); for (let i = from; i < to; i++) drawn.push(i); });
     for (const i of drawn) {
-      const row = view.rows[i]!;
+      const row = view.rows[i];
+      if (!row) continue; // a block drawn in part: the seeded page's rows until its block arrives (GRID-62a, GRID-69a)
+      if (blocks) this.#indexOf.set(row.id, i); // rows of a block that arrived after the view was indexed
       let tr: HTMLTableRowElement | undefined;
       if (row.group) {
         // a group row is redrawn when anything it shows changed: its state, its count, its aggregates, its position
@@ -773,7 +801,7 @@ export class A11yTable extends HTMLElement {
         // the node is repainted when the row differs from what it was drawn from. A node without a signature is the
         // server's own markup for the row (hydration, or the first fetch after a first view from the markup, GRID-62a):
         // it records the row and is not repainted; a view built from the table's rows records nothing.
-        const sig = this.#engine || view === this.#markupView ? '' : JSON.stringify(row);
+        const sig = this.#engine || view === this.#markupView || this.#markupRows.has(row) ? '' : JSON.stringify(row);
         if (!tr) {
           tpl ??= document.createElement('template');
           tpl.innerHTML = renderRow(row, this.#columns, null, this.#locale, undefined, cells);
@@ -833,25 +861,32 @@ export class A11yTable extends HTMLElement {
       win.measure();
       if (win.stale()) this.#queueWindow();
     }
+    // a continuous scroll (GRID-69a): the blocks the plan is missing are fetched, the ones far from it dropped, and the page text says the rows on screen
+    const inView = win && blocks ? win.visible() : null;
+    const range: [number, number] | undefined = inView ? [inView[0] + 1, inView[1] + 1] : undefined;
+    if (win && blocks) {
+      const planned = [...plan.missing]; for (const [from, to] of plan.ranges) for (let k = Math.floor(from / BLOCK_ROWS); k * BLOCK_ROWS < to; k++) planned.push(k);
+      for (const id of blocks.drop(planned)) { const tr = this.#rowNodes.get(id); if (tr && !tr.isConnected) this.#rowNodes.delete(id); }
+      this.#loadBlocks(blocks, plan.missing, view);
+      if (this.#pageText) this.#pageText.textContent = range ? rowsText(range, view.visible) : '';
+      if (this.#rangeWanted && !plan.missing.length && (range || !replan)) { this.#rangeWanted = false; if (replan && range) this.#announce(rowsText(range, view.visible) + '.'); }
+    }
     if (replan) { if (this.#grid) this.#settleCurrentCell(); if (this.#rows) this.#settleCurrentRow(); measure('render'); return; }
     // caption, pagination, size, url, status
     const summary = this.#table.querySelector('.a11y-table__summary');
     if (summary) summary.textContent = `(${countText(view, q, this.#count)})`;
-    if (this.#pageText) this.#pageText.textContent = `Page ${num(view.page)} of ${num(view.pageCount)}`;
+    if (this.#pageText && !blocks) this.#pageText.textContent = `Page ${num(view.page)} of ${num(view.pageCount)}`;
     this.#prev?.setAttribute('aria-disabled', String(view.page <= 1));
     this.#next?.setAttribute('aria-disabled', String(view.page >= view.pageCount));
     if (this.#sizeSelect) this.#sizeSelect.value = q.pageSize === 0 ? 'all' : String(q.pageSize);
     this.#writeUrl();
     this.#syncControls(view);
-    if (announce) this.#announce(this.#nextAnnouncement ?? statusText(view, q, this.#columns, this.#count));
+    if (announce) this.#announce(this.#nextAnnouncement ?? statusText(view, q, this.#columns, this.#count, range));
     this.#nextAnnouncement = null;
-    // a new order or set of rows (a sort, a filter, a grouping, a page, a size) starts at the top of the frame; a toggle keeps the place
-    const viewKey = JSON.stringify([q.sort, q.filter, q.filters, q.groupBy, q.page, q.pageSize]);
     if (this.#scroller && this.hasAttribute('frame')) {
       // a focused row scrolled into view must land below the stuck header row
       const head = this.#table.tHead?.offsetHeight ?? 0;
       if (head) this.#scroller.style.scrollPaddingBlockStart = `${head}px`;
-      if (viewKey !== this.#lastViewKey && announce) this.#scroller.scrollTop = 0;
     }
     this.#lastViewKey = viewKey;
     if (this.#grid) this.#settleCurrentCell();
@@ -868,6 +903,26 @@ export class A11yTable extends HTMLElement {
       this.#winFrame = 0;
       if (!this.#view || !this.#window?.active || this.#winReplans > 8) return;
       if (force || this.#window.stale()) { this.#winReplans++; this.#render(this.#view, false, true); }
+      else if (this.#rangeWanted) { const v = this.#window.visible(); if (v) { this.#rangeWanted = false; this.#announce(rowsText([v[0] + 1, v[1] + 1], this.#view.visible) + '.'); } }
+    });
+  }
+
+  /** Fetch the blocks a plan is missing (GRID-69a); when rows arrive the same view is drawn again, and a move waiting on them is made. A block that fails is said so, with Try again (GRID-96). */
+  #loadBlocks(source: BlockSource, missing: number[], view: View): void {
+    if (!missing.length) { if (this.#blockError) this.#clearError(); return; } // no failed block is wanted any more
+    void source.fetch(missing).then(({ arrived, failed, error }) => {
+      if (view !== this.#view) return;
+      if (failed) {
+        // said once per message, and again after a Try again that failed; a plan that keeps wanting the block keeps the message
+        const text = `Couldn't load rows ${num(failed[0])} to ${num(failed[1])}.`;
+        if (!this.#error?.isConnected || this.#errorText?.data !== text || this.#blockRetry) this.#fail(text, () => { source.retry(); this.#blockRetry = true; if (this.#view) this.#render(this.#view, false, true); }, error);
+        this.#blockError = true; this.#blockRetry = false;
+      } else if (this.#blockError) this.#clearError();
+      if (!arrived) return;
+      const move = this.#pendingMove?.view === view ? this.#pendingMove : null; this.#pendingMove = null;
+      if (move) this.#pin = move.row - 1;
+      this.#render(view, false, true);
+      if (move) this.#moveTo(move.row, move.col, !!move.focus); // a page move gave up its own scrolling: the browser brings the cell on
     });
   }
 
@@ -927,7 +982,7 @@ export class A11yTable extends HTMLElement {
     const rows = this.#view?.rows ?? [];
     const depth = rows[row - 1]?.tree?.depth ?? 0;
     if (!depth) return null;
-    for (let i = row - 2; i >= 0; i--) if (rows[i]!.group && rows[i]!.tree?.depth === depth - 1) return i + 1;
+    for (let i = row - 2; i >= 0; i--) if (rows[i]?.group && rows[i]!.tree?.depth === depth - 1) return i + 1; // a sparse view (GRID-69a): a parent outside the cache is not found
     return null;
   }
 
@@ -977,6 +1032,11 @@ export class A11yTable extends HTMLElement {
   #moveTo(row: number, col: number, focus: boolean | FocusOptions = true): HTMLTableCellElement | null {
     row = Math.max(0, Math.min(row, this.#rowCount() - 1));
     const node = this.#ensureDrawn(row);
+    if (!node && row > 0 && this.#view && this.#source instanceof BlockSource && !this.#view.rows[row - 1]) {
+      // the row's block is on its way (the draw above asked for it): the move is made when it arrives (GRID-69a)
+      this.#pendingMove = { row, col, focus, view: this.#view };
+      return null;
+    }
     col = Math.max(0, Math.min(col, (node?.cells.length ?? 1) - 1));
     this.#cur = { row, col };
     this.#settleCurrentCell();
@@ -1034,6 +1094,7 @@ export class A11yTable extends HTMLElement {
     if (e.key === 'Home') s.scrollTop = 0;
     else if (e.key === 'End') s.scrollTop = s.scrollHeight;
     else s.scrollBy({ top: (e.key === 'PageDown' ? 1 : -1) * this.#pageHeight(s) });
+    if (this.#source instanceof BlockSource) { this.#rangeWanted = true; this.#winReplans = 0; this.#queueWindow(); } // the rows on screen, once they are drawn (GRID-69a)
   };
   /** Into the detail row under a row (GRID-59); false when there is none shown. The column is remembered for the way back up. */
   #moveToDetail(row: number): boolean {
@@ -1574,7 +1635,7 @@ export class A11yTable extends HTMLElement {
     if (column.type !== 'text' && value !== null) td.dataset.value = String(value); else delete td.dataset.value;
     this.#engine?.update(tr.dataset.id!, column.id, value); // the engine re-sorts on the next query; the row stays put now
     // repaint from the row so a ruby reading and the cell's language survive the edit
-    const row = this.#view?.rows.find((r) => r.id === tr.dataset.id);
+    const row = this.#view?.rows.find((r) => r?.id === tr.dataset.id);
     if (row) { row.cells[column.id] = value; td.innerHTML = this.#cellHtml(row, column); } else td.textContent = text;
     td.focus();
     this.dispatchEvent(new CustomEvent('a11y-table-change', { bubbles: true, detail: { rowId: tr.dataset.id, columnId: column.id, value, previous } }));

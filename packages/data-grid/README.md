@@ -273,7 +273,7 @@ creates the live region itself.
 | `rows` | Rows mode: the rows are one tab stop, as the media browser's listing, with each row's actions on a line under it (see [Rows like the media browser's listing](#rows-like-the-media-browsers-listing)). Grid mode (`interactive`) takes precedence while set |
 | `panel` | The filter panel layout: the head beside the table in a start-side column, collapsible with the toggle `renderPanel` renders (see [Filters in a side panel](#filters-in-a-side-panel)). `drawer`: below 48em wide or 34em tall the head is a modal drawer instead of stacking. Without the element, `.a11y-table--panel` on the wrapper. Combines with `frame` |
 | `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper. While the frame scrolls the rows, Page Up, Page Down, Home and End from anywhere in the element (the filter, the pagination, a sort button, a row's link) scroll it as they would scroll the page; a text field keeps its own Home and End |
-| `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM |
+| `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM; `windowing="src"` with `src` is one continuous scroll over the whole result, fetched in blocks |
 
 ### Events and properties
 
@@ -736,6 +736,36 @@ untouched.
 
 The demo's "Windowed rows" links show 10k and 50k rows on one page. Rows drawn later are built with the same render
 functions as the server's, so links, times, forms and ruby come out the same.
+
+### One continuous scroll over a `src` dataset
+
+With `src`, `windowing` on its own still pages: the DOM is small within a page, but the user reaches the next 50 rows
+with Next page. `windowing="src"` makes the whole result one scroll instead. The element draws a view that stands for
+every row of the query's result, so the window plans its spacers over all 300,000 of them and `aria-rowcount` and the
+caption count them all, and fetches the rows in blocks of 200 through the same `page` and `size` parameters as the
+window plans them: the blocks near the viewport and around the current cell, once each, far ones dropped again. A
+block whose rows have not arrived keeps its spacer; no empty rows are drawn. The pagination buttons and the size
+select go, the scroll being the page; the page text and the status region say the rows on screen instead ("Rows
+4,001 to 4,040 of 300,000"), the status again when Page Up, Page Down, Home or End has scrolled the frame. The
+no-JS page still pages. The markup's first view seeds the cache (as every `src` page hydrates from the markup): the
+page the URL names sits at its place in the result, its rows keep their nodes, the scroll starts there, and the first
+request is for the blocks around it, rows the server did not draw.
+
+```html
+<a11y-table src="/rows.json" count="300000" windowing="src" frame>…</a11y-table>
+```
+
+Sorting, filtering, facets and grouping drop the cache and start at the top of the new order; `refresh()` drops it
+and fetches the block in view first. In grid mode Control+End, a Page key or an Arrow past the cache fetches the
+block, draws it and then focuses the cell. A block the server fails to answer is not silent: the message names the
+rows it stands for ("Couldn't load rows 401 to 600. Try again.") and Try again asks for them; the message leaves when
+the window no longer wants that block or its rows come, and returns when the block is wanted again. The server
+needs nothing new: the same endpoint answers `page=21&size=200`; `facets=1` travels with the first fetch of each
+query alone. Two limits: a browser lays out about 16.7 million CSS pixels of rows (Chromium), so at 34 pixels a row
+the scroll stands for about 490,000 rows; and Left Arrow from a row to a group row outside the cache is not made.
+
+The demo's "One continuous scroll over a server dataset" links show 300,000 rows this way, in the frame and on the
+page, starting at page 50, and with a block that fails (`fail=p3`).
 
 ## Engines
 
