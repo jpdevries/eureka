@@ -1,5 +1,11 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.16
+
+### Patch Changes
+
+- [#213](https://github.com/jpdevries/eureka/pull/213) [`1ec6751`](https://github.com/jpdevries/eureka/commit/1ec6751aaff4d54e651a3f426f979f80439ab7be) Thanks [@jpdevries](https://github.com/jpdevries)! - data-grid: with `windowing="src"` the page text ("Rows 9 to 20 of 300,000") follows every scroll (GRID-69a). A scroll that stayed within the drawn blocks, such as a second Page Down in grid mode or a wheel tick, drew nothing and so left the text at the rows of the last draw; the text is now refreshed from the rows on screen whenever the window looks and finds nothing to draw.
+
 ## 3.0.0-alpha.15
 
 ### Patch Changes
