@@ -158,6 +158,12 @@ attributes listed here, which are the contract.
   drawn. Without it the element reads the rows from the table (GRID-61)
   and knows only those; a page whose table does not hold every row
   SHOULD carry the block or set `src` (GRID-62).
+- **GRID-26a** With `src`, a page MAY carry the first view as JSON in
+  `<script type="application/json" data-view>` inside the element: a view
+  (GRID-41) whose `rows` MAY be left out (the table's rows then stand for
+  them) and which MAY add `count`. The element hydrates from it without a
+  request (GRID-62a). The rows, when present, MUST already be redacted
+  (GRID-42). `renderViewBlock(view, { rows?, count? })` renders it.
 
 - **GRID-27** The head MAY be a filter panel beside the table (`panel` on
   the element, `.a11y-table--panel` on the wrapper): the `.a11y-table__head`
@@ -190,6 +196,28 @@ attributes listed here, which are the contract.
   panel bar sits at the start of its area, so a toggle whose cell spans
   the column's height keeps its place when the panel collapses. Below
   48em wide the panel stacks above the table (GRID-94).
+- **GRID-27a** With `panel="drawer"`, enhanced, while the viewport is
+  below the frame's release point (48em wide or 34em tall, GRID-94) the
+  head is a modal drawer instead of stacking: the element sets
+  `data-drawer` on itself (`closed` or `open`), the toggle carries
+  `aria-haspopup="dialog"`, and the drawer starts closed on a narrow load
+  and whenever the viewport narrows, whatever `panel` says, so the page
+  never opens a modal on its own. Open, the head is `role="dialog"`
+  `aria-modal="true"`, named by a heading the element adds in a
+  `.a11y-table__drawerbar` at its start (`.a11y-table__drawertitle`, the
+  toggle's label) beside a Close button (`.a11y-table__drawerclose`); it is
+  fixed to the start edge over a scrim (`.a11y-table__scrim`, a sibling
+  before the head); everything outside the head is `inert` except the
+  status region (GRID-65), so announcements still reach a screen reader
+  (WCAG 4.1.3), and the scrim; focus moves to Close when it opens.
+  Escape, Close or a click on the scrim closes it and returns focus to
+  the toggle (2.4.3); `aria-expanded` on the toggle shows the drawer's
+  state while it is one. The drawer's state is never written to the URL
+  or remembered: `panel` is the wide layout's, and when the viewport
+  widens the drawer closes and the panel shows as `panel` says. The
+  drawer slides in (not under `prefers-reduced-motion: reduce`) and keeps
+  a visible edge under forced colours. Without script, and at Level 0,
+  the panel stacks above the table as `panel` does.
 
 ## 3. The URL protocol
 
@@ -545,6 +573,21 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 - **GRID-62** With `src`, the element fetches a view (GRID-41) for every
   change from that URL with the protocol parameters (and `facets=1` when
   it shows facet controls) and holds one page at a time.
+- **GRID-62a** With `src`, hydrating asks the server for nothing it
+  already drew: the first view is the markup's. From a view block
+  (GRID-26a) the element takes the counts, the facets and, when the block
+  holds them, the rows; without one it takes the rows it read from the
+  table (GRID-61), the counts from `aria-rowcount` and the first row's
+  `aria-rowindex`, and leaves the facet controls with the counts the
+  server drew. The first request is made on the first change of query.
+  A view the markup cannot carry (a grouped view whose rows are not in a
+  block: the group rows are not readable from the table) is fetched at
+  hydration as before, as is every first view when the element says
+  `src-hydrate="fetch"`. A row node without a recorded row (the server's
+  own markup for the row) records the first row the server sends for it
+  and is not repainted, so the first fetched view repaints only rows that
+  changed after that; through 3.0.0-alpha.11 every `src` page fetched
+  its first view and redrew.
 - **GRID-63** Sort links become `<button type="button">`s with the same
   text; group toggles become buttons with `aria-expanded`; the filter
   applies on every keystroke and on submit; the group-by selects, the
@@ -580,9 +623,10 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   `src` a fresh fetch, in which a row the server sends with changed data
   is repainted in its existing node.
 - **GRID-67** Attributes: `name` (GRID-33), `page-size`, `count`, `src`,
-  `engine`, `locale` (default: the document's `lang`), `time-zone`,
-  `interactive`, `editable`, `selectable`, `multiselect` (both implied by
-  a selection column, GRID-58), `page-step`, `frame`, `panel` (GRID-27),
+  `src-hydrate` (`fetch`, GRID-62a), `engine`, `locale` (default: the
+  document's `lang`), `time-zone`, `interactive`, `editable`,
+  `selectable`, `multiselect` (both implied by a selection column,
+  GRID-58), `page-step`, `frame`, `panel` (GRID-27; `drawer`, GRID-27a),
   `new-tabs` (GRID-57), `windowing` (GRID-69), `page-sizes` (`10,20,50,all`:
   the element's own "Rows per page" options, replacing the server's; the
   current size is always among them), `actions` (`focus`, GRID-56e),
@@ -689,6 +733,7 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 | `--a11y-table-focus` | `light-dark(#0b57d0, #8ab4f8)` |
 | `--a11y-table-selected` | `light-dark(#e3ecfb, #2b3a55)` |
 | `--a11y-table-danger` | `light-dark(#b3261e, #f2b8b5)` |
+| `--a11y-table-bg` | `light-dark(#fff, #1b1b1b)` |
 | `--a11y-table-font` | `inherit` |
 | `--a11y-table-line-height` | `1.4` |
 | `--a11y-table-cell-padding-block` | `.35rem` |
@@ -724,8 +769,9 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   button, a row's link) scroll it by one page, its height under the stuck
   header row, and Home and End to its start and end; a text field's or a
   select's own use of Home and End, a select's or a textarea's of the Page
-  keys, the actions menu (GRID-56a) and a part that scrolls on its own (the
-  panel's head, GRID-27) keep the browser's handling. In grid mode and rows
+  keys, the actions menu (GRID-56a), the open drawer (GRID-27a) and a part
+  that scrolls on its own (the panel's head, GRID-27) keep the browser's
+  handling. In grid mode and rows
   mode a Page key moves the current cell or row by the rows that fit one
   page (`page-step` rows when the attribute is set) and scrolls the rows
   the distance the focus moved, so the current row keeps its place on
@@ -748,9 +794,9 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   `aria-sort`, the URL, the size select and the group-by and facet
   controls go back to that view; the status region (GRID-65) announces
   "Couldn't load the sorted view. Try again." ("the filtered view", "the
-  grouped view", "page 3", else "the view"; "the table" when the first
-  fetch fails, in which case the server's rows stay and the element is
-  still ready); and a visible `<p class="a11y-table__error">` is drawn
+  grouped view", "page 3", else "the view"; "the table" when a first view
+  fetched at hydration (GRID-62a) fails, in which case the server's rows
+  stay and the element is still ready); and a visible `<p class="a11y-table__error">` is drawn
   after the status region with the sentence and a "Try again" button that
   runs the same change again. The message leaves with the next view that
   loads; if its button had focus, focus goes back to where it was when

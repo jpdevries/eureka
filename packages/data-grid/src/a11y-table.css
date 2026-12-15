@@ -10,6 +10,7 @@
   --_a11y-focus: var(--a11y-table-focus, light-dark(#0b57d0, #8ab4f8));
   --_a11y-selected: var(--a11y-table-selected, light-dark(#e3ecfb, #2b3a55));
   --_a11y-danger: var(--a11y-table-danger, light-dark(#b3261e, #f2b8b5));
+  --_a11y-bg: var(--a11y-table-bg, light-dark(#fff, #1b1b1b));
   --_a11y-pad-b: var(--a11y-table-cell-padding-block, .35rem);
   --_a11y-pad-i: var(--a11y-table-cell-padding-inline, .6rem);
   --_a11y-radius: var(--a11y-table-radius, 0);
@@ -188,6 +189,18 @@ button.a11y-table__paneltoggle { all: unset; cursor: pointer; font: inherit; fon
 .a11y-table__panelicon svg { inline-size: 1.25em; block-size: 1.25em; }
 .a11y-table__panelicon svg:not([fill]) { fill: currentColor; } /* an icon that names its own paint (fill="none" with a stroke, say) keeps it */
 @media (forced-colors: active) { .a11y-table__paneltoggle--icon[aria-expanded="true"] { outline: var(--_a11y-focus-width) solid; } }
+/* The drawer (GRID-27a): `panel="drawer"`, enhanced, below the frame's release point (the reflow query below). Open, the
+   head is a modal dialog fixed to the start edge over a scrim, with the bar the element adds (the heading that names it,
+   Close) first; closed it is hidden, as the stacked panel is while collapsed. It slides in unless motion is reduced and
+   keeps a visible edge in forced colours. Without script the panel stacks above the table, as `panel` does. */
+a11y-table[data-drawer] > .a11y-table__head { position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 100; inline-size: min(22rem, calc(100% - 3rem)); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: .75rem 1rem; background: var(--_a11y-bg); border-inline-end: 1px solid var(--_a11y-border); box-shadow: 0 0 24px rgb(0 0 0 / .3); transition: translate .2s ease-out; }
+@starting-style { a11y-table[data-drawer="open"] > .a11y-table__head { translate: -100% 0; } }
+a11y-table[data-drawer] > .a11y-table__scrim { position: fixed; inset: 0; z-index: 99; background: rgb(0 0 0 / .4); }
+.a11y-table__drawerbar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-block-end: .5rem; }
+.a11y-table__drawerbar[hidden] { display: none; }
+.a11y-table__drawertitle { margin: 0; font-size: 1.1rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { a11y-table[data-drawer] > .a11y-table__head { transition: none; } }
+@media (forced-colors: active) { a11y-table[data-drawer] > .a11y-table__head { border-inline-end: 2px solid CanvasText; } }
 /* Reflow (WCAG 1.4.10): below 48em wide or 34em tall (320 CSS px at 400% zoom of a 1280 window) the frame releases
    unless it says so (`frame="always"`, `.a11y-table--frame-always`): the page scrolls again, the head stacks above the
    table, the header row no longer sticks, and only the table keeps its horizontal scroll. Windowing follows the page. */

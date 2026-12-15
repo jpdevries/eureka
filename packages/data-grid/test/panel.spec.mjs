@@ -103,6 +103,58 @@ test.describe('enhanced', () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test('panel="drawer": below the breakpoint the head is a modal drawer that starts closed, named Filters, the rest inert but the status region, closed by Escape, Close and the scrim with focus back on the toggle; the wide panel keeps its own state', async ({ page }) => {
+    await page.goto('/table/?layout=drawer&cells=1&n=60&size=25');
+    await ready(page);
+    const t = page.getByRole('button', { name: 'Filters' });
+    await expect(head(page)).toBeVisible(); // wide: the panel as before
+    await expect(t).not.toHaveAttribute('aria-haspopup', /./);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(head(page)).toBeHidden(); // narrow: the drawer starts closed, and the URL does not say panel=0
+    expect(new URL(page.url()).searchParams.has('panel')).toBe(false);
+    await expect(t).toHaveAttribute('aria-expanded', 'false');
+    await expect(t).toHaveAttribute('aria-haspopup', 'dialog');
+    await t.click();
+    const dialog = page.getByRole('dialog', { name: 'Filters' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('aria-modal', 'true');
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+    await expect(t).toHaveAttribute('aria-expanded', 'true');
+    expect(await page.evaluate(() => ({ scroll: document.querySelector('.a11y-table__scroll').hasAttribute('inert'), header: document.querySelector('.demo-header').hasAttribute('inert'), status: !!document.querySelector('.a11y-table__status').closest('[inert]'), position: getComputedStyle(document.getElementById('a11y-table-panel')).position }))).toEqual({ scroll: true, header: true, status: false, position: 'fixed' });
+    expect(await violations(page)).toEqual([]);
+    // a filter typed in the drawer applies, announced through the status region outside it
+    await dialog.getByLabel('Filter rows').fill('zürich');
+    await expect(status(page)).toContainText('rows match');
+    await page.keyboard.press('Escape');
+    await expect(head(page)).toBeHidden();
+    await expect(t).toBeFocused();
+    expect(await page.locator('[inert]').count()).toBe(0);
+    await t.click();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(head(page)).toBeHidden();
+    await expect(t).toBeFocused();
+    await t.click();
+    await page.mouse.click(365, 400); // the scrim, beside the drawer
+    await expect(head(page)).toBeHidden();
+    await expect(t).toBeFocused();
+    // wide again: the panel shows as its own state says; no dialog, nothing inert
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(head(page)).toBeVisible();
+    await expect(head(page)).not.toHaveAttribute('role', /./);
+    await expect(t).toHaveAttribute('aria-expanded', 'true');
+    await expect(t).not.toHaveAttribute('aria-haspopup', /./);
+    expect(await page.locator('[inert]').count()).toBe(0);
+    // collapsed wide, the drawer still opens narrow, and the panel is still collapsed wide: the two states are separate
+    await t.click();
+    await expect(head(page)).toBeHidden();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await t.click();
+    await expect(dialog).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(head(page)).toBeHidden();
+    expect(new URL(page.url()).searchParams.get('panel')).toBe('0');
+  });
+
   test('in the frame the head scrolls on its own and the page does not; at a phone width the panel stacks', async ({ page }) => {
     await page.goto('/grid/?layout=panel&frame=1&cells=1&n=1000&size=250');
     await ready(page);

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ACCOUNT_COLUMN, CELL_COLUMNS, COLUMNS, JA_COLUMNS, generateRows, isQueryParam, parseQuery, queryParams, redactRows, withAccounts, withCells, withJapanese } from '../dist/data.js';
-import { renderFilterForm, renderPagination, renderPanel, renderTable, linkTo, esc } from '../dist/render.js';
+import { renderFilterForm, renderPagination, renderPanel, renderTable, renderViewBlock, linkTo, esc } from '../dist/render.js';
 import { VanillaEngine } from '../dist/engine-vanilla.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +59,7 @@ const cellsOf = (params, assets = '/') => (['1', 'links'].includes(params.get('c
 const selectOf = (params, cells) => (params.get('select') === '1' ? { name: 'id', form: 'demo-bulk', context: cells ? 'order' : 'name' } : null);
 const bulkForm = (assets = '/') => `<form id="demo-bulk" class="demo-bulk" method="${assets === '/' ? 'post' : 'get'}" action="${assets === '/' ? '/bulk/' : '../action/'}"><button type="submit">Archive selected</button> <small>The checked rows' ids travel with this form, with or without script.</small></form>`;
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout', 'dates', 'toggle', 'rows', 'fail', 'sizes', 'actions', 'ph', 'menu'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout', 'dates', 'toggle', 'rows', 'fail', 'sizes', 'actions', 'ph', 'menu', 'view', 'hydrate'];
 /** `sizes=10,20,all`: the host's own "Rows per page" options, for the form and the element alike. */
 const sizesOf = (params) => params.get('sizes') ? params.get('sizes').split(',').map((s) => (s.trim() === 'all' ? 0 : Number(s))).filter((n) => Number.isInteger(n) && n >= 0) : undefined;
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
@@ -97,7 +97,7 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   const table = renderTable({ title: 'Customers', columns, view, query, count: n, href, tableClass: cv === 2 ? 'a11y-table--cv2' : cv === 1 ? 'a11y-table--cv' : '', ...(select ? { select } : {}), ...(detail ? { detail: { context: cells ? 'order' : 'name' } } : {}) });
   const frame = params.get('frame') === '1' || params.get('frame') === 'always'; // `always`: the frame keeps hold at narrow and short viewports
   // head, scroller, foot: in the flow layout they are plain blocks; with `frame` they are the fixed, scrolling and fixed parts
-  const panel = params.get('layout') === 'panel'; // the filters beside the table, in a panel that collapses
+  const panel = params.get('layout') === 'panel' || params.get('layout') === 'drawer'; // the filters beside the table, in a panel that collapses; `drawer`: a modal drawer on a narrow viewport (GRID-27a)
   // `toggle=icon`: the panel toggle as an icon button, the way a design system with icon toggles would render it (GRID-27)
   const toggleOpts = params.get('toggle') === 'icon' ? { label: 'Filters', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4L3 5z"/></svg>' } : {};
   const pageSizes = sizesOf(params);
@@ -118,13 +118,16 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
     if (params.get('rows') === '1') attrs.push('rows'); // the rows one tab stop, the actions under the row (GRID-56d)
     if (params.get('actions') === 'focus') attrs.push('actions="focus"'); // hovering shows no actions on a fine pointer (GRID-56e)
     if (params.get('menu') === 'none') attrs.push('menu-button="none"'); // no ⋯ button: the menu on right click and the keys alone
-    if (panel) attrs.push('panel');
+    if (panel) attrs.push(params.get('layout') === 'drawer' ? 'panel="drawer"' : 'panel');
     if (defaults.newTabs) attrs.push('new-tabs');
     if (params.has('windowing')) attrs.push(params.get('windowing') === '1' ? 'windowing' : `windowing="${esc(params.get('windowing'))}"`);
     if (params.has('step')) attrs.push(`page-step="${esc(params.get('step'))}"`);
+    if (source === 'server' && params.get('hydrate') === 'fetch') attrs.push('src-hydrate="fetch"'); // the first view fetched at hydration, as through alpha.11
     // the rows as the browser may have them: a redacted column's value stays on the server, its display text travels
     const json = source === 'client' ? `\n<script type="application/json" data-rows>${JSON.stringify(redactRows(rows, columns)).replace(/</g, '\\u003c')}</script>` : '';
-    body = `<a11y-table ${attrs.join(' ')}>\n${inner}${json}\n</a11y-table>\n<script type="module" src="${assets}a11y-table.js"></script>`;
+    // `view=1`: the first view's counts and facets in a block so hydrating fetches nothing (GRID-62a); `view=rows`: its rows too (a grouped first view needs them)
+    const viewBlock = source === 'server' && params.get('view') ? `\n${renderViewBlock({ ...view, rows: redactRows(view.rows, columns) }, { rows: params.get('view') === 'rows', count: n })}` : '';
+    body = `<a11y-table ${attrs.join(' ')}>\n${inner}${json}${viewBlock}\n</a11y-table>\n<script type="module" src="${assets}a11y-table.js"></script>`;
   }
   const links = nav ?? SERVER_NAV.map((v) => { const q = keep.toString(); return [v, `/${v}/${q ? '?' + q : ''}`, v === variant]; });
   const navHtml = links.map(([label, h, current]) => current ? `<a href="${esc(h)}" aria-current="page">${esc(label)}</a>` : `<a href="${esc(h)}">${esc(label)}</a>`).join(' · ');
@@ -197,6 +200,7 @@ export function index() {
 <li>Frame layout (header and pagination always on screen, the table scrolls between them): <a href="/baseline/?frame=1&size=250">baseline</a>, <a href="/table/?frame=1&size=250">table</a>, <a href="/grid/?frame=1&size=250">grid</a></li>
 <li>Grouped by country, then status, sorted by the amount total: <a href="/baseline/?g=country&g=status&sort=amount&dir=descending">baseline</a>, <a href="/table/?g=country&g=status&sort=amount&dir=descending">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending">grid (a treegrid)</a>; with the TanStack engine: <a href="/table/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">table</a>, <a href="/grid/?g=country&g=status&sort=amount&dir=descending&engine=tanstack">grid</a></li>
 <li>A redacted column (the account number stays on the server; the cells show "Ending 1234" and nothing can sort, search, group or edit it): <a href="/baseline/?redacted=1">baseline</a>, <a href="/table/?redacted=1">table</a>, <a href="/grid/?redacted=1">grid</a>, <a href="/table/?redacted=1&source=server">server-side pages</a></li>
+<li>Server-side pages hydrate from the server's markup, with no request until the first change: <a href="/table/?source=server&n=2000">from the table alone</a>, <a href="/table/?source=server&n=2000&view=1">with a view block</a> (the counts and facets as JSON), <a href="/table/?source=server&n=2000&view=rows&g=country">grouped, with the rows in the block</a>, <a href="/table/?source=server&n=2000&hydrate=fetch">fetched at hydration</a> (<code>src-hydrate="fetch"</code>, as through alpha.11)</li>
 <li>Japanese names (kanji with the kana reading as ruby, sorted and searched by the reading, the romanised form in its own language): <a href="/baseline/?ja=1">baseline</a>, <a href="/table/?ja=1&sort=name_ja">table, sorted by reading</a>, <a href="/grid/?ja=1&g=name_ja&sort=name_ja">grid, grouped by name</a>, <a href="/table/?ja=1&engine=tanstack&sort=name_ja">TanStack engine</a></li>
 <li>Link, date-time and action cells (an order number that links, the last order in Los Angeles time, the row's actions as small forms that POST without script; enhanced, a toolbar per row shown on hover and focus, a menu on right click, Shift+F10 or the ⋯ button, Alt+Shift+P for the primary action and Alt+Shift+X to close): <a href="/baseline/?cells=1">baseline</a>, <a href="/table/?cells=1">table</a>, <a href="/grid/?cells=1">grid</a>, <a href="/grid/?cells=1&source=dom&n=200&size=all">grid, rows read from the table itself</a>, <a href="/table/?cells=1&source=server">server-side pages</a>, <a href="/table/?cells=1&newtabs=1">links open in their own tab by default</a> (the checkbox above the table turns it off; each order keeps its own tab), <a href="/table/?cells=1&dates=short">the last order as a date alone</a> (the full date-time stays in the cell: hidden text, the tooltip, and the focused cell in <a href="/grid/?cells=1&dates=short">grid mode</a>)</li>
 <li>A selection column (a checkbox in every row that belongs to the “Archive selected” form after the table, so a bulk action works without script; enhanced, the element's selection and the checkboxes are one thing, and a row selected then filtered out is still submitted): <a href="/baseline/?select=1&cells=1">baseline</a>, <a href="/table/?select=1&cells=1">table</a>, <a href="/grid/?select=1&cells=1">grid</a> (Space checks the row), <a href="/grid/?select=1&cells=1&g=country">grid, grouped</a></li>
@@ -206,6 +210,7 @@ export function index() {
 <li>A link-only listing in rows mode (the link and date-time columns, no actions: Enter on a row follows its order link, respecting its target; in grid mode one Enter follows a cell's lone link and Shift+Enter focuses it): <a href="/table/?rows=1&cells=links">table, rows mode</a>, <a href="/table/?rows=1&cells=links&newtabs=1">with links in their own tab</a>, <a href="/grid/?cells=links">grid</a>.</li>
 <li>The host's own "Rows per page" options (<code>pageSizes</code> on <code>renderPagination</code> and <code>page-sizes</code> on the element; a size the list lacks is added so the select says what is shown): <a href="/baseline/?sizes=10,20,all&size=10">baseline</a>, <a href="/table/?sizes=10,20,all&size=10">table</a>, <a href="/table/?sizes=10,20,all&size=30">a URL size outside the list</a>. The filter box's placeholder is the hint's first example, a query that works as typed; <a href="/table/?ph=2">two examples</a> (<code>placeholder: { examples: 2 }</code>) show that terms combine.</li>
 <li>Filters in a side panel (the head beside the table, with a toggle that collapses it; without script the toggle is a link and the URL carries <code>panel=0</code>; enhanced, the state is remembered for the session): <a href="/baseline/?layout=panel&cells=1&size=25">baseline</a>, <a href="/table/?layout=panel&cells=1&size=25">table</a>, <a href="/grid/?layout=panel&frame=1&cells=1&size=250">grid, in the frame</a>, <a href="/grid/?layout=panel&cells=1&size=25&panel=0">collapsed</a>, <a href="/table/?layout=panel&cells=1&size=25&toggle=icon">an icon toggle</a> (the label stays its name)</li>
+<li>The filter panel as a modal drawer below 48em wide or 34em tall (<code>panel="drawer"</code>: the head becomes a dialog named Filters with a Close button, the rest of the page inert but for the status region, closed on Escape, Close or the scrim, focus back on the toggle; without script it stacks above the table): <a href="/table/?layout=drawer&cells=1&size=25">table</a>, <a href="/grid/?layout=drawer&frame=1&cells=1&size=250">grid, in the frame</a></li>
 <li><a href="/two/">Two named grids on one page</a>: separate ids and query parameters, one URL</li>
 <li>Field filters from the facets: <a href="/table/?f.status=active&f.amount=100..5000">active, amount 100 to 5,000</a></li>
 <li>Sizes: <a href="/table/?n=1000">1k</a>, <a href="/table/?n=10000">10k</a>, <a href="/table/?n=50000">50k</a>; all rows on one page: <a href="/table/?n=10000&size=all">10k</a>, <a href="/table/?n=10000&size=all&cv=1">10k with content-visibility</a>, <a href="/table/?n=10000&size=all&cv=2">10k with content-visibility on grid rows</a></li>

@@ -58,11 +58,11 @@ test('a filter and a page the server fails name what they asked for, the size se
   await expect(status(page)).toHaveText('300 rows. Page 2 of 6.');
 });
 
-test('the first fetch fails: the server rows stay, the element is ready, and Try again hydrates the view', async ({ page, javaScriptEnabled }) => {
+test('the first fetch fails (src-hydrate="fetch"): the server rows stay, the element is ready, and Try again hydrates the view', async ({ page, javaScriptEnabled }) => {
   test.skip(!javaScriptEnabled, 'needs script');
   let fail = true;
   await page.route('**/rows.json*', (route) => (fail ? route.abort('failed') : route.continue()));
-  await page.goto('/table/?source=server&n=300&sort=amount&dir=descending');
+  await page.goto('/table/?source=server&n=300&sort=amount&dir=descending&hydrate=fetch'); // without it the first view is the markup's and nothing is fetched (GRID-62a)
   await ready(page);
   await expect(page.locator('tbody tr')).toHaveCount(50);
   await expect(status(page)).toHaveText("Couldn't load the table. Try again.");

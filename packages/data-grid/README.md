@@ -64,6 +64,7 @@ the stylesheet declares no colour, padding or focus value outside this registry:
 | `--a11y-table-focus` | `light-dark(#0b57d0, #8ab4f8)` | The focus ring and the edit field's border |
 | `--a11y-table-selected` | `light-dark(#e3ecfb, #2b3a55)` | A selected row in grid mode |
 | `--a11y-table-danger` | `light-dark(#b3261e, #f2b8b5)` | A `dangerous` action's control (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
+| `--a11y-table-bg` | `light-dark(#fff, #1b1b1b)` | The filter drawer's surface (see [Filters in a side panel](#filters-in-a-side-panel)) |
 | `--a11y-table-font` | `inherit` | The grid's font family |
 | `--a11y-table-line-height` | `1.4` | The grid's line height |
 | `--a11y-table-cell-padding-block`, `--a11y-table-cell-padding-inline` | `.35rem`, `.6rem` | Cell padding; the group indentation and the edit field follow. Density is these two and the line height |
@@ -160,6 +161,16 @@ path): a clean URL opens the panel as the server rendered it and applies the rem
 so a hydrating host never sees a mismatch. The panel is no landmark of its own; the filter form inside it is the
 `search` landmark. The live region moves before the table's scroller, so it is never inside the hidden head.
 
+On a phone the stacked panel pushes the table off screen. `panel="drawer"` makes the head a modal drawer instead
+while the viewport is below the frame's release point (48em wide or 34em tall): it starts closed on a narrow load
+and whenever the viewport narrows, so the page never opens a modal on its own; the toggle (`aria-haspopup="dialog"`)
+opens it as a `role="dialog"` named by a "Filters" heading the element adds beside a Close button, fixed to the start
+edge over a scrim, with everything outside it inert except the grid's status region, so a filter typed in the drawer
+is still announced; focus lands on Close, and Escape, Close or a click on the scrim closes it and returns focus to the
+toggle. The drawer's state is its own: `panel` in the URL and the remembered state belong to the wide layout, which
+shows again as it was when the viewport widens. It slides in (not under `prefers-reduced-motion`) and keeps a visible
+edge in forced colours; the surface is `--a11y-table-bg`. Without script it stacks above the table as `panel` does.
+
 ### Server-side pages for large tables
 
 For tables too large to send whole, leave out the inline JSON and set `src`. The element then asks the server for
@@ -173,6 +184,24 @@ res.end(JSON.stringify({ ...view, count: rows.length }));
 ```
 
 `facets=1` is sent only when the page has facet controls, so a server that never renders them never computes them.
+
+Hydrating asks the server for nothing it already drew: the first view is the markup's, and the first request goes
+out on the first change. The element takes the rows it read from the table, the counts from `aria-rowcount` and the
+first row's `aria-rowindex`, and leaves the facet controls with the counts the server rendered. Where the table
+cannot carry the view, render it as JSON after the table with `renderViewBlock`:
+
+```js
+`${table}${renderViewBlock(view, { count: rows.length })}`                 // the counts and the facets
+`${table}${renderViewBlock({ ...view, rows: redactRows(view.rows, columns) }, { rows: true })}`  // the rows too
+```
+
+The block without rows gives the facets and counts as the server computed them; with `rows: true` it carries the
+rows as well, which a grouped first view needs (group rows cannot be read back from the table) and hidden columns
+or `display` text behind cells may. A grouped first view with no rows in a block is fetched at hydration as before,
+and `src-hydrate="fetch"` on the element fetches every first view (what every `src` page did through alpha.11), for a
+host that wants rows changed between render and hydrate picked up at once. A row node the server drew records the
+first row the server sends for it without a repaint, so the first fetched view repaints only rows that change after
+that.
 
 When the server answers an error (a 500, a network failure, a body that is not JSON), nothing fails silently: the
 table keeps the view it shows, with `aria-sort`, the URL and the controls saying so; the status region announces
@@ -230,6 +259,7 @@ creates the live region itself.
 | `page-sizes` | The "Rows per page" options (`10,20,50,all`), replacing the server's; the current size is always among them. `renderPagination`'s `pageSizes` option (`[10, 20, 50, 0]`) renders the same list for the no-JS form |
 | `count` | The number of rows in the whole table, for the caption and `aria-rowcount` when rows are fetched |
 | `src` | The URL that answers views as JSON (see above); without it the rows come from the inline JSON block |
+| `src-hydrate` | `fetch`: with `src`, fetch the first view at hydration instead of taking it from the markup (see [Server-side pages](#server-side-pages-for-large-tables)) |
 | `engine` | `vanilla` (default) or `tanstack` |
 | `locale` | BCP 47 tag for collation and formatting; defaults to the document's `lang` |
 | `time-zone` | IANA zone for a `datetime` column whose header carries no `data-time-zone` (hand-written headers); defaults to the browser's zone |
@@ -241,7 +271,7 @@ creates the live region itself.
 | `actions` | `focus`: on a device with a mouse (`(hover: hover) and (pointer: fine)`), hovering a row shows neither its toolbar nor, in rows mode, its actions line; the keyboard does, and a right click opens the menu. A touch screen keeps the tap (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
 | `menu-button` | `none`: no ⋯ button after a row's actions. The menu still opens from a right click, Shift+F10 and the Menu key, which the usage note in rows mode names. Can change at runtime (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
 | `rows` | Rows mode: the rows are one tab stop, as the media browser's listing, with each row's actions on a line under it (see [Rows like the media browser's listing](#rows-like-the-media-browsers-listing)). Grid mode (`interactive`) takes precedence while set |
-| `panel` | The filter panel layout: the head beside the table in a start-side column, collapsible with the toggle `renderPanel` renders (see [Filters in a side panel](#filters-in-a-side-panel)). Without the element, `.a11y-table--panel` on the wrapper. Combines with `frame` |
+| `panel` | The filter panel layout: the head beside the table in a start-side column, collapsible with the toggle `renderPanel` renders (see [Filters in a side panel](#filters-in-a-side-panel)). `drawer`: below 48em wide or 34em tall the head is a modal drawer instead of stacking. Without the element, `.a11y-table--panel` on the wrapper. Combines with `frame` |
 | `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper. While the frame scrolls the rows, Page Up, Page Down, Home and End from anywhere in the element (the filter, the pagination, a sort button, a row's link) scroll it as they would scroll the page; a text field keeps its own Home and End |
 | `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM |
 

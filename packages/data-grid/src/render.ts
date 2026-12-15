@@ -423,6 +423,18 @@ export function renderPanel(query: Query, inner: string, o: { href: (patch: Part
 }
 
 /** The filter: a GET form. Submitting it goes back to page 1; sort, size and expansion travel as hidden fields. */
+/**
+ * The first view as JSON for the element to hydrate from without a fetch (GRID-62a): `<script type="application/json"
+ * data-view>` after the table, with the view's counts and facets and, with `rows`, its rows (already redacted, GRID-42):
+ * needed for a grouped first view, for hidden columns and for whatever else the table's cells cannot carry. `count` is
+ * the size of the whole table, as a `src` answer may carry it.
+ */
+export function renderViewBlock(view: View, o: { rows?: boolean; count?: number } = {}): string {
+  const { rows, ...rest } = view;
+  const body = { ...rest, ...(o.rows ? { rows } : {}), ...(o.count !== undefined ? { count: o.count } : {}) };
+  return `<script type="application/json" data-view>${JSON.stringify(body).replace(/</g, '\\u003c')}</script>`;
+}
+
 export function renderFilterForm(query: Query, action: string, keep: URLSearchParams = new URLSearchParams(), o: FilterFormOptions = {}): string {
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const facets = o.facets !== false;
