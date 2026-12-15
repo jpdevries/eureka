@@ -70,7 +70,7 @@ const mark = (name: string) => performance.mark(`a11y-table:${name}:start`);
 const measure = (name: string) => { performance.mark(`a11y-table:${name}:end`); performance.measure(`a11y-table:${name}`, `a11y-table:${name}:start`, `a11y-table:${name}:end`); };
 
 export class A11yTable extends HTMLElement {
-  static observedAttributes = ['interactive', 'rows'];
+  static observedAttributes = ['interactive', 'rows', 'menu-button'];
   #table!: HTMLTableElement;
   #tbody!: HTMLTableSectionElement;
   #columns: Column[] = [];
@@ -229,6 +229,7 @@ export class A11yTable extends HTMLElement {
     if (!this.hasAttribute('data-ready')) return;
     if (name === 'interactive') this.#setGridMode(this.hasAttribute('interactive'));
     else if (name === 'rows') this.#setRowsMode(this.hasAttribute('rows') && !this.#grid);
+    else if (name === 'menu-button') { this.#closeMenu(false); for (const tr of this.#tbody.querySelectorAll<HTMLTableRowElement>('tr[data-id]:not([data-group])')) this.#paintActions(tr); } // the button comes or goes on every row
   }
 
   async #hydrate(): Promise<void> {
@@ -996,14 +997,14 @@ export class A11yTable extends HTMLElement {
         if (keys.length) { b.setAttribute('aria-keyshortcuts', keyshortcuts(keys)); b.append(this.#kbd(keys[0]!)); } else b.removeAttribute('aria-keyshortcuts');
       }
       let mb = bar.querySelector<HTMLButtonElement>('button.a11y-table__menubutton');
-      if (!mb) {
+      if (this.getAttribute('menu-button') === 'none') { mb?.remove(); mb = null; } // the menu stays on the right click and the keys (GRID-56a)
+      else if (!mb) {
         mb = document.createElement('button'); mb.type = 'button'; mb.className = 'a11y-table__menubutton'; mb.setAttribute('aria-haspopup', 'menu'); mb.setAttribute('aria-expanded', 'false');
         const glyph = document.createElement('span'); glyph.setAttribute('aria-hidden', 'true'); glyph.textContent = '⋯';
         const text = document.createElement('span'); text.className = 'visually-hidden';
         mb.append(glyph, text);
       }
-      mb.querySelector('.visually-hidden')!.textContent = name;
-      bar.append(mb); // last, after the forms
+      if (mb) { mb.querySelector('.visually-hidden')!.textContent = name; bar.append(mb); } // last, after the forms
       for (const n of [...td.childNodes]) if (n.nodeType === Node.TEXT_NODE && !n.textContent!.trim()) n.remove(); // the renderer's spaces between forms
     }
     this.#rove(tr);
