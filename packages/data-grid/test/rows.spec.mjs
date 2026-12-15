@@ -25,7 +25,7 @@ test.describe('enhanced', () => {
     await expect(table).toHaveAttribute('role', 'grid');
     await expect(table).toHaveAttribute('aria-multiselectable', 'true');
     const help = page.locator('#' + await table.getAttribute('aria-describedby'));
-    await expect(help).toHaveText(/^Use the up and down arrow keys to move between rows, .*Enter on a row runs its primary action\. Shift F10 opens a row's actions menu\. Space selects a row\./);
+    await expect(help).toHaveText(/^Use the up and down arrow keys to move between rows, .*Enter on a row runs its primary action\. On a row without a primary action, Enter follows its link\. Shift F10 opens a row's actions menu\. Space selects a row\./);
     expect(await page.locator('tbody tr[tabindex="0"]').evaluateAll((trs) => trs.map((tr) => tr.dataset.id))).toEqual(['r1']);
     expect(await page.locator('tbody tr[tabindex="-1"]').count()).toBe(24);
     expect(await page.locator('tbody [tabindex="0"]').count()).toBe(2); // the row and its roving control
@@ -91,6 +91,31 @@ test.describe('enhanced', () => {
     expect(await where(page)).toBe('tr@r1');
     await page.keyboard.press('ArrowUp');
     expect(await where(page)).toBe('tr@r1'); // the edge
+  });
+
+  test('on a row without a primary action, Enter follows its one link with its target; a modified Enter is left alone', async ({ page }) => {
+    const capture = () => page.evaluate(() => { window.__followed = []; document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { window.__followed.push([a.getAttribute('href'), a.getAttribute('target')]); e.preventDefault(); } }, true); });
+    await page.goto('/table/?rows=1&cells=links&n=30&size=25');
+    await expect(row(page, 'r1')).toHaveAttribute('tabindex', '0');
+    expect(await page.locator('thead th[data-type="actions"]').count()).toBe(0);
+    await expect(page.locator('.a11y-table__help--rows')).toContainText('Enter on a row follows its link.');
+    await capture();
+    await row(page, 'r1').focus();
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.__followed)).toEqual([['/orders/exc-0001/', null]]);
+    expect(await where(page)).toBe('tr@r1'); // focus stays on the row
+    await page.keyboard.press('Shift+Enter');
+    expect(await page.evaluate(() => window.__followed.length)).toBe(1);
+    // with the own-tab setting on, the link's target comes along
+    await page.goto('/table/?rows=1&cells=links&newtabs=1&n=30&size=25');
+    await expect(row(page, 'r1')).toHaveAttribute('tabindex', '0');
+    await capture();
+    await row(page, 'r2').focus();
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.__followed)).toEqual([['/orders/exc-0002/', '_/orders/exc-0002/']]);
+    // with a primary action the link is not followed: the action runs (the test below), and the note says so
+    await page.goto('/table/?rows=1&cells=1&n=30&size=25');
+    await expect(page.locator('.a11y-table__help--rows')).toContainText('On a row without a primary action, Enter follows its link.');
   });
 
   test('Enter runs the primary action, Space selects, Shift+F10 opens the menu and returns focus to the row, a shortcut runs its action', async ({ page }) => {

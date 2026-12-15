@@ -425,7 +425,10 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   checkbox, detail toggle, links, action buttons and menu button, in
   order; on a collapsed group row it expands the group instead, and Left
   Arrow collapses an expanded one); Enter runs the row's primary action
-  (GRID-56c) or toggles a group row; Space selects a data row (GRID-58) or
+  (GRID-56c), or on a data row without one follows the row's link (its
+  context column's, else the only link among its cells, the actions cell
+  apart) with the link's `target`, a modified Enter left to the browser,
+  or toggles a group row; Space selects a data row (GRID-58) or
   toggles a group row; Shift+F10, the Menu key and the action shortcuts
   work as in GRID-56b and GRID-56c, and the menu returns focus to the row
   or the control it opened from. On a control: Right and Left Arrow move
@@ -583,9 +586,10 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   selection column, selects or deselects a data row (`aria-selected`,
   and its checkbox, GRID-58); Down Arrow on a row whose detail is shown
   moves into the detail cell and Up Arrow from it returns (GRID-59); Enter
-  on a cell with one button presses it, on a cell with a link or with
-  several controls focuses the first (the menu button, GRID-56a, is not
-  counted: Enter on a cell with one action presses it), and inside a
+  on a cell with one button presses it, on a cell with one link follows
+  it (Shift+Enter focuses it instead), on a cell with several controls
+  focuses the first (the menu button, GRID-56a, is not counted: Enter on
+  a cell with one action presses it), and inside a
   cell with several controls Right and Left Arrow move between them and
   Escape returns to the cell; Enter on a data row's cell without a
   control that is not editable runs the row's primary action

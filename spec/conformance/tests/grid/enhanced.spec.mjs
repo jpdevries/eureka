@@ -262,6 +262,16 @@ test('GRID-56d rows mode, where the element has `rows`: the table a grid with a 
     await tr.focus();
     await page.keyboard.press('Enter');
     expect(await page.evaluate(() => window.__rowActions)).toEqual([await tr.getAttribute('data-id')]);
+  } else {
+    // no primary action: Enter on a row with one link follows it (captured here)
+    const linked = body.locator('tr[data-id]').filter({ has: page.locator('td:not(.a11y-table__actions) a[href]') }).first();
+    if (await linked.count() && (await linked.locator('td:not(.a11y-table__actions) a[href]').count()) === 1) {
+      await page.evaluate(() => { window.__followed = []; document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { window.__followed.push(a.getAttribute('href')); e.preventDefault(); } }, true); });
+      await linked.focus();
+      await page.keyboard.press('Enter');
+      expect(await page.evaluate(() => window.__followed)).toHaveLength(1);
+      expect(await page.evaluate(() => document.activeElement.tagName)).toBe('TR');
+    }
   }
 });
 
