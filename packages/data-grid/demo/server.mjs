@@ -59,7 +59,7 @@ const cellsOf = (params, assets = '/') => (['1', 'links'].includes(params.get('c
 const selectOf = (params, cells) => (params.get('select') === '1' ? { name: 'id', form: 'demo-bulk', context: cells ? 'order' : 'name' } : null);
 const bulkForm = (assets = '/') => `<form id="demo-bulk" class="demo-bulk" method="${assets === '/' ? 'post' : 'get'}" action="${assets === '/' ? '/bulk/' : '../action/'}"><button type="submit">Archive selected</button> <small>The checked rows' ids travel with this form, with or without script.</small></form>`;
 /** Params outside the query protocol that every link and form keeps: the demo's own knobs. */
-const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout', 'dates', 'toggle', 'rows'];
+const KNOBS = ['n', 'engine', 'source', 'cv', 'step', 'frame', 'facets', 'redacted', 'ja', 'cells', 'newtabs', 'windowing', 'select', 'detail', 'layout', 'dates', 'toggle', 'rows', 'fail'];
 function keepParams(params) { const k = new URLSearchParams(); for (const key of KNOBS) if (params.has(key)) k.set(key, params.get(key)); return k; }
 
 const INTRO = {
@@ -107,7 +107,8 @@ export function page({ pathname, params, variant, assets = '/', nav, title: cust
   } else {
     title = variant === 'grid' ? 'Grid mode' : 'Table mode';
     const attrs = [`engine="${engineName}"`, `page-size="${query.pageSize === 0 ? 'all' : query.pageSize}"`, `count="${n}"`];
-    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}${cells ? `&cells=${cells.linksOnly ? 'links' : '1'}` : ''}${detail ? '&detail=1' : ''}"`);
+    // `fail=sort` (or `page`, `q`, any query parameter): /rows.json answers 500 whenever that parameter is in the request; `fail=1` always, so the first fetch fails (GRID-96)
+    if (source === 'server') attrs.push(`src="/rows.json?n=${n}${redacted ? '&redacted=1' : ''}${ja ? '&ja=1' : ''}${cells ? `&cells=${cells.linksOnly ? 'links' : '1'}` : ''}${detail ? '&detail=1' : ''}${params.get('fail') ? `&fail=${esc(params.get('fail'))}` : ''}"`);
     if (variant === 'grid') attrs.push('interactive', 'editable', 'selectable', 'multiselect');
     if (frame) attrs.push(params.get('frame') === 'always' ? 'frame="always"' : 'frame');
     if (params.get('rows') === '1') attrs.push('rows'); // the rows one tab stop, the actions under the row (GRID-56d)
@@ -234,6 +235,8 @@ export function createServer() {
         return;
       }
       if (p === '/rows.json') {
+        const fail = url.searchParams.get('fail');
+        if (fail === '1' || (fail && url.searchParams.has(fail))) { res.writeHead(500, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end('{"error":"the demo was asked to fail this view"}'); return; }
         const n = sizeOf(url.searchParams);
         const { columns, engine } = dataset(n, isRedacted(url.searchParams), isJapanese(url.searchParams), cellsOf(url.searchParams), hasDetails(url.searchParams));
         const view = engine.query(parseQuery(url.searchParams, columns, { facets: url.searchParams.get('facets') === '1' }));

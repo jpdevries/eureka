@@ -275,6 +275,40 @@ test('GRID-56d rows mode, where the element has `rows`: the table a grid with a 
   }
 });
 
+test('GRID-96 where the element has `src`: a sort the source fails keeps the view, aria-sort and the URL, announces "Couldn\'t load the sorted view. Try again.", draws a Try again button, and the retry loads it', async ({ page }) => {
+  const src = await grid(page).evaluate((el) => el.getAttribute('src'));
+  test.skip(!src, 'rows are not fetched on this page');
+  const cols = await columns(page);
+  const name = await gridName(page);
+  const sortable = cols.find(canSort);
+  test.skip(!sortable, 'no sortable column on this page');
+  const path = new URL(src, page.url()).pathname;
+  let fail = true;
+  await page.route((u) => u.pathname === path, (route) => (fail && route.request().url().includes(`${param('sort', name)}=`) ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.continue()));
+  const th = table(page).locator(`thead th[data-column="${sortable.id}"]`);
+  const button = th.locator('button');
+  const status = grid(page).locator('.a11y-table__status[role="status"]');
+  const before = page.url();
+  const sortBefore = await th.getAttribute('aria-sort');
+  const firstBefore = await table(page).locator('tbody tr').first().getAttribute('data-id');
+  await button.click();
+  await expect(status).toHaveText("Couldn't load the sorted view. Try again.");
+  const error = grid(page).locator('.a11y-table__error');
+  await expect(error).toBeVisible();
+  const retry = error.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  expect(page.url()).toBe(before);
+  expect(await th.getAttribute('aria-sort')).toBe(sortBefore);
+  expect(await table(page).locator('tbody tr').first().getAttribute('data-id')).toBe(firstBefore);
+  fail = false;
+  await afterView(page, () => retry.click());
+  await expect(error).toHaveCount(0);
+  const p = await params(page);
+  expect(p[param('sort', name)]).toBe(sortable.id);
+  await expect(th).toHaveAttribute('aria-sort', p[param('dir', name)]);
+  await expect(status).toHaveText(/^Sorted by /);
+});
+
 test('GRID-68 updateRow repaints a row in place and tells the engine; refresh runs the query again', async ({ page }) => {
   const cols = await columns(page);
   const name = await gridName(page);

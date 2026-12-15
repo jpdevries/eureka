@@ -1,7 +1,7 @@
 // The frame layout (`frame` attribute, `.a11y-table--frame` without the element): filter and status pinned at the top,
 // pagination pinned at the bottom, the table scrolling between them with its header row stuck. Runs with and without
 // script.
-import { test, expect, ready, violations } from './helpers.mjs';
+import { test, expect, ready, afterView, violations } from './helpers.mjs';
 
 const inViewport = async (locator) => {
   const box = await locator.boundingBox();
@@ -79,4 +79,33 @@ test('with script: a new page starts at the top, and Control+End in grid mode sc
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByText('Page 2 of 4', { exact: true })).toBeVisible();
   expect(await s.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test('with script: a sort or a filter starts at the top of the frame, focus staying where the change was made; a group toggle keeps the place', async ({ page, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled, 'needs script');
+  await page.goto('/table/?frame=1&n=1000&size=250');
+  await ready(page);
+  const s = scroller(page);
+  const down = () => s.evaluate((el) => { el.scrollTop = 3800; return el.scrollTop; });
+  expect(await down()).toBeGreaterThan(1000);
+  const joined = page.getByRole('button', { name: 'Joined' });
+  await afterView(page, () => joined.click());
+  expect(await s.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(joined).toBeFocused();
+  await expect(page.locator('th[data-column="joined"]')).toHaveAttribute('aria-sort', 'ascending');
+  await down();
+  const box = page.getByLabel('Filter rows');
+  await box.fill('a');
+  await expect(page.locator('a11y-table')).toHaveAttribute('data-ready');
+  await expect.poll(() => s.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(box).toBeFocused();
+  // a toggle keeps the place
+  await box.fill('');
+  await page.getByLabel('Group by').first().selectOption('country');
+  await expect(page.locator('tbody tr[data-group]').first()).toBeVisible();
+  await page.locator('tbody tr[data-group] button[data-toggle]').nth(5).scrollIntoViewIfNeeded();
+  const before = await s.evaluate((el) => el.scrollTop);
+  expect(before).toBeGreaterThan(0);
+  await afterView(page, () => page.locator('tbody tr[data-group] button[data-toggle]').nth(5).click());
+  expect(Math.abs((await s.evaluate((el) => el.scrollTop)) - before)).toBeLessThan(2);
 });

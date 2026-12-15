@@ -671,11 +671,29 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   longer sticks and only the table keeps its horizontal scroll; windowing
   then follows the page, and a filter panel (GRID-27) stacks above the
   table. `frame="always"` (`.a11y-table--frame-always`) keeps the frame at
-  every size.
+  every size. In the frame, a change of sort, filter, grouping, page or
+  page size scrolls the table back to its top (the user lands at the start
+  of the new order, not in the middle of it), while a toggle (a group, a
+  detail, the panel) keeps the place; focus stays where the change was
+  made, on the header's button under the stuck header row.
 - **GRID-95** A selection cell's `<label>` (GRID-58) is at least 24 by 24
   CSS pixels, centred in the cell, so the target is the label and not the
   bare checkbox (WCAG 2.5.8 without the spacing exception). So is a
   row's detail toggle (GRID-59), without growing the row.
+- **GRID-96** When `src` answers an error (a status outside 2xx, a
+  network failure, a body that is not JSON), nothing fails silently
+  (WCAG 4.1.3): the table keeps the view it shows, and the query,
+  `aria-sort`, the URL, the size select and the group-by and facet
+  controls go back to that view; the status region (GRID-65) announces
+  "Couldn't load the sorted view. Try again." ("the filtered view", "the
+  grouped view", "page 3", else "the view"; "the table" when the first
+  fetch fails, in which case the server's rows stay and the element is
+  still ready); and a visible `<p class="a11y-table__error">` is drawn
+  after the status region with the sentence and a "Try again" button that
+  runs the same change again. The message leaves with the next view that
+  loads; if its button had focus, focus goes back to where it was when
+  the failure was drawn (the header's button, the filter box, the current
+  cell).
 
 ## 11. Conformance
 

@@ -174,6 +174,16 @@ res.end(JSON.stringify({ ...view, count: rows.length }));
 
 `facets=1` is sent only when the page has facet controls, so a server that never renders them never computes them.
 
+When the server answers an error (a 500, a network failure, a body that is not JSON), nothing fails silently: the
+table keeps the view it shows, with `aria-sort`, the URL and the controls saying so; the status region announces
+"Couldn't load the sorted view. Try again." (or "the filtered view", "the grouped view", "page 3"); and a visible
+message with a "Try again" button (`.a11y-table__error`, after the status region, in the danger colour) runs the same
+change again. The message leaves with the next view that loads. If the very first fetch fails, the server's rows stay,
+the element is still ready, and the message says "Couldn't load the table."
+
+A `datetime` column sorts on an epoch computed once per row and kept until the data changes, so a sort on 300,000
+rows costs about what a text sort does.
+
 ## The HTML contract
 
 The element reads its configuration from the table the server rendered; there is no JavaScript options object.
