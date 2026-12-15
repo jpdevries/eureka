@@ -872,8 +872,10 @@ export class A11yTable extends HTMLElement {
       const planned = [...plan.missing]; for (const [from, to] of plan.ranges) for (let k = Math.floor(from / BLOCK_ROWS); k * BLOCK_ROWS < to; k++) planned.push(k);
       for (const id of blocks.drop(planned)) { const tr = this.#rowNodes.get(id); if (tr && !tr.isConnected) this.#rowNodes.delete(id); }
       this.#loadBlocks(blocks, plan.missing, view);
-      if (this.#pageText) this.#pageText.textContent = range ? rowsText(range, view.visible) : '';
-      if (this.#rangeWanted && !plan.missing.length && (range || !replan)) { this.#rangeWanted = false; if (replan && range) this.#announce(rowsText(range, view.visible) + '.'); }
+      // while the rows in view are on their way the last text stands: an empty line would move the frame's edge, and the rows that fit with it
+      if (this.#pageText && (range || !view.visible)) this.#pageText.textContent = range ? rowsText(range, view.visible) : '';
+      // a Page key's rows are said on the next frame, from the same look at the screen as the text once the draw has settled
+      if (this.#rangeWanted && !plan.missing.length && (range || !replan)) { if (replan && range) this.#queueWindow(); else this.#rangeWanted = false; }
     }
     if (replan) { if (this.#grid) this.#settleCurrentCell(); if (this.#rows) this.#settleCurrentRow(); measure('render'); return; }
     // caption, pagination, size, url, status
