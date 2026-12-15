@@ -110,7 +110,7 @@ test.describe('enhanced', () => {
     await error(page).getByRole('button', { name: 'Try again' }).click();
     await expect(error(page)).toHaveCount(0);
     await expect(page.locator('tbody tr[data-id][aria-rowindex="452"]')).toHaveCount(1);
-    await expect(pageText(page)).toHaveText(/^Rows 4[45]\d to 4[5-9]\d of 300,000$/);
+    await expect(pageText(page)).toHaveText(/^Rows 4[45]\d to 4[4-9]\d of 300,000$/); // the rows on screen once the message is gone and the frame regained its height
     expect(await violations(page)).toEqual([]);
   });
 
@@ -153,6 +153,29 @@ test.describe('enhanced', () => {
     expect(await cellPos(page)).toBe('td 347 c0');
     expect(await page.locator('[tabindex="0"]').count()).toBe(1);
     expect(await violations(page)).toEqual([]);
+  });
+
+  test('grid mode: every Page Down, and a short scroll that stays within the drawn blocks, says the rows on screen', async ({ page }) => {
+    await page.goto('/grid/?source=server&n=300000&windowing=src&frame=1');
+    await ready(page);
+    await page.locator('tbody td').first().click();
+    // the rows the page text names, and the focused row (0-based index; the text counts from 1)
+    const said = () => page.evaluate(() => {
+      const m = document.querySelector('.a11y-table__page')?.textContent?.match(/^Rows ([\d,]+) to ([\d,]+)/);
+      const row = Number(document.activeElement?.closest('tr')?.dataset.index) + 1;
+      return m ? { first: Number(m[1].replace(/,/g, '')), last: Number(m[2].replace(/,/g, '')), row } : null;
+    });
+    let last = 0;
+    for (let i = 1; i <= 3; i++) {
+      await page.keyboard.press('PageDown');
+      // a second and third Page Down stay within the blocks the first one drew: the text must still follow (not stay behind)
+      await expect.poll(async () => { const s = await said(); return s && s.first > last && s.first <= s.row && s.row <= s.last ? 'said' : JSON.stringify(s); }).toBe('said');
+      last = (await said()).first;
+    }
+    const drawn = (await state(page)).drawn;
+    await scroller(page).evaluate((el) => el.scrollBy(0, 300)); // a wheel's worth, still within the drawn blocks
+    await expect.poll(async () => (await said()).first).toBeGreaterThan(last);
+    expect((await state(page)).drawn).toBe(drawn); // nothing was drawn for it
   });
 
   test('with the filter panel open (taller rows), Control+End draws the last block alone and says the last rows; the scroll stays within what a browser lays out', async ({ page }) => {

@@ -681,7 +681,10 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   of the page ("300,000 rows. Rows 4,001 to 4,040 of 300,000."), and says
   them again when Page Up, Page Down, Home or End has scrolled the frame
   (GRID-94a) once the rows are drawn; the pagination's page text shows the
-  same sentence and follows the scroll. In grid mode a move to a row whose
+  same sentence and follows the scroll, also a scroll that stays within
+  the drawn blocks and draws nothing, such as a second Page Down in grid
+  mode (through alpha.15 it stayed behind then).
+  In grid mode a move to a row whose
   block has not arrived (Control+End, a Page key, an Arrow past the cache)
   fetches the block, draws it and then focuses the cell; the tab stop
   stays where it was meanwhile. A block the server fails is not silent
