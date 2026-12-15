@@ -155,6 +155,24 @@ test.describe('enhanced', () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test('End and Page Up from the scroller: the status says the same rows as the page text, and the text never blanks while a block loads', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 }); // a frame where one row more fits when the pagination line collapses
+    await page.goto('/table/?source=server&n=300000&windowing=src&frame=1');
+    await ready(page);
+    await scroller(page).evaluate((el) => { window.__blank = 0; const p = document.querySelector('.a11y-table__page'); new MutationObserver(() => { if (!p.textContent) window.__blank++; }).observe(p, { childList: true, characterData: true, subtree: true }); el.focus(); });
+    const same = async () => { const text = await pageText(page).textContent(); return { text, status: await status(page).textContent() }; };
+    await page.keyboard.press('End');
+    await expect(status(page)).toHaveText(/^Rows 299,9\d\d to 300,000 of 300,000\.$/);
+    let s = await same(); expect(s.status).toBe(s.text + '.');
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('PageUp');
+      await expect(status(page)).not.toHaveText(s.status);
+      s = await same(); expect(s.status).toBe(s.text + '.');
+    }
+    expect(await page.evaluate(() => window.__blank)).toBe(0);
+    expect(await violations(page)).toEqual([]);
+  });
+
   test('grid mode: every Page Down, and a short scroll that stays within the drawn blocks, says the rows on screen', async ({ page }) => {
     await page.goto('/grid/?source=server&n=300000&windowing=src&frame=1');
     await ready(page);
