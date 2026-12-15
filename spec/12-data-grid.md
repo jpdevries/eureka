@@ -646,9 +646,16 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   rows' scroller (the frame's, else the page's) without moving what is on
   screen. In grid mode a move to a row that is not drawn (Control+End,
   Page Down, an Arrow past the window) draws its block first and then
-  focuses it, so the tab stop is always a real cell. A view with no more
-  rows than the threshold, and the Level 0 page, are never windowed; the
-  element trims a server-rendered page at hydration.
+  focuses it, so the tab stop is always a real cell. The drawn ranges and
+  the spacers are in the result's order: each gap's spacer sits right
+  before the range it leads to, so when the current cell's block and the
+  blocks in view are apart `tbody` reads rows, spacer, rows, spacer, and
+  the rows at the top of the frame are the ones the scroll position
+  names (through 3.0.0-alpha.13 every spacer was drawn above every row,
+  so the two ranges met with the gap above both, rows showed in the wrong
+  place and with `windowing="src"` the window stuck after Control+End). A
+  view with no more rows than the threshold, and the Level 0 page, are
+  never windowed; the element trims a server-rendered page at hydration.
 - **GRID-69a** With `windowing="src"` and `src` (and no rows block), the
   element shows the query's whole result as one continuous scroll instead
   of a page of it: the view it draws stands for every visible row (the
@@ -683,8 +690,10 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   them again; the message leaves when the window no longer wants that
   block or its rows arrive, and comes back when the block is wanted again.
   The row count the scroll can stand for is bounded by the browser's
-  layout size (about 16.7 million CSS pixels of rows in Chromium); Left
-  Arrow to a group row outside the cache is not made.
+  layout size (about 16.7 million device pixels of rows in Chromium:
+  half as many CSS pixels on a 2× display, where the scroll stops short
+  of the last rows of 300,000 at 34 pixels each while Control+End still
+  focuses them); Left Arrow to a group row outside the cache is not made.
 
 ## 8. Grid mode
 
@@ -814,7 +823,12 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   the distance the focus moved, so the current row keeps its place on
   screen and the rows under it are the next page (the ARIA grid pattern's
   Page Down); in rows mode it does so from a row's control too, as Up and
-  Down Arrow do, and Home, End and Control+Home/End move as before.
+  Down Arrow do, and Home, End and Control+Home/End move as before, but
+  for this: in the frame Control+Home, and a Page Up that lands on the
+  header row, also scroll the frame to its top, so the first rows are
+  under the header (the header is stuck to the frame's top, so focusing
+  it alone would leave the last rows on screen; through 3.0.0-alpha.13 it
+  did).
   Outside the frame the page scrolls and the browser pages it; a Page key
   then moves `page-step` rows (default 10) and the browser brings the
   focused cell or row into view, as before. Through 3.0.0-alpha.10 the

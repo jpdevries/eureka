@@ -723,7 +723,10 @@ page, and moving it never moves what is on screen: the first visible row stays w
 
 What assistive technology sees does not shrink: the table carries `aria-rowcount` and every drawn row
 `aria-rowindex`, the caption counts every row, and grid mode moves over rows that are not drawn: Control+End,
-Page Down or an Arrow past the window draw the target's block first and then focus it. Sorting, filtering and
+Page Down or an Arrow past the window draw the target's block first and then focus it, and in the frame Control+Home
+(or a Page Up that lands on the header) scrolls back to the top so the first rows are under the stuck header. The
+current cell's block stays drawn while the user scrolls away from it; the DOM then holds that block, a spacer for the
+gap, the blocks in view and a last spacer, in that order, so the rows read in the result's order. Sorting, filtering and
 grouping work as before (a group row and the rows inside it window alike). Find in page only searches drawn rows;
 the filter searches all of them. The no-JS page is never windowed, so the server still renders the whole page of rows
 and the element trims it at hydration. Pages with fewer rows than the threshold, and every paged view under it, are
@@ -761,8 +764,9 @@ block, draws it and then focuses the cell. A block the server fails to answer is
 rows it stands for ("Couldn't load rows 401 to 600. Try again.") and Try again asks for them; the message leaves when
 the window no longer wants that block or its rows come, and returns when the block is wanted again. The server
 needs nothing new: the same endpoint answers `page=21&size=200`; `facets=1` travels with the first fetch of each
-query alone. Two limits: a browser lays out about 16.7 million CSS pixels of rows (Chromium), so at 34 pixels a row
-the scroll stands for about 490,000 rows; and Left Arrow from a row to a group row outside the cache is not made.
+query alone. Two limits: a browser lays out about 16.7 million device pixels of rows (Chromium), so at 34 pixels a
+row the scroll stands for about 490,000 rows on a 1× display and half that on a 2× one (Control+End still focuses the
+last row, but the scroll cannot show it); and Left Arrow from a row to a group row outside the cache is not made.
 
 The demo's "One continuous scroll over a server dataset" links show 300,000 rows this way, in the frame and on the
 page, starting at page 50, and with a block that fails (`fail=p3`).

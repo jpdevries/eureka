@@ -61,6 +61,63 @@ test.describe('enhanced', () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test('two ranges apart (the current cell\'s block and the blocks in view): each gap\'s spacer sits before the range it leads to, and the rows read in order', async ({ page }) => {
+    await page.goto('/grid/?n=10000&size=all&windowing=1&frame=1');
+    await ready(page);
+    await page.locator('tbody td').first().click();
+    expect(await cellPos(page)).toBe('td 2 c0');
+    const scroller = page.locator('.a11y-table__scroll');
+    const height = await page.locator('tbody tr[data-id]').first().evaluate((tr) => tr.getBoundingClientRect().height);
+    // the order of tbody: a drawn row's index, S for a spacer
+    const order = () => page.evaluate(() => [...document.querySelectorAll('tbody tr')].map((tr) => tr.classList.contains('a11y-table__spacer') ? 'S' : Number(tr.getAttribute('aria-rowindex'))));
+    // the row at the top of the frame, under the stuck header
+    const atTop = () => page.evaluate(() => {
+      const s = document.querySelector('.a11y-table__scroll'), head = s.getBoundingClientRect().top + s.querySelector('thead').offsetHeight;
+      return Number([...s.querySelectorAll('tbody tr[data-id]')].find((tr) => tr.getBoundingClientRect().bottom > head)?.getAttribute('aria-rowindex'));
+    });
+    await scroller.evaluate((el, top) => { el.scrollTop = top; }, 500 * height); // wheel away from the current cell, whose block stays drawn
+    await expect.poll(async () => (await order()).filter((x) => x === 'S').length).toBe(2); // the gap between the two ranges, and the rest
+    let o = await order();
+    expect(o[0]).toBe(2); // block 0 has no gap before it
+    for (let i = 1; i < o.length; i++) {
+      if (o[i] === 'S' || o[i - 1] === 'S') continue;
+      expect(o[i]).toBe(o[i - 1] + 1); // rows next to each other are consecutive: a spacer stands between any two that are not
+    }
+    expect(o.filter((x) => x !== 'S')).toEqual([...o.filter((x) => x !== 'S')].sort((a, b) => a - b)); // and the order is the result's
+    expect(o.indexOf('S')).toBeGreaterThan(40); // the first spacer is after block 0's rows, not above them
+    expect(await atTop()).toBeGreaterThan(480); expect(await atTop()).toBeLessThan(530);
+    await scroller.evaluate((el, top) => { el.scrollTop = top; }, 460 * height); // back up a little: the rows at the top are the ones that belong there
+    await expect.poll(atTop).toBeGreaterThan(440);
+    expect(await atTop()).toBeLessThan(490);
+    o = await order(); expect(o[0]).toBe(2); expect(o.indexOf('S')).toBeGreaterThan(40);
+    expect(await cellPos(page)).toBe('td 2 c0'); // the current cell stayed
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('Control+Home, and a Page Up that lands on the header, scroll the frame to the top so the first rows are under the stuck header', async ({ page }) => {
+    await page.goto('/grid/?n=5000&size=all&windowing=1&frame=1&step=100');
+    await ready(page);
+    const scroller = page.locator('.a11y-table__scroll');
+    const top = () => scroller.evaluate((el) => el.scrollTop);
+    await page.locator('tbody td').first().focus();
+    await page.keyboard.press('Control+End');
+    expect(await cellPos(page)).toMatch(/^td 5001 c\d+$/);
+    expect(await top()).toBeGreaterThan(1000);
+    await page.keyboard.press('Control+Home');
+    expect(await cellPos(page)).toBe('th head c0');
+    expect(await top()).toBe(0); // not left at the end under a focused header
+    await expect.poll(async () => (await state(page)).first).toBe(2);
+    await page.keyboard.press('ArrowDown');
+    for (let i = 0; i < 2; i++) await page.keyboard.press('PageDown');
+    expect(await cellPos(page)).toBe('td 202 c0');
+    expect(await top()).toBeGreaterThan(0);
+    for (let i = 0; i < 2; i++) await page.keyboard.press('PageUp');
+    expect(await cellPos(page)).toBe('td 2 c0');
+    await page.keyboard.press('PageUp'); // past the first row: the header, and the frame at its top
+    expect(await cellPos(page)).toBe('th head c0');
+    expect(await top()).toBe(0);
+  });
+
   test('grouped and expanded: group rows and their children window alike, and Left Arrow finds a parent that is not drawn', async ({ page }) => {
     await page.goto('/grid/?n=5000&size=all&windowing=1&frame=1&g=country&x=%2A');
     await ready(page);
