@@ -1,5 +1,13 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.10
+
+### Minor Changes
+
+- [#198](https://github.com/jpdevries/eureka/pull/198) [`af0af95`](https://github.com/jpdevries/eureka/commit/af0af95d07dfd61b2a1def8dc2063295e95a1541) Thanks [@jpdevries](https://github.com/jpdevries)! - data-grid: `actions="focus"` turns the hover trigger for row actions off on a device with a fine pointer that hovers (the keyboard and a right click still reach them; a touch screen keeps the tap), the row carries `data-focus="keyboard"` in rows mode and `data-menu-from` while its menu is open, and a focus move that cannot land falls back to the row, cell or toolbar instead of the body (GRID-56e)
+
+- [#199](https://github.com/jpdevries/eureka/pull/199) [`adede89`](https://github.com/jpdevries/eureka/commit/adede8920e810f1b3498af9046f207833ca5e5a0) Thanks [@jpdevries](https://github.com/jpdevries)! - data-grid: `renderFilterForm`'s `placeholder` takes `{ examples, maxLength }` to join more of the hint's examples (`status:active amount:12..988`), and `searchPlaceholder` builds the same text for a host's own box (GRID-36)
+
 ## 3.0.0-alpha.9
 
 ### Minor Changes
