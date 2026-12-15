@@ -165,8 +165,10 @@ test.describe('enhanced', () => {
     await expect(status(page)).toHaveText(/^Rows 299,9\d\d to 300,000 of 300,000\.$/);
     let s = await same(); expect(s.status).toBe(s.text + '.');
     for (let i = 0; i < 2; i++) {
+      const was = s.status;
       await page.keyboard.press('PageUp');
-      await expect(status(page)).not.toHaveText(s.status);
+      // the region is cleared and the new sentence written on the next frame: wait for the sentence, not for the old one to go
+      await expect.poll(async () => { const now = await status(page).textContent(); return now && now !== was ? now : null; }).toMatch(/^Rows .+\.$/);
       s = await same(); expect(s.status).toBe(s.text + '.');
     }
     expect(await page.evaluate(() => window.__blank)).toBe(0);
