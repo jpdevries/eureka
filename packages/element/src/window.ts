@@ -307,7 +307,7 @@ function clientView(body: HTMLElement): { top: number; bottom: number } {
 }
 
 /** The nearest ancestor that scrolls the listing, or null for the page. */
-function scrollerOf(el: HTMLElement): HTMLElement | null {
+export function scrollerOf(el: HTMLElement): HTMLElement | null {
   for (let e: HTMLElement | null = el; e; e = e.parentElement) {
     if (e === document.body || e === document.documentElement) return null;
     if (/(auto|scroll)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight) return e;

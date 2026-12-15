@@ -380,6 +380,7 @@ export class A11yTable extends HTMLElement {
     // row actions (GRID-56a): every actions cell gets its toolbar and menu button; the keys, the menu and the primary action are wired once
     for (const tr of this.#tbody.querySelectorAll<HTMLTableRowElement>('tr[data-id]:not([data-group])')) this.#paintActions(tr);
     this.#table.addEventListener('keydown', this.#onActionKeys);
+    this.addEventListener('keydown', this.#onPageKeys); // after the table's own key handlers (GRID-94a)
     this.#table.addEventListener('focusout', this.#onFocusLost);
     this.#table.addEventListener('dblclick', this.#onDblclick);
     this.#table.addEventListener('contextmenu', this.#onContextMenu);
@@ -870,14 +871,67 @@ export class A11yTable extends HTMLElement {
     if (current) current.tabIndex = 0;
   }
 
-  #moveTo(row: number, col: number, focus = true): void {
+  /** Make a cell current and focus it (`focus` false: the tab stop alone; focus options: focused that way, say without scrolling). Returns the cell. */
+  #moveTo(row: number, col: number, focus: boolean | FocusOptions = true): HTMLTableCellElement | null {
     row = Math.max(0, Math.min(row, this.#rowCount() - 1));
     const node = this.#ensureDrawn(row);
     col = Math.max(0, Math.min(col, (node?.cells.length ?? 1) - 1));
     this.#cur = { row, col };
     this.#settleCurrentCell();
-    if (focus) node?.cells[col]?.focus();
+    const cell = node?.cells[col] ?? null;
+    if (focus) cell?.focus(typeof focus === 'object' ? focus : undefined);
+    return cell;
   }
+  /** The rows' own scroller while it is what scrolls them (the frame, GRID-94), else null: then the page scrolls them and the browser's keys page it. */
+  #ownScroller(): HTMLElement | null {
+    const s = this.#scroller;
+    return s && /(auto|scroll)/.test(getComputedStyle(s).overflowY) && s.scrollHeight > s.clientHeight ? s : null;
+  }
+  /** One page of the rows' own scroller: its height under the stuck header row. */
+  #pageHeight(s: HTMLElement): number { return Math.max(1, s.clientHeight - (this.#table.tHead?.offsetHeight ?? 0)); }
+  /** Rows per Page Up and Page Down (GRID-72, GRID-94a): `page-step` when set, else the rows of `tr`'s height that fit one page of the rows' own scroller, else 10. */
+  #pageStep(tr: HTMLTableRowElement): number {
+    const set = Number(this.getAttribute('page-step'));
+    if (set >= 1) return Math.floor(set);
+    const s = this.#ownScroller();
+    return s ? Math.max(1, Math.floor(this.#pageHeight(s) / Math.max(1, tr.getBoundingClientRect().height))) : 10;
+  }
+  /**
+   * A Page Up or Page Down move (GRID-94a). `move` focuses the cell or row a page away, with the focus options it is given, and
+   * returns what it focused. In the rows' own scroller the move is made without scrolling and the scroller is then moved the
+   * distance the focus moved, so the current row keeps its place on screen and the rows under it are the next page (the ARIA
+   * grid pattern's Page Down); outside it the browser brings the focused cell or row into view, as for any move.
+   */
+  #page(from: HTMLTableRowElement, move: (o?: FocusOptions) => HTMLElement | null | undefined): void {
+    const s = this.#ownScroller();
+    if (!s) { move(); return; }
+    const top = from.getBoundingClientRect().top;
+    const tr = move({ preventScroll: true })?.closest('tr');
+    if (!tr) return;
+    s.scrollTop += tr.getBoundingClientRect().top - top;
+    tr.scrollIntoView({ block: 'nearest' }); // a row that was off screen before the move is at least brought on
+  }
+  /**
+   * Page Up, Page Down, Home and End from anywhere in the element page the rows' own scroller (the frame, GRID-94a): from the
+   * head's filter, the foot's pagination, a header's sort button or a row's link they scroll the rows by a page and to the ends,
+   * as outside the frame they scroll the page. Left alone: a key a grid or rows move took, a text field's or a select's own use
+   * of Home and End and a select's or a textarea's of the Page keys, the actions menu, and a part that scrolls on its own (the
+   * panel's head), which the browser pages.
+   */
+  #onPageKeys = (e: KeyboardEvent): void => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const paging = e.key === 'PageUp' || e.key === 'PageDown';
+    if (!paging && e.key !== 'Home' && e.key !== 'End') return;
+    const s = this.#ownScroller();
+    if (!s) return;
+    const target = e.target as HTMLElement;
+    if (target.matches(paging ? 'select, textarea, [contenteditable=""], [contenteditable="true"]' : TEXT_FIELD) || target.closest('[role="menu"]')) return;
+    for (let el: HTMLElement | null = target; el && el !== this; el = el.parentElement) if (el !== s && /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) return;
+    e.preventDefault();
+    if (e.key === 'Home') s.scrollTop = 0;
+    else if (e.key === 'End') s.scrollTop = s.scrollHeight;
+    else s.scrollBy({ top: (e.key === 'PageDown' ? 1 : -1) * this.#pageHeight(s) });
+  };
   /** Into the detail row under a row (GRID-59); false when there is none shown. The column is remembered for the way back up. */
   #moveToDetail(row: number): boolean {
     const d = this.#detailAt(row); if (!d) return false;
@@ -915,9 +969,9 @@ export class A11yTable extends HTMLElement {
     if (!cell) return;
     const inWidget = target !== cell; // focus is inside the cell's content (a sort button, a group toggle)
     const { row, col } = this.#cur;
-    const step = Math.max(1, Number(this.getAttribute('page-step')) || 10);
     const ctrl = e.ctrlKey || e.metaKey;
     const tr = cell.parentElement as HTMLTableRowElement;
+    const step = this.#pageStep(tr);
     const group = tr.hasAttribute('data-group') ? tr.dataset.id! : null;
     const expanded = tr.dataset.expanded === 'true';
     const first = this.#first; // the group toggle's cell; a selection cell sits before it
@@ -929,8 +983,8 @@ export class A11yTable extends HTMLElement {
         case 'ArrowDown': this.#moveTo(row + 1, col); break;
         case 'Home': ctrl ? this.#moveTo(0, 0) : this.#moveTo(row, 0); break;
         case 'End': ctrl ? this.#moveTo(this.#rowCount() - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
-        case 'PageDown': this.#moveTo(row + step, col); break;
-        case 'PageUp': this.#moveTo(row - step, col); break;
+        case 'PageDown': this.#page(tr, (o) => this.#moveTo(row + step, col, o ?? true)); break;
+        case 'PageUp': this.#page(tr, (o) => this.#moveTo(row - step, col, o ?? true)); break;
         case 'Enter': { const w = cell.querySelector<HTMLElement>(INTERACTIVE); if (w) this.#focusIn(w, tr); else handled = false; break; }
         default: handled = false;
       }
@@ -953,8 +1007,8 @@ export class A11yTable extends HTMLElement {
       case 'ArrowUp': if (tr.dataset.detailOf || row < 2 || !this.#moveToDetail(row - 1)) this.#moveTo(row - 1, col); break;
       case 'Home': ctrl ? this.#moveTo(0, 0) : this.#moveTo(row, 0); break;
       case 'End': ctrl ? this.#moveTo(this.#rowCount() - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
-      case 'PageDown': this.#moveTo(row + step, col); break;
-      case 'PageUp': this.#moveTo(row - step, col); break;
+      case 'PageDown': this.#page(tr, (o) => this.#moveTo(row + step, col, o ?? true)); break;
+      case 'PageUp': this.#page(tr, (o) => this.#moveTo(row - step, col, o ?? true)); break;
       case 'Enter': case 'F2': {
         if (inWidget) { handled = false; break; }
         // one button is pressed; a link, or the first of several controls, is focused (Enter again follows or presses it)
@@ -1296,15 +1350,15 @@ export class A11yTable extends HTMLElement {
     if (!onRow && !control) return;
     tr.dataset.focus = 'keyboard'; // the keys are in use: the actions line is drawn before the controls are counted
     const rows = this.#rowTargets(), at = rows.indexOf(tr);
-    const step = Math.max(1, Number(this.getAttribute('page-step')) || 10);
-    const go = (i: number) => { const next = rows[Math.max(0, Math.min(i, rows.length - 1))]; if (next) { next.dataset.focus = 'keyboard'; next.focus(); e.preventDefault(); } };
+    const step = this.#pageStep(tr);
+    const go = (i: number, o?: FocusOptions) => { const next = rows[Math.max(0, Math.min(i, rows.length - 1))]; if (next) { next.dataset.focus = 'keyboard'; next.focus(o); e.preventDefault(); } return next; };
     const controls = [...tr.querySelectorAll<HTMLElement>(ROW_CONTROLS)].filter((c) => c.offsetParent !== null || c === control); // the hidden actions line is drawn once the row has focus
     const group = tr.hasAttribute('data-group') ? tr.dataset.id! : null;
     switch (e.key) {
       case 'ArrowDown': go(at + 1); return;
       case 'ArrowUp': go(at - 1); return;
-      case 'PageDown': if (onRow) go(at + step); return;
-      case 'PageUp': if (onRow) go(at - step); return;
+      case 'PageDown': this.#page(tr, (o) => go(at + step, o)); return; // from a control too, as Up and Down (GRID-94a)
+      case 'PageUp': this.#page(tr, (o) => go(at - step, o)); return;
       case 'Home': if (onRow) go(0); else if (controls[0]) { this.#focusIn(controls[0], tr); e.preventDefault(); } return;
       case 'End': if (onRow) go(rows.length - 1); else if (controls.length) { this.#focusIn(controls[controls.length - 1]!, tr); e.preventDefault(); } return;
       case 'ArrowRight': {

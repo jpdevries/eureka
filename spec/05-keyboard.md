@@ -53,7 +53,7 @@ around it.
 
 - **KEY-B1** The listing rows form one tab stop with a roving tabindex
   (02 HTML-63). ArrowDown/ArrowUp move between rows, Home/End to the
-  first/last row. Moving focus to a row updates the focused item in
+  first/last row, PageDown/PageUp by a page (KEY-B1b). Moving focus to a row updates the focused item in
   state (and therefore the path bar and the Choose button). This is the
   WAI-ARIA grid pattern, so the listing is exposed as a grid at Level 1+
   (HTML-60) and carries a one-sentence description of these keys. v2 gave
@@ -79,6 +79,25 @@ around it.
   the top of the next, in grid ArrowDown moved sideways, and
   ArrowLeft/ArrowRight did nothing (found in VQA, multiple choice in
   masonry).
+- **KEY-B1b** PageDown and PageUp (KEY-25a/26a) on a row move focus by one
+  page of the listing's scroller: the lines of the focused row's pitch that
+  fit it, times the items on the focused row's line (one in table and
+  list), and the listing scrolls the distance the focus moved, so the
+  focused item keeps its place on screen and what was under it is the next
+  page (the ARIA grid pattern's Page keys). At the first or last item
+  nothing moves; in a windowed listing (10 PERF-12c) the target's block is
+  rendered first. From the rest of the instance (the toolbar, the filter,
+  the heading) PageUp, PageDown, Home and End page the listing body while
+  it scrolls on its own (04 LAY-12), by a page and to its ends, as the same
+  keys page a page: in the wide frame the page does not scroll, so without
+  this a keyboard user had no way to page the listing from outside it. A
+  text field's or a select's own use of Home and End (and a select's of the
+  Page keys), a part that scrolls on its own (the tree) and every key while
+  the page or a host's box around the instance is what scrolls the listing
+  are left to the browser. The shortcuts reference (KEY-A5) lists the two
+  row bindings. Through 3.0.0-alpha.10 the Page keys were the browser's,
+  which in the wide frame paged the listing body only from a focused row
+  or its toolbar, without moving the focus.
 - **KEY-B2** From a focused row, Tab moves into that row's actions
   toolbar (when visible), then out of the listing. The toolbar is a single
   tab stop with a roving tabindex: ArrowLeft/ArrowRight move between its
