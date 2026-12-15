@@ -766,8 +766,10 @@ the window no longer wants that block or its rows come, and returns when the blo
 needs nothing new: the same endpoint answers `page=21&size=200`; `facets=1` travels with the first fetch of each
 query alone. A browser lays out only so many pixels (about 16.7 million in Chromium, and the scroll reaches fewer on a
 2× display), so past 4 million pixels of rows the window scales its spacers down together: the scroll still stands for
-every row and lands on the right block, a wheel tick or a thumb drag just moves more rows. One limit remains: Left
-Arrow from a row to a group row outside the cache is not made.
+every row and lands on the right block, a wheel tick or a thumb drag just moves more rows. In that zone a block let
+go above the rows on screen leaves a spacer shorter than its rows were, so the scroll offset steps back by that much
+(a fraction of a pixel of the thumb) while the rows on screen stay put. One limit remains: Left Arrow from a row to a
+group row outside the cache is not made.
 
 The demo's "One continuous scroll over a server dataset" links show 300,000 rows this way, in the frame and on the
 page, starting at page 50, and with a block that fails (`fail=p3`).

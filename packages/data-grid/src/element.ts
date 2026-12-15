@@ -907,7 +907,15 @@ export class A11yTable extends HTMLElement {
       this.#winFrame = 0;
       if (!this.#view || !this.#window?.active || this.#winReplans > 8) return;
       if (force || this.#window.stale()) { this.#winReplans++; this.#render(this.#view, false, true); }
-      else if (this.#rangeWanted) { const v = this.#window.visible(); if (v) { this.#rangeWanted = false; this.#announce(rowsText([v[0] + 1, v[1] + 1], this.#view.visible) + '.'); } }
+      else if (this.#source instanceof BlockSource) {
+        // a scroll that stayed within the drawn blocks draws nothing, but the page text still says the rows on screen now (GRID-69a)
+        const v = this.#window.visible();
+        if (v) {
+          const text = rowsText([v[0] + 1, v[1] + 1], this.#view.visible);
+          if (this.#pageText && this.#pageText.textContent !== text) this.#pageText.textContent = text;
+          if (this.#rangeWanted) { this.#rangeWanted = false; this.#announce(text + '.'); }
+        }
+      }
     });
   }
 
