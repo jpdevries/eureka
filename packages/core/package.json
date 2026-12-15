@@ -1,6 +1,6 @@
 {
   "name": "@mrktps/eureka-core",
-  "version": "3.0.0-alpha.7",
+  "version": "3.0.0-alpha.8",
   "description": "Framework-free core of the Eureka media browser: store, API client, worker engine, formatting, keymap, i18n",
   "keywords": [
     "eureka",
