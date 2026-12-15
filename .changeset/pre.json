@@ -38,6 +38,7 @@
     "data-grid-search-syntax",
     "data-grid-selection",
     "data-grid-spec",
+    "data-grid-src-window",
     "data-grid-theming-tokens",
     "data-grid-update-row",
     "data-grid-windowing",

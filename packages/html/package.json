@@ -1,6 +1,6 @@
 {
   "name": "@mrktps/eureka-html",
-  "version": "3.0.0-alpha.12",
+  "version": "3.0.0-alpha.13",
   "description": "HTML layer of the Eureka media browser: pure functions from state to markup, for the server (Level 0) and the element",
   "keywords": [
     "eureka",
@@ -56,6 +56,6 @@
     "test": "vitest run --root ../.."
   },
   "dependencies": {
-    "@mrktps/eureka-core": "3.0.0-alpha.12"
+    "@mrktps/eureka-core": "3.0.0-alpha.13"
   }
 }
