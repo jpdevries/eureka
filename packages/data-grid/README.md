@@ -331,7 +331,10 @@ description) says this in a sentence whose examples are built from the grid's ow
 value, a number column's range, a date column's year. `renderFilterForm`'s `hint` option replaces the sentence
 with your own or, as `false`, leaves it out; style the paragraph as the page needs. The box's `placeholder` is the
 first of those examples, a literal query that works as typed (`status:active`, never "e.g. …"); the `placeholder`
-option sets your own or, as `false`, leaves it out. The facet controls write their own
+option sets your own or, as `false`, leaves it out, and `{ examples: 2 }` joins the first two (`status:active
+amount:12..988`, showing that terms combine) while the text stays within `maxLength` (default 32; the first example
+is always taken). `searchPlaceholder(examples, options)` builds the same text from `searchExamples(columns, facets,
+rows)` for a box you render yourself. The facet controls write their own
 `f.<column>` parameters and combine with the search by AND.
 
 ## Grouping and facets

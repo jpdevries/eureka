@@ -238,7 +238,9 @@ attributes listed here, which are the contract.
   by a hint stating the syntax, `.a11y-table__hint`, whose examples name
   only columns the grid has. Its `placeholder`, when it has one, is a
   literal query that works as typed (no "e.g."): by default the hint's
-  first example; the host's `placeholder` option sets or removes it.
+  first example; the host's `placeholder` option sets or removes it, or
+  joins more of the examples (`{ examples: 2, maxLength: 32 }`: in the
+  hint's order while the text fits, the first always).
 - **GRID-35** A `range` filter on a `datetime` column reads each bound as
   an ISO instant when it carries an offset, else as wall-clock time in the
   column's zone (`2026-03-01T23:30`); a date alone as the upper bound
