@@ -1,5 +1,13 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.9
+
+### Minor Changes
+
+- [#195](https://github.com/jpdevries/eureka/pull/195) [`39d8fd4`](https://github.com/jpdevries/eureka/commit/39d8fd43cca5b369410bff376b8b516785cf9a9c) Thanks [@jpdevries](https://github.com/jpdevries)! - data-grid: a failed `src` view is no longer silent (GRID-96). When the source answers an error, the table keeps the view it shows (`aria-sort`, the URL and the controls go back to it), the status region announces "Couldn't load the sorted view. Try again." and a visible message with a Try again button is drawn after it; a failed first fetch says "Couldn't load the table." and leaves the server's rows in place. In the frame, a change of sort, filter, grouping, page or page size scrolls the table back to the top, keeping focus where the change was made (GRID-94). The vanilla engine sorts a `date` or `datetime` column on epochs computed once per row and memoised, not a `Date` parsed per comparison, so a datetime sort at 300k rows costs about what a text sort does; `sortRows` and `temporalEpoch` are exported from the engine module. The demo's `fail` knob (`?source=server&fail=sort`, `fail=1`) makes `/rows.json` answer 500.
+
+- [#196](https://github.com/jpdevries/eureka/pull/196) [`083dc30`](https://github.com/jpdevries/eureka/commit/083dc305e9c494dee3fa35d9ea2e97a931b473bc) Thanks [@jpdevries](https://github.com/jpdevries)! - data-grid: a `pageSizes` option on `renderPagination` (`{ pageSizes: [10, 20, 50, 0] }`, 0 for All) and a `page-sizes` attribute on the element (`10,20,50,all`) set the "Rows per page" options; the current size is always among them, so a URL size outside the list is still what the select says (GRID-23, GRID-67). A `placeholder` option on `renderFilterForm` sets the filter box's placeholder: by default the hint's first example from the grid's own columns, a literal query that works as typed; `false` leaves it out (GRID-36). `pageSizeOptions` and `parsePageSizes` are exported from the data module.
+
 ## 3.0.0-alpha.8
 
 ### Minor Changes
