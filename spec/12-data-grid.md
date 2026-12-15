@@ -689,11 +689,26 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   for ("Couldn't load rows 401 to 600. Try again.") and its button asks for
   them again; the message leaves when the window no longer wants that
   block or its rows arrive, and comes back when the block is wanted again.
-  The row count the scroll can stand for is bounded by the browser's
-  layout size (about 16.7 million device pixels of rows in Chromium:
-  half as many CSS pixels on a 2× display, where the scroll stops short
-  of the last rows of 300,000 at 34 pixels each while Control+End still
-  focuses them); Left Arrow to a group row outside the cache is not made.
+  The rows' scroll height is kept within what a browser lays out (about
+  16.7 million pixels in Chromium, less again for what the scroll can
+  reach on a 2× display): past 4 million CSS pixels the window scales
+  every spacer down by the same factor, so the scroll still stands for
+  every row, a pixel of spacer for more than a pixel of rows (a wheel
+  tick or a thumb drag moves more rows), while the drawn rows keep their
+  height; the window places the scroll among the rows through the drawn
+  rows and the spacers between them, so the blocks it draws are the ones
+  at the scroll position whatever the scale, and a draw while a spacer
+  fills the view keeps the scroll at the row it named (at the end, the
+  end), though the drawn blocks it lets go or takes on change the scroll
+  height (through 3.0.0-alpha.14 the
+  spacers were never scaled, so a result taller than the browser's
+  limit, say 300,000 rows that wrap beside an open filter panel, had its
+  scroll cut short: Control+End drew a stray block at the cut and the
+  status named it). A move of the current cell tells the window at once
+  that the block it pinned for the cell moved with it, so the blocks
+  kept for the old place are let go and the status says the rows on
+  screen (through alpha.14 they stayed until a later scroll). Left Arrow
+  to a group row outside the cache is not made.
 
 ## 8. Grid mode
 

@@ -1044,6 +1044,12 @@ export class A11yTable extends HTMLElement {
     col = Math.max(0, Math.min(col, (node?.cells.length ?? 1) - 1));
     this.#cur = { row, col };
     this.#settleCurrentCell();
+    if (this.#window?.active) {
+      // the window pins the current cell's block: the plan it holds pinned the cell before the move, so the blocks it kept
+      // for that cell stay drawn, and the rows on screen are said for the old place, until the plan is told the pin moved
+      this.#window.repin(row > 0 ? [row - 1] : []);
+      this.#winReplans = 0; this.#queueWindow();
+    }
     const cell = node?.cells[col] ?? null;
     if (focus) cell?.focus(typeof focus === 'object' ? focus : undefined);
     return cell;

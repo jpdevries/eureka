@@ -764,9 +764,10 @@ block, draws it and then focuses the cell. A block the server fails to answer is
 rows it stands for ("Couldn't load rows 401 to 600. Try again.") and Try again asks for them; the message leaves when
 the window no longer wants that block or its rows come, and returns when the block is wanted again. The server
 needs nothing new: the same endpoint answers `page=21&size=200`; `facets=1` travels with the first fetch of each
-query alone. Two limits: a browser lays out about 16.7 million device pixels of rows (Chromium), so at 34 pixels a
-row the scroll stands for about 490,000 rows on a 1× display and half that on a 2× one (Control+End still focuses the
-last row, but the scroll cannot show it); and Left Arrow from a row to a group row outside the cache is not made.
+query alone. A browser lays out only so many pixels (about 16.7 million in Chromium, and the scroll reaches fewer on a
+2× display), so past 4 million pixels of rows the window scales its spacers down together: the scroll still stands for
+every row and lands on the right block, a wheel tick or a thumb drag just moves more rows. One limit remains: Left
+Arrow from a row to a group row outside the cache is not made.
 
 The demo's "One continuous scroll over a server dataset" links show 300,000 rows this way, in the frame and on the
 page, starting at page 50, and with a block that fails (`fail=p3`).
