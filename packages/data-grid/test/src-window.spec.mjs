@@ -15,9 +15,24 @@ const cellPos = (page) => page.evaluate(() => { const a = document.activeElement
 const requests = (page) => { const seen = []; page.on('request', (r) => { if (r.url().includes('/rows.json')) seen.push(new URL(r.url()).searchParams); }); return seen; };
 const pageText = (page) => page.locator('.a11y-table__page');
 const scroller = (page) => page.locator('.a11y-table__scroll');
-/** The height of one row, read while rows are drawn, so a scroll can aim at a row whose block is not here. */
-const rowHeight = (page) => page.locator('tbody tr[data-id]').first().evaluate((tr) => tr.getBoundingClientRect().height);
-const scrollToRow = (page, row, height) => scroller(page).evaluate((el, top) => { el.scrollTop = top; }, row * height);
+/**
+ * Scroll the frame to where view row `row` (0-based) is: through the drawn rows at their height and the spacers at
+ * their scale, each standing for the rows between the drawn rows around it (past MAX_HEIGHT the spacers are scaled
+ * down, so a row is not at row × height).
+ */
+const scrollToRow = (page, row) => scroller(page).evaluate((el, row) => {
+  const count = Number(el.querySelector('table').getAttribute('aria-rowcount')) - 1;
+  const rows = [...el.querySelector('tbody').rows], origin = rows[0].getBoundingClientRect().top;
+  let prev = 0; // the index after the last drawn row
+  for (let n = 0; n < rows.length; n++) {
+    const tr = rows[n], r = tr.getBoundingClientRect();
+    if (tr.dataset.id) { const i = Number(tr.dataset.index); if (i >= row) { el.scrollTop = r.top - origin; return; } prev = i + 1; continue; }
+    if (!tr.classList.contains('a11y-table__spacer')) continue;
+    const next = rows.slice(n + 1).find((t) => t.dataset.id), to = next ? Number(next.dataset.index) : count;
+    if (row < to) { el.scrollTop = r.top - origin + ((row - prev) / (to - prev)) * r.height; return; }
+  }
+  el.scrollTop = el.scrollHeight;
+}, row);
 const error = (page) => page.locator('.a11y-table__error');
 
 test.describe('enhanced', () => {
@@ -29,6 +44,7 @@ test.describe('enhanced', () => {
     await ready(page);
     let s = await state(page);
     expect(s.rowcount).toBe('300001'); expect(s.first).toBe(2); expect(s.drawn).toBeLessThan(300); expect(s.spacers).toBe(1);
+    expect(await scroller(page).evaluate((el) => el.scrollHeight)).toBeLessThan(4_100_000); // 300,000 rows at 34px are more than a browser lays out: the spacers are scaled down
     await expect(page.locator('caption')).toContainText('(300,000 rows)');
     await expect(pageText(page)).toHaveText(/^Rows 1 to \d\d? of 300,000$/);
     expect(seen).toEqual([]); // the markup's rows are the first view (GRID-62a): nothing is asked for until the scroll wants more
@@ -82,8 +98,7 @@ test.describe('enhanced', () => {
     await page.route('**/rows.json*', (route) => (fail && new URL(route.request().url()).searchParams.get('page') === '3' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"no"}' }) : route.continue()));
     await page.goto('/table/?source=server&n=300000&windowing=src&frame=1');
     await ready(page);
-    const height = await rowHeight(page);
-    await scrollToRow(page, 450, height); // block 3 of 200: rows 401 to 600
+    await scrollToRow(page, 450); // block 3 of 200: rows 401 to 600
     await expect(status(page)).toHaveText("Couldn't load rows 401 to 600. Try again.");
     await expect(error(page)).toHaveText("Couldn't load rows 401 to 600. Try again");
     expect(await page.locator('tbody tr[data-id][aria-rowindex="452"]').count()).toBe(0); // no empty rows: the spacer stands
@@ -102,14 +117,13 @@ test.describe('enhanced', () => {
   test("the demo's fail=p3 knob fails that block alone", async ({ page }) => {
     await page.goto('/table/?source=server&n=300000&windowing=src&frame=1&fail=p3');
     await ready(page);
-    const height = await rowHeight(page);
-    await scrollToRow(page, 450, height);
+    await scrollToRow(page, 450);
     await expect(status(page)).toHaveText("Couldn't load rows 401 to 600. Try again.");
     expect(await page.locator('tbody tr[data-id]').count()).toBe(0); // the spacer stands for the rows that could not load
-    await scrollToRow(page, 1000, height); // other blocks still load; the message goes while the failed block is not wanted, and comes back when it is
+    await scrollToRow(page, 1000); // other blocks still load; the message goes while the failed block is not wanted, and comes back when it is
     await expect(page.locator('tbody tr[data-id][aria-rowindex="1002"]')).toHaveCount(1);
     await expect(error(page)).toHaveCount(0);
-    await scrollToRow(page, 450, height);
+    await scrollToRow(page, 450);
     await expect(error(page)).toHaveText("Couldn't load rows 401 to 600. Try again");
     expect(await page.locator('tbody tr[data-id]').count()).toBe(0);
   });
@@ -124,6 +138,7 @@ test.describe('enhanced', () => {
     let s = await state(page);
     expect(s.last).toBe(300001); expect(s.drawn).toBeLessThan(400);
     await expect(pageText(page)).toHaveText(/^Rows 299,9\d\d to 300,000 of 300,000$/); // the last block is in view, in order (not under the first block's rows)
+    await expect.poll(async () => (await state(page)).first).toBeGreaterThan(299000); // the first block, pinned for the cell before the move, is let go
     expect(await page.evaluate(() => { const rows = [...document.querySelectorAll('tbody tr')]; return rows.findIndex((r) => r.classList.contains('a11y-table__spacer')) < rows.findIndex((r) => r.dataset.id); })).toBe(true); // the gap's spacer is above the rows it leads to
     await page.keyboard.press('Control+Home');
     expect(await cellPos(page)).toBe('th head c0');
@@ -137,6 +152,23 @@ test.describe('enhanced', () => {
     for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowDown');
     expect(await cellPos(page)).toBe('td 347 c0');
     expect(await page.locator('[tabindex="0"]').count()).toBe(1);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('with the filter panel open (taller rows), Control+End draws the last block alone and says the last rows; the scroll stays within what a browser lays out', async ({ page }) => {
+    await page.goto('/grid/?source=server&n=300000&windowing=src&frame=1&layout=panel');
+    await ready(page);
+    expect(await scroller(page).evaluate((el) => el.scrollHeight)).toBeLessThan(4_100_000);
+    await page.locator('tbody td').first().click();
+    await page.keyboard.press('Control+End');
+    await expect.poll(() => cellPos(page)).toMatch(/^td 300001 c\d+$/);
+    await expect(pageText(page)).toHaveText(/^Rows 299,9\d\d to 300,000 of 300,000$/);
+    await expect.poll(async () => (await state(page)).first).toBeGreaterThan(299000); // no stray block at the scroll's old ceiling, and no first block
+    expect((await state(page)).spacers).toBe(1);
+    await scroller(page).evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
+    await expect(pageText(page)).toHaveText(/^Rows 1[2-7]\d,\d{3} to 1[2-7]\d,\d{3} of 300,000$/);
+    await page.keyboard.press('Control+Home');
+    await expect(pageText(page)).toHaveText(/^Rows 1 to \d\d? of 300,000$/);
     expect(await violations(page)).toEqual([]);
   });
 
