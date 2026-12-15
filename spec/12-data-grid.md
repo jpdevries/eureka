@@ -433,7 +433,7 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   however many rows and actions it has. On a row: Down and Up Arrow move
   to the adjacent row (the detail row under a row whose detail is shown
   is a row of its own), Home and End to the first and last, Page Down and
-  Page Up by `page-step`; Right Arrow enters the row's controls (its
+  Page Up by a page (GRID-94a; from a control in the row too); Right Arrow enters the row's controls (its
   checkbox, detail toggle, links, action buttons and menu button, in
   order; on a collapsed group row it expands the group instead, and Left
   Arrow collapses an expanded one); Enter runs the row's primary action
@@ -618,7 +618,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   leaves the grid; Shift+Tab returns to the current cell.
 - **GRID-72** Keys on a cell: the arrow keys move between cells; Home and
   End to the first and last cell of the row, with Control of the grid;
-  Page Up and Page Down move `page-step` rows (default 10); on a group
+  Page Up and Page Down move a page of rows (GRID-94a: `page-step` rows
+  when set, else the rows that fit the frame's scroller, else 10); on a group
   row's toggle cell (its first data cell) Right Arrow expands a collapsed
   group and Left Arrow collapses an expanded one, and on the first data
   cell of a row inside a group, or its selection cell, Left Arrow moves
@@ -716,6 +717,27 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   of the new order, not in the middle of it), while a toggle (a group, a
   detail, the panel) keeps the place; focus stays where the change was
   made, on the header's button under the stuck header row.
+- **GRID-94a** While the frame's scroller is what scrolls the rows (not
+  below the reflow sizes, where the page does), the element pages it with
+  the keys that page a page. Page Up and Page Down from anywhere in the
+  element (the head's filter, the foot's pagination, a header's sort
+  button, a row's link) scroll it by one page, its height under the stuck
+  header row, and Home and End to its start and end; a text field's or a
+  select's own use of Home and End, a select's or a textarea's of the Page
+  keys, the actions menu (GRID-56a) and a part that scrolls on its own (the
+  panel's head, GRID-27) keep the browser's handling. In grid mode and rows
+  mode a Page key moves the current cell or row by the rows that fit one
+  page (`page-step` rows when the attribute is set) and scrolls the rows
+  the distance the focus moved, so the current row keeps its place on
+  screen and the rows under it are the next page (the ARIA grid pattern's
+  Page Down); in rows mode it does so from a row's control too, as Up and
+  Down Arrow do, and Home, End and Control+Home/End move as before.
+  Outside the frame the page scrolls and the browser pages it; a Page key
+  then moves `page-step` rows (default 10) and the browser brings the
+  focused cell or row into view, as before. Through 3.0.0-alpha.10 the
+  Page keys moved ten rows at every size and the browser's paging, which
+  in the frame reached only a focused control inside the scroller, was
+  all there was from the head and the foot.
 - **GRID-95** A selection cell's `<label>` (GRID-58) is at least 24 by 24
   CSS pixels, centred in the cell, so the target is the label and not the
   bare checkbox (WCAG 2.5.8 without the spacing exception). So is a

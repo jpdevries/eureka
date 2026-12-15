@@ -372,6 +372,26 @@ const data = {
       "v2": []
     },
     {
+      "id": "KEY-25a",
+      "action": "pageDown",
+      "scope": "row",
+      "keys": [
+        "PageDown"
+      ],
+      "v2": [],
+      "notes": "A page of items on, the listing scrolling with the focus (KEY-B1b)"
+    },
+    {
+      "id": "KEY-26a",
+      "action": "pageUp",
+      "scope": "row",
+      "keys": [
+        "PageUp"
+      ],
+      "v2": [],
+      "notes": "A page of items back (KEY-B1b)"
+    },
+    {
       "id": "KEY-29",
       "action": "openContextMenu",
       "scope": "row",

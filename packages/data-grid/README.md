@@ -237,12 +237,12 @@ creates the live region itself.
 | `interactive` | Grid mode: `role="grid"` and the key map below. Can be toggled at runtime |
 | `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`). A [selection column](#selecting-rows-for-a-bulk-action) implies both |
-| `page-step` | Rows moved by Page Up and Page Down in grid mode and rows mode (default 10) |
+| `page-step` | Rows moved by Page Up and Page Down in grid mode and rows mode. Unset: in the frame, the rows that fit one page of the scroller; else 10 |
 | `actions` | `focus`: on a device with a mouse (`(hover: hover) and (pointer: fine)`), hovering a row shows neither its toolbar nor, in rows mode, its actions line; the keyboard does, and a right click opens the menu. A touch screen keeps the tap (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
 | `menu-button` | `none`: no ⋯ button after a row's actions. The menu still opens from a right click, Shift+F10 and the Menu key, which the usage note in rows mode names. Can change at runtime (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
 | `rows` | Rows mode: the rows are one tab stop, as the media browser's listing, with each row's actions on a line under it (see [Rows like the media browser's listing](#rows-like-the-media-browsers-listing)). Grid mode (`interactive`) takes precedence while set |
 | `panel` | The filter panel layout: the head beside the table in a start-side column, collapsible with the toggle `renderPanel` renders (see [Filters in a side panel](#filters-in-a-side-panel)). Without the element, `.a11y-table--panel` on the wrapper. Combines with `frame` |
-| `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper |
+| `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper. While the frame scrolls the rows, Page Up, Page Down, Home and End from anywhere in the element (the filter, the pagination, a sort button, a row's link) scroll it as they would scroll the page; a text field keeps its own Home and End |
 | `windowing` | Row windowing (see [Windowing](#windowing)): once a view has more rows than the threshold (the attribute's value, default 300), only blocks of rows near the viewport are in the DOM |
 
 ### Events and properties
@@ -626,7 +626,7 @@ Grid mode (`interactive`) is one tab stop:
 |---|---|
 | Arrow keys | Move between cells |
 | Home, End | First or last cell of the row; with Control, of the grid |
-| Page Up, Page Down | Move `page-step` rows |
+| Page Up, Page Down | Move a page of rows: `page-step` rows when set, else in the frame the rows that fit the scroller (the rows scroll with the focus, so the current row keeps its place on screen), else 10 |
 | Enter, F2, or typing | Edit the cell (`editable` and a `data-editable` column); Enter in a cell with one button presses it, with one link follows it (Shift+Enter focuses it) |
 | Escape | Leave the edit (cancelled) and return to the cell; Enter commits, Tab commits and leaves the grid |
 | Space | Select or deselect the row (`selectable`, or a selection column, whose checkbox follows); on a group row, toggle it |
@@ -645,7 +645,7 @@ Rows mode (`rows`, table mode only) is two tab stops, the current row and one of
 |---|---|
 | Up Arrow, Down Arrow | Move between rows (from a control too); a shown detail row is a row of its own |
 | Home, End | First or last row; on a control, the row's first or last control |
-| Page Up, Page Down | Move `page-step` rows |
+| Page Up, Page Down | Move a page of rows: `page-step` rows when set, else in the frame the rows that fit the scroller (the rows scroll with the focus, so the current row keeps its place on screen), else 10 |
 | Right Arrow | Into the row's controls, then along them (wrapping); on a collapsed group row, expand it |
 | Left Arrow | Back along the controls; on the first, back to the row; on an expanded group row, collapse it |
 | Escape | From a control back to the row |

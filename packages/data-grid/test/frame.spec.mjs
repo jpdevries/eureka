@@ -109,3 +109,82 @@ test('with script: a sort or a filter starts at the top of the frame, focus stay
   await afterView(page, () => page.locator('tbody tr[data-group] button[data-toggle]').nth(5).click());
   expect(Math.abs((await s.evaluate((el) => el.scrollTop)) - before)).toBeLessThan(2);
 });
+
+// GRID-94a: while the frame's scroller scrolls the rows, the keys that page a page page it.
+test('the keys page the scroller: Page Up, Page Down, Home and End from the filter and the pagination; a page of rows in grid mode and rows mode, the current row keeping its place', async ({ page, javaScriptEnabled }) => {
+  test.skip(!javaScriptEnabled, 'the keys are script');
+  const s = scroller(page);
+  const top = () => s.evaluate((el) => el.scrollTop);
+  const pageHeight = () => s.evaluate((el) => el.clientHeight - el.querySelector('thead').offsetHeight);
+  const bodyIndex = (locator) => locator.evaluate((el) => [...el.closest('tbody').querySelectorAll('tr[data-id]')].indexOf(el.closest('tr')));
+  const y = async (locator) => (await locator.boundingBox()).y;
+
+  // table mode: from the head and the foot the keys scroll the rows, as outside the frame they would scroll the page
+  await page.goto('/table/?frame=1&n=1000&size=250');
+  await ready(page);
+  const ph = await pageHeight();
+  await page.getByLabel('Filter rows').focus();
+  await page.keyboard.press('PageDown');
+  expect(await top()).toBe(ph); // one page: the scroller's height under the stuck header row
+  await page.keyboard.press('Home'); // the field's own Home (its caret): the scroller stays
+  expect(await top()).toBe(ph);
+  await expect(page.getByLabel('Filter rows')).toBeFocused();
+  await page.getByRole('navigation', { name: 'Pagination' }).getByRole('button').last().focus();
+  await page.keyboard.press('End');
+  expect(await s.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+  await page.keyboard.press('Home');
+  expect(await top()).toBe(0);
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('PageUp');
+  expect(await top()).toBe(ph);
+  await page.getByRole('button', { name: 'Name' }).focus(); // a control inside the scroller pages it the same way
+  await page.keyboard.press('PageUp');
+  expect(await top()).toBe(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0); // the page never moved
+
+  // grid mode: a Page key moves the current cell a page of rows and the rows scroll with it (a taller window: the head takes most of 720px)
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/grid/?frame=1&n=1000&size=250');
+  await ready(page);
+  const firstCell = page.locator('tbody tr').first().locator('td').first();
+  await firstCell.click();
+  await expect(firstCell).toBeFocused();
+  const rowHeight = await page.locator('tbody tr').first().evaluate((el) => el.getBoundingClientRect().height);
+  const step = Math.floor((await pageHeight()) / rowHeight);
+  expect(step).toBeGreaterThanOrEqual(3);
+  const y0 = await y(firstCell);
+  await page.keyboard.press('PageDown');
+  const current = page.locator('tbody td:focus');
+  expect(await bodyIndex(current)).toBe(step);
+  expect(Math.abs((await y(current)) - y0)).toBeLessThan(2); // the current row kept its place on screen: the rows under it are the next page
+  expect(await top()).toBeGreaterThan(0);
+  await page.keyboard.press('PageUp');
+  await expect(firstCell).toBeFocused();
+  expect(await top()).toBe(0);
+  await page.locator('a11y-table').evaluate((el) => el.setAttribute('page-step', '3')); // set, the attribute wins
+  await page.keyboard.press('PageDown');
+  expect(await bodyIndex(current)).toBe(3);
+
+  // rows mode: the same from a row, and from a control in it
+  await page.goto('/table/?rows=1&cells=1&frame=1&n=1000&size=250');
+  await ready(page);
+  const firstRow = page.locator('tbody tr[data-id]').first();
+  await firstRow.focus();
+  const rowsPerPage = Math.floor((await pageHeight()) / await firstRow.evaluate((el) => el.getBoundingClientRect().height));
+  const r0 = await y(firstRow);
+  await page.keyboard.press('PageDown');
+  const focusedRow = page.locator('tbody tr:focus');
+  expect(await bodyIndex(focusedRow)).toBe(rowsPerPage);
+  expect(Math.abs((await y(focusedRow)) - r0)).toBeLessThan(2);
+  expect(await top()).toBeGreaterThan(0);
+  await page.keyboard.press('ArrowRight'); // into the row's controls
+  await expect(page.locator('tbody tr[data-id] :focus')).toHaveCount(1);
+  await page.keyboard.press('PageDown'); // from a control too, as Up and Down Arrow
+  expect(await bodyIndex(focusedRow)).toBeGreaterThan(rowsPerPage);
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('PageUp');
+  await expect(firstRow).toBeFocused();
+  expect(await top()).toBe(0);
+  expect(await violations(page)).toEqual([]);
+});
