@@ -16,7 +16,7 @@ export default defineConfig({
   webServer: { command: `node demo/server.mjs --port ${PORT}`, url: `http://localhost:${PORT}/`, reuseExistingServer: true, timeout: 10000 },
   projects: [
     { name: 'nojs', testMatch: /(nojs|frame|grouping|redacted|lang|two|cells|search|select|detail|panel|actions|format|rows)\.spec\.mjs/, use: { ...devices['Desktop Chrome'], javaScriptEnabled: false } },
-    { name: 'enhanced', testMatch: /(axe|table-mode|grid-mode|frame|grouping|redacted|lang|two|cells|search|window|select|detail|panel|actions|format|rows|failed|src)\.spec\.mjs/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'enhanced', testMatch: /(axe|table-mode|grid-mode|frame|grouping|redacted|lang|two|cells|search|window|select|detail|panel|actions|format|rows|failed|src|src-window)\.spec\.mjs/, use: { ...devices['Desktop Chrome'] } },
     { name: 'bench', testMatch: /bench\.spec\.mjs/, timeout: 300000, use: { ...devices['Desktop Chrome'], trace: 'off' } }
   ]
 });

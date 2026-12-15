@@ -1,0 +1,154 @@
+// One continuous scroll over a `src` dataset (`windowing="src"`, GRID-69a): the DOM holds only the blocks near the
+// viewport, the rows arrive in blocks as the scroll reaches them, the status region says the rows on screen in place of
+// the page, a sort starts over at the top, a block that fails to load is said so with Try again, and grid mode moves
+// across blocks that are not here yet.
+import { test, expect, ready, afterView, status, violations } from './helpers.mjs';
+
+const state = (page) => page.evaluate(() => {
+  const rows = [...document.querySelectorAll('tbody tr')];
+  const spacers = rows.filter((r) => r.classList.contains('a11y-table__spacer'));
+  const drawn = rows.filter((r) => r.dataset.id);
+  return { drawn: drawn.length, spacers: spacers.length, first: Number(drawn[0]?.getAttribute('aria-rowindex')), firstId: drawn[0]?.dataset.id, last: Number(drawn[drawn.length - 1]?.getAttribute('aria-rowindex')), rowcount: document.querySelector('table').getAttribute('aria-rowcount') };
+});
+const cellPos = (page) => page.evaluate(() => { const a = document.activeElement, td = a.closest('td, th'); return td ? `${td.tagName.toLowerCase()} ${td.parentElement.getAttribute('aria-rowindex') ?? 'head'} c${td.cellIndex}` : a.tagName; });
+/** The query parameters of every /rows.json request from now on. */
+const requests = (page) => { const seen = []; page.on('request', (r) => { if (r.url().includes('/rows.json')) seen.push(new URL(r.url()).searchParams); }); return seen; };
+const pageText = (page) => page.locator('.a11y-table__page');
+const scroller = (page) => page.locator('.a11y-table__scroll');
+/** The height of one row, read while rows are drawn, so a scroll can aim at a row whose block is not here. */
+const rowHeight = (page) => page.locator('tbody tr[data-id]').first().evaluate((tr) => tr.getBoundingClientRect().height);
+const scrollToRow = (page, row, height) => scroller(page).evaluate((el, top) => { el.scrollTop = top; }, row * height);
+const error = (page) => page.locator('.a11y-table__error');
+
+test.describe('enhanced', () => {
+  test.beforeEach(({ javaScriptEnabled }) => test.skip(!javaScriptEnabled, 'needs script'));
+
+  test('300,000 rows: the DOM holds the blocks near the viewport, the middle fetches its block, End reaches the last rows and Home the first', async ({ page }) => {
+    const seen = requests(page);
+    await page.goto('/table/?source=server&n=300000&windowing=src&frame=1');
+    await ready(page);
+    let s = await state(page);
+    expect(s.rowcount).toBe('300001'); expect(s.first).toBe(2); expect(s.drawn).toBeLessThan(300); expect(s.spacers).toBe(1);
+    await expect(page.locator('caption')).toContainText('(300,000 rows)');
+    await expect(pageText(page)).toHaveText(/^Rows 1 to \d\d? of 300,000$/);
+    expect(seen).toEqual([]); // the markup's rows are the first view (GRID-62a): nothing is asked for until the scroll wants more
+    await expect(page.getByRole('button', { name: 'Next page' })).toHaveCount(0);
+    await expect(page.getByLabel('Rows per page')).toHaveCount(0);
+    // the middle of the dataset: one block fetched for it, the right rows drawn, spacers on both sides
+    await scroller(page).evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
+    await expect(pageText(page)).toHaveText(/^Rows 1[2-7]\d,\d{3} to 1[2-7]\d,\d{3} of 300,000$/);
+    s = await state(page);
+    expect(s.spacers).toBe(2); expect(s.drawn).toBeLessThan(400); expect(s.first).toBeGreaterThan(100000);
+    expect(s.firstId).toBe(`r${s.first - 1}`); // row i of the unsorted set is r{i+1}; aria-rowindex is i+2
+    const mid = seen[seen.length - 1];
+    expect(mid.get('size')).toBe('200'); expect(Number(mid.get('page'))).toBeGreaterThan(500); expect(mid.get('facets')).toBeNull();
+    expect(seen.length).toBeLessThan(8); // blocks are fetched once, not per scroll frame
+    // End from a sort button (the frame's own paging keys, GRID-94a): the last block comes and the status says so
+    await page.getByRole('button', { name: 'Amount' }).focus();
+    await page.keyboard.press('End');
+    await expect(pageText(page)).toHaveText(/^Rows 299,9\d\d to 300,000 of 300,000$/);
+    await expect(status(page)).toHaveText(/^Rows 299,9\d\d to 300,000 of 300,000\.$/);
+    s = await state(page);
+    expect(s.last).toBe(300001); expect(s.spacers).toBe(1);
+    await page.keyboard.press('Home');
+    await expect(pageText(page)).toHaveText(/^Rows 1 to \d\d? of 300,000$/);
+    await expect(status(page)).toHaveText(/^Rows 1 to \d\d? of 300,000\.$/);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('a sort drops the cache and starts at the top of the new order; a filter counts what matches', async ({ page }) => {
+    const seen = requests(page);
+    await page.goto('/table/?source=server&n=300000&windowing=src&frame=1');
+    await ready(page);
+    await scroller(page).evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
+    await expect(pageText(page)).toHaveText(/^Rows 1[2-7]\d,\d{3} to/);
+    seen.length = 0;
+    await afterView(page, () => page.getByRole('button', { name: 'Amount' }).click());
+    expect(seen[0].get('sort')).toBe('amount'); expect(seen[0].get('page')).toBeNull(); expect(seen[0].get('size')).toBe('200'); // page 1 is not written
+    await expect(status(page)).toHaveText(/^Sorted by Amount, ascending\. 300,000 rows\. Rows 1 to \d\d? of 300,000\.$/);
+    expect(await scroller(page).evaluate((el) => el.scrollTop)).toBe(0);
+    const amounts = await page.locator('tbody tr[data-id] td[data-column="amount"]').evaluateAll((tds) => tds.slice(0, 20).map((td) => Number(td.dataset.value)));
+    expect(amounts).toEqual([...amounts].sort((a, b) => a - b));
+    expect((await state(page)).first).toBe(2);
+    expect(page.url()).toContain('sort=amount');
+    await afterView(page, () => page.getByLabel('Filter rows').fill('status:closed'));
+    await expect(status(page)).toHaveText(/^Sorted by Amount, ascending\. [\d,]+ of 300,000 rows match “status:closed”\. Rows 1 to \d\d? of [\d,]+\.$/);
+    const s = await state(page);
+    expect(Number(s.rowcount)).toBeLessThan(300001); expect(Number(s.rowcount)).toBeGreaterThan(1000);
+  });
+
+  test('a block that fails to load is said so, with Try again, and loads on retry; the rows it stood for keep their spacer meanwhile', async ({ page }) => {
+    let fail = true;
+    await page.route('**/rows.json*', (route) => (fail && new URL(route.request().url()).searchParams.get('page') === '3' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"no"}' }) : route.continue()));
+    await page.goto('/table/?source=server&n=300000&windowing=src&frame=1');
+    await ready(page);
+    const height = await rowHeight(page);
+    await scrollToRow(page, 450, height); // block 3 of 200: rows 401 to 600
+    await expect(status(page)).toHaveText("Couldn't load rows 401 to 600. Try again.");
+    await expect(error(page)).toHaveText("Couldn't load rows 401 to 600. Try again");
+    expect(await page.locator('tbody tr[data-id][aria-rowindex="452"]').count()).toBe(0); // no empty rows: the spacer stands
+    expect(await page.locator('tbody tr.a11y-table__spacer').count()).toBeGreaterThan(0);
+    // a retry that fails again keeps the message
+    await error(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(error(page)).toHaveText("Couldn't load rows 401 to 600. Try again");
+    fail = false;
+    await error(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(error(page)).toHaveCount(0);
+    await expect(page.locator('tbody tr[data-id][aria-rowindex="452"]')).toHaveCount(1);
+    await expect(pageText(page)).toHaveText(/^Rows 4[45]\d to 4[5-9]\d of 300,000$/);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test("the demo's fail=p3 knob fails that block alone", async ({ page }) => {
+    await page.goto('/table/?source=server&n=300000&windowing=src&frame=1&fail=p3');
+    await ready(page);
+    const height = await rowHeight(page);
+    await scrollToRow(page, 450, height);
+    await expect(status(page)).toHaveText("Couldn't load rows 401 to 600. Try again.");
+    expect(await page.locator('tbody tr[data-id]').count()).toBe(0); // the spacer stands for the rows that could not load
+    await scrollToRow(page, 1000, height); // other blocks still load; the message goes while the failed block is not wanted, and comes back when it is
+    await expect(page.locator('tbody tr[data-id][aria-rowindex="1002"]')).toHaveCount(1);
+    await expect(error(page)).toHaveCount(0);
+    await scrollToRow(page, 450, height);
+    await expect(error(page)).toHaveText("Couldn't load rows 401 to 600. Try again");
+    expect(await page.locator('tbody tr[data-id]').count()).toBe(0);
+  });
+
+  test('grid mode: Control+End fetches the last block before focus lands, Page Down walks across blocks, End and Home from the cell', async ({ page }) => {
+    await page.goto('/grid/?source=server&n=300000&windowing=src&frame=1&step=100');
+    await ready(page);
+    await page.locator('tbody td').first().focus();
+    expect(await cellPos(page)).toBe('td 2 c0');
+    await page.keyboard.press('Control+End');
+    await expect.poll(() => cellPos(page)).toMatch(/^td 300001 c\d+$/);
+    let s = await state(page);
+    expect(s.last).toBe(300001); expect(s.drawn).toBeLessThan(400);
+    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('ArrowDown');
+    for (let i = 1; i <= 3; i++) { await page.keyboard.press('PageDown'); await expect.poll(() => cellPos(page)).toBe(`td ${2 + 100 * i} c0`); }
+    s = await state(page);
+    expect(s.first).toBeGreaterThan(2); // the blocks above fell out of the window
+    expect(await scroller(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowDown');
+    expect(await cellPos(page)).toBe('td 347 c0');
+    expect(await page.locator('[tabindex="0"]').count()).toBe(1);
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('a page in the URL is where the scroll starts, and refresh() keeps the place', async ({ page }) => {
+    const seen = requests(page);
+    await page.goto('/table/?source=server&n=300000&windowing=src&frame=1&page=50');
+    await ready(page);
+    await expect(page.locator('tbody tr[data-id="r2451"]')).toHaveCount(1); // the server's rows seed the cache and keep their nodes (GRID-62a)
+    expect(seen.map((p) => p.get('page'))).toContain('13'); // the rest of the block holding rows 2,451 to 2,500 is fetched around them
+    await expect(pageText(page)).toHaveText(/^Rows 2,451 to 2,4\d\d of 300,000$/);
+    await scroller(page).evaluate((el) => { el.scrollTop += 2000; });
+    await expect(pageText(page)).toHaveText(/^Rows 2,5\d\d to 2,5\d\d of 300,000$/);
+    const before = await pageText(page).textContent();
+    seen.length = 0;
+    await afterView(page, () => page.evaluate(() => document.querySelector('a11y-table').refresh()));
+    expect(seen[0].get('page')).toBe('13'); // the block in view came first
+    await expect(pageText(page)).toHaveText(before);
+    expect(await state(page)).toMatchObject({ spacers: 2 });
+  });
+});
