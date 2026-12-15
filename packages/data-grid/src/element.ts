@@ -29,6 +29,8 @@ const INTERACTIVE = 'button, a[href], input:not([type="hidden"]), select, textar
 const ROW_CONTROLS = 'button, a[href], input:not([type="hidden"]), select, textarea';
 /** Where typing belongs to the field: no row shortcut and no menu key fires there (05 KEY-A3). */
 const TEXT_FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]):not([type=reset]), textarea, select, [contenteditable=""], [contenteditable="true"]';
+/** The drawer's breakpoint (GRID-27a): the frame's release point (GRID-94), as the stylesheet's reflow query has it. */
+const DRAWER_MEDIA = '(max-width: 48em), (max-height: 34em)';
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const chordsOf = (form: HTMLFormElement): string[] => form.dataset.keys?.split(/\s+/).filter(Boolean) ?? [];
 /** The text that names the row in an action's name: the visually hidden part of its button ("EXC-0004"). */
@@ -118,6 +120,8 @@ export class A11yTable extends HTMLElement {
   #winFrame = 0;
   #winReplans = 0;
   #lastRendered: View | null = null;
+  /** The first view when built from the table's rows (GRID-62a): their nodes record no signature from it, so the first fetched view repaints none of them. */
+  #markupView: View | null = null;
   #spacerNodes: HTMLTableRowElement[] = [];
   /** Each drawn or drawable row's position in the view (row id to index), for the current cell and the window's pins. */
   #indexOf = new Map<string, number>();
@@ -133,6 +137,13 @@ export class A11yTable extends HTMLElement {
   // the filter panel (GRID-27): the head the toggle hides and shows; its state is remembered per grid in sessionStorage
   #panelEl: HTMLElement | null = null;
   #panelToggle: HTMLButtonElement | null = null;
+  // the drawer (GRID-27a): with `panel="drawer"`, while the viewport is below the frame's release point the head is a modal drawer
+  #drawerMedia: MediaQueryList | null = null;
+  #drawerOpen = false;
+  #drawerBar: HTMLElement | null = null;
+  #drawerClose: HTMLButtonElement | null = null;
+  #scrim: HTMLElement | null = null;
+  #inerted: Element[] = [];
   // the row actions menu (GRID-56b): one popover for the grid, filled from the row it opens on
   #menu: HTMLElement | null = null;
   #menuRow: HTMLTableRowElement | null = null;
@@ -279,10 +290,13 @@ export class A11yTable extends HTMLElement {
 
     const src = this.getAttribute('src');
     const json = this.querySelector<HTMLScriptElement>('script[type="application/json"][data-rows]');
+    const viewBlock = src && !json ? this.querySelector<HTMLScriptElement>('script[type="application/json"][data-view]') : null;
     let rows: Row[];
     if (json) rows = this.#scrub(JSON.parse(json.textContent || '[]') as Row[]);
     else rows = [...this.#tbody.rows].filter((tr) => !tr.hasAttribute('data-group')).map((tr) => this.#rowFromDom(tr));
-    this.#count = Number(this.getAttribute('count')) || rows.length;
+    // with `src` the first view is the markup's unless the element is told to fetch it (GRID-62a)
+    const first = src && !json && this.getAttribute('src-hydrate') !== 'fetch' ? this.#firstView(rows, viewBlock) : null;
+    this.#count = Number(this.getAttribute('count')) || first?.count || rows.length;
     if (src && !json) {
       this.#source = new RemoteSource(src);
     } else {
@@ -295,7 +309,7 @@ export class A11yTable extends HTMLElement {
     this.#setRowsMode(this.hasAttribute('rows') && !this.#grid);
     // The server already drew this query; the first render only reconciles attributes (and, in server mode, nothing moves).
     try {
-      this.#view = this.#scrubView(await this.#source.query(this.#query));
+      this.#view = first ?? this.#scrubView(await this.#source.query(this.#query));
       this.#render(this.#view, false);
     } catch (e) {
       // a source that answers an error leaves the server's table as it is and says so (GRID-96); an engine's error is ours
@@ -304,6 +318,7 @@ export class A11yTable extends HTMLElement {
     }
     // the panel's remembered state, applied after the first render (a hydrating host sees the server's markup first) when the URL does not say
     if (this.#panelToggle && this.#query.panel && !url.searchParams.has(paramName('panel', this.#name)) && this.#storedPanel() === '0') { this.#query = { ...this.#query, panel: false }; this.#applyPanel(false); this.#writeUrl(); }
+    this.#syncDrawer();
     measure('hydrate');
     this.setAttribute('data-ready', this.engineName);
     this.#resolveReady();
@@ -348,6 +363,31 @@ export class A11yTable extends HTMLElement {
   }
   /** A view from a remote source may carry what the server should have left out. */
   #scrubView(view: View): View { if (this.#redacted.length && !this.#engine) this.#scrub(view.rows); return view; }
+  /**
+   * The first view from the server's markup (GRID-62a), so hydrating asks the server for nothing it already drew: the view block
+   * when the page carries one (`script[data-view]`: the counts, the facets and, when it holds them, the rows), else the table's
+   * rows with `aria-rowcount` and the first row's `aria-rowindex` for the counts. Null when the markup cannot carry the view (a
+   * grouped view whose rows are not in the block: the group rows are not readable from the table), so it is fetched as before.
+   */
+  #firstView(rows: Row[], block: HTMLScriptElement | null): (View & { count?: number }) | null {
+    const q = this.#query;
+    let v: Partial<View> & { count?: number } = {};
+    if (block) { try { v = JSON.parse(block.textContent || '{}') as typeof v; } catch (e) { console.error(e); return null; } }
+    if (v.rows) {
+      if (typeof v.visible !== 'number' || typeof v.pageCount !== 'number' || typeof v.page !== 'number') return null;
+      return this.#scrubView({ ...v, rows: v.rows, total: v.total ?? v.visible, start: v.start ?? 0 } as View);
+    }
+    if (q.groupBy.length) return null;
+    const rc = Number(this.#table.getAttribute('aria-rowcount'));
+    const visible = v.visible ?? (rc > 1 ? rc - 1 : rows.length);
+    const firstIndex = Number(this.#tbody.querySelector('tr[data-id]:not([data-group])')?.getAttribute('aria-rowindex'));
+    const start = v.start ?? (firstIndex >= 2 ? firstIndex - 2 : 0);
+    const pageCount = v.pageCount ?? (q.pageSize > 0 ? Math.max(1, Math.ceil(visible / q.pageSize)) : 1);
+    const page = v.page ?? (q.pageSize > 0 ? Math.min(pageCount, Math.floor(start / q.pageSize) + 1) : 1);
+    const view: View & { count?: number } = { rows, total: v.total ?? visible, visible, pageCount, page, start, ...(v.groupKeys ? { groupKeys: v.groupKeys } : {}), ...(v.facets ? { facets: v.facets } : {}), ...(v.count ? { count: v.count } : {}) };
+    this.#markupView = view;
+    return view;
+  }
 
   // ---- controls ---------------------------------------------------------------
   #enhanceControls(): void {
@@ -375,7 +415,8 @@ export class A11yTable extends HTMLElement {
       btn.replaceChildren(...toggle.childNodes); toggle.replaceWith(btn); this.#panelToggle = btn;
       const id = btn.getAttribute('aria-controls');
       this.#panelEl = (id && document.getElementById(id)) || this.querySelector<HTMLElement>('.a11y-table__head');
-      btn.addEventListener('click', () => { void this.#togglePanel(!this.#query.panel); });
+      btn.addEventListener('click', () => { if (this.#inDrawer()) this.#setDrawer(!this.#drawerOpen); else void this.#togglePanel(!this.#query.panel); });
+      if (this.getAttribute('panel') === 'drawer' && this.#panelEl) { this.#drawerMedia = matchMedia(DRAWER_MEDIA); this.#drawerMedia.addEventListener('change', () => this.#syncDrawer()); }
     }
     // row actions (GRID-56a): every actions cell gets its toolbar and menu button; the keys, the menu and the primary action are wired once
     for (const tr of this.#tbody.querySelectorAll<HTMLTableRowElement>('tr[data-id]:not([data-group])')) this.#paintActions(tr);
@@ -506,8 +547,7 @@ export class A11yTable extends HTMLElement {
     return this.#run({ panel: open }, false);
   }
   #applyPanel(open: boolean): void {
-    if (this.#panelEl) this.#panelEl.hidden = !open;
-    this.#panelToggle?.setAttribute('aria-expanded', String(open));
+    if (!this.#inDrawer()) { if (this.#panelEl) this.#panelEl.hidden = !open; this.#panelToggle?.setAttribute('aria-expanded', String(open)); } // in the drawer the head and the toggle show the drawer's state
     try { sessionStorage.setItem(this.#panelKey(), open ? '1' : '0'); } catch { /* no storage: the URL still carries it */ }
   }
   /** The state to the URL (GRID-64): every other parameter, another grid's included, kept as it is right now. */
@@ -518,6 +558,66 @@ export class A11yTable extends HTMLElement {
   }
   #panelKey(): string { return `a11y-table:panel:${this.#name ?? location.pathname}`; }
   #storedPanel(): string | null { try { return sessionStorage.getItem(this.#panelKey()); } catch { return null; } }
+
+  // ---- the drawer (GRID-27a) --------------------------------------------------
+  /** `panel="drawer"` and the viewport is below the frame's release point: the head is a drawer, closed unless opened here. */
+  #inDrawer(): boolean { return !!this.#drawerMedia?.matches; }
+  /**
+   * The viewport crossed the breakpoint, or the element hydrated. Below it the head becomes a drawer that starts closed, whatever
+   * `panel` says (the page never opens a modal on its own); above it the panel is laid out as `panel` says, with the drawer's
+   * state left behind. `panel` in the URL and the remembered state are the panel's, never the drawer's.
+   */
+  #syncDrawer(): void {
+    const head = this.#panelEl, toggle = this.#panelToggle;
+    if (!this.#drawerMedia || !head || !toggle) return;
+    if (this.#inDrawer()) { toggle.setAttribute('aria-haspopup', 'dialog'); this.#setDrawer(false, false); return; }
+    if (this.#drawerOpen) this.#setDrawer(false, false);
+    this.removeAttribute('data-drawer'); toggle.removeAttribute('aria-haspopup');
+    head.hidden = !this.#query.panel; toggle.setAttribute('aria-expanded', String(this.#query.panel));
+  }
+  /**
+   * Open or close the drawer: the head is a modal dialog named by the heading in the bar the element adds (the toggle's label,
+   * with a Close button), the rest of the page is inert but for the status region, so announcements still reach (WCAG 4.1.3),
+   * focus goes to Close when it opens and back to the toggle when it closes (2.4.3). Escape, Close and a click on the scrim close it.
+   */
+  #setDrawer(open: boolean, focus = true): void {
+    const head = this.#panelEl!, toggle = this.#panelToggle!;
+    this.#drawerOpen = open;
+    this.setAttribute('data-drawer', open ? 'open' : 'closed');
+    toggle.setAttribute('aria-expanded', String(open));
+    head.hidden = !open;
+    if (!open) {
+      head.removeAttribute('role'); head.removeAttribute('aria-modal'); head.removeAttribute('aria-labelledby');
+      if (this.#drawerBar) this.#drawerBar.hidden = true;
+      this.#scrim?.remove();
+      this.#setInert(false);
+      if (focus) toggle.focus();
+      return;
+    }
+    if (!this.#drawerBar) {
+      const bar = document.createElement('div'); bar.className = 'a11y-table__drawerbar';
+      const title = document.createElement('h2'); title.className = 'a11y-table__drawertitle'; title.id = `${head.id || 'a11y-table-panel'}-title`; title.textContent = toggle.textContent?.trim() || 'Filters';
+      const close = document.createElement('button'); close.type = 'button'; close.className = 'a11y-table__drawerclose'; close.textContent = 'Close';
+      close.addEventListener('click', () => this.#setDrawer(false));
+      bar.append(title, close); head.prepend(bar);
+      head.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.#drawerOpen && !e.defaultPrevented) { e.preventDefault(); this.#setDrawer(false); } });
+      this.#drawerBar = bar; this.#drawerClose = close;
+    }
+    this.#drawerBar.hidden = false;
+    head.setAttribute('role', 'dialog'); head.setAttribute('aria-modal', 'true'); head.setAttribute('aria-labelledby', this.#drawerBar.firstElementChild!.id);
+    if (!this.#scrim) { this.#scrim = document.createElement('div'); this.#scrim.className = 'a11y-table__scrim'; this.#scrim.addEventListener('click', () => this.#setDrawer(false)); }
+    head.insertAdjacentElement('beforebegin', this.#scrim);
+    this.#setInert(true);
+    if (focus) this.#drawerClose!.focus();
+  }
+  /** Everything outside the head is inert while the drawer is open: the siblings of the head and of each of its ancestors, except the status region and the scrim. Undone in the same order. */
+  #setInert(on: boolean): void {
+    if (!on) { for (const el of this.#inerted) el.removeAttribute('inert'); this.#inerted = []; return; }
+    const keep = new Set<Element | null>([this.#status, this.#scrim]);
+    for (let el: Element | null = this.#panelEl; el && el !== document.body; el = el.parentElement) {
+      for (const sib of el.parentElement?.children ?? []) if (sib !== el && !keep.has(sib) && !sib.hasAttribute('inert')) { sib.setAttribute('inert', ''); this.#inerted.push(sib); }
+    }
+  }
 
   /** Redraw the group-by and facet controls for the new view, keeping focus (and the caret) where it was. */
   #syncControls(view: View): void {
@@ -538,7 +638,7 @@ export class A11yTable extends HTMLElement {
       return next;
     };
     this.#groupBox = swap(this.#groupBox, renderGroupControls(q, this.#columns, 'button', undefined, this.#name));
-    this.#facetBox = swap(this.#facetBox, renderFacetControls(q, this.#columns, view.facets, this.#locale, this.#name));
+    if (view.facets) this.#facetBox = swap(this.#facetBox, renderFacetControls(q, this.#columns, view.facets, this.#locale, this.#name)); // a view without facets (the markup's, GRID-62a) leaves the counts the server drew
   }
 
   /** Apply a change to the query, ask the source (unless the change needs no new view: a detail toggled), draw and announce. Calls are serialised so a slow fetch never draws over a newer one. */
@@ -670,8 +770,10 @@ export class A11yTable extends HTMLElement {
       } else {
         tr = this.#rowNodes.get(row.id);
         // with a remote source the server is the truth and a row it sends may have changed since its node was drawn:
-        // the node is repainted when the row differs from what it was drawn from (recorded, never repainted, at hydration)
-        const sig = this.#engine ? '' : JSON.stringify(row);
+        // the node is repainted when the row differs from what it was drawn from. A node without a signature is the
+        // server's own markup for the row (hydration, or the first fetch after a first view from the markup, GRID-62a):
+        // it records the row and is not repainted; a view built from the table's rows records nothing.
+        const sig = this.#engine || view === this.#markupView ? '' : JSON.stringify(row);
         if (!tr) {
           tpl ??= document.createElement('template');
           tpl.innerHTML = renderRow(row, this.#columns, null, this.#locale, undefined, cells);
@@ -682,7 +784,7 @@ export class A11yTable extends HTMLElement {
           if (this.#rows) this.#prepareRowsRow(tr);
           if (sig) tr.dataset.sig = sig;
         } else if (sig && tr.dataset.sig !== sig) {
-          if (tr.dataset.sig !== undefined || this.hasAttribute('data-ready')) this.#repaintRow(tr, row);
+          if (tr.dataset.sig !== undefined) this.#repaintRow(tr, row);
           tr.dataset.sig = sig;
         } else if (tabsChanged) {
           // the own-tab setting changed: the link cells that follow it get or lose their targets
@@ -926,6 +1028,7 @@ export class A11yTable extends HTMLElement {
     if (!s) return;
     const target = e.target as HTMLElement;
     if (target.matches(paging ? 'select, textarea, [contenteditable=""], [contenteditable="true"]' : TEXT_FIELD) || target.closest('[role="menu"]')) return;
+    if (this.#drawerOpen && this.#panelEl?.contains(target)) return; // the drawer is modal: nothing behind it moves
     for (let el: HTMLElement | null = target; el && el !== this; el = el.parentElement) if (el !== s && /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) return;
     e.preventDefault();
     if (e.key === 'Home') s.scrollTop = 0;
