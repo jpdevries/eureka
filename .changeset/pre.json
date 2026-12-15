@@ -13,6 +13,7 @@
     "@mrktps/eureka-spec-conformance": "3.0.0-draft.1"
   },
   "changesets": [
+    "data-grid-actions-focus",
     "data-grid-cell-types",
     "data-grid-css-fixes",
     "data-grid-datetime-format",
@@ -28,6 +29,7 @@
     "data-grid-link-targets",
     "data-grid-page-sizes",
     "data-grid-panel-toggle",
+    "data-grid-placeholder-examples",
     "data-grid-row-actions",
     "data-grid-rows",
     "data-grid-search-hint",
