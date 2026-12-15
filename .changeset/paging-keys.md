@@ -1,6 +1,6 @@
 ---
 "@mrktps/eureka-data-grid": minor
-"@mrktps/eureka-element": minor
+"@mrktps/eureka": minor
 "@mrktps/eureka-core": minor
 "@mrktps/eureka-html": patch
 ---
