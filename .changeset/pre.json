@@ -47,6 +47,7 @@
     "server-fragment-root",
     "server-host-layout",
     "server-upload-accept",
-    "window-range-order"
+    "window-range-order",
+    "window-scale"
   ]
 }
