@@ -7,5 +7,5 @@
     @media (prefers-color-scheme: dark) { text { fill: currentColor; } .tag { fill: currentColor; } }
   </style>
   <text x="50%" y="58" font-size="56" text-anchor="middle" dominant-baseline="middle">Eureka</text>
-  <text class="tag" x="50%" y="92" font-size="15" text-anchor="middle">a more accessible media browser</text>
+  <text class="tag" x="50%" y="90" font-size="15" text-anchor="middle">a more accessible media browser</text>
 </svg>
