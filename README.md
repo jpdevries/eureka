@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/brand/wordmark.svg" alt="Eureka" width="420" height="96"></p>
+<p align="center"><img src="docs/brand/wordmark.svg?nc=2" alt="Eureka" width="420" height="96"></p>
 
 > **This is Eureka 3, in alpha. [Try the live demo](https://jpdevries.github.io/eureka/)**, which runs
 > entirely in your browser. The plan is in
