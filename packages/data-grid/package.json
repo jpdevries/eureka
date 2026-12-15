@@ -1,6 +1,6 @@
 {
   "name": "@mrktps/eureka-data-grid",
-  "version": "3.0.0-alpha.12",
+  "version": "3.0.0-alpha.13",
   "description": "An accessible, progressively enhanced data grid: <a11y-table> enhances a server-rendered <table> in place with sorting, filtering, facets, grouping, pagination, an APG grid mode and in-place editing, and works without JavaScript",
   "keywords": [
     "eureka",
