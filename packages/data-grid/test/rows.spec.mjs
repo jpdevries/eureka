@@ -223,3 +223,59 @@ test.describe('enhanced', () => {
     expect(await page.evaluate(() => { const h = document.querySelector('thead').getBoundingClientRect(), s = document.querySelector('.a11y-table__scroll').getBoundingClientRect(); return Math.abs(h.top - s.top) < 2; })).toBe(true);
   });
 });
+
+// actions="focus" (GRID-56e): on a device whose pointer hovers and is fine (the desktop project), hovering a row draws
+// nothing; the keyboard does, and the element marks the row data-focus="keyboard" so the line stays while focus moves
+// within it. A move that cannot land (a host's CSS hiding the control) falls back to the row.
+test.describe('actions for keyboard focus only', () => {
+  const st = (page, id = 'r3') => page.evaluate((id) => {
+    const tr = document.querySelector(`tbody tr[data-id="${id}"]`), a = document.activeElement;
+    return { active: `${a.tagName.toLowerCase()}${a.getAttribute('role') ? `[${a.getAttribute('role')}]` : ''}@${a.closest('tr')?.dataset.id ?? ''}`, focus: tr.dataset.focus ?? null, menu: tr.dataset.menu ?? null, from: tr.dataset.menuFrom ?? null, line: getComputedStyle(tr.querySelector('td.a11y-table__actions')).display };
+  }, id);
+  test.beforeEach(async ({ page, javaScriptEnabled }) => { test.skip(!javaScriptEnabled, 'the enhanced project'); await page.goto('/table/?rows=1&cells=1&actions=focus&n=60&size=25'); await ready(page); });
+
+  test('hover and a click draw nothing; the arrow keys draw the line and move through the actions; the menu button keeps it; the next row takes the mark; a right-clicked menu draws nothing', async ({ page }) => {
+    expect(await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)).toBe(true);
+    const tr = row(page, 'r3');
+    await tr.locator('td[data-column="name"]').hover();
+    expect(await st(page)).toMatchObject({ line: 'none', focus: null });
+    await tr.locator('td[data-column="name"]').click();
+    expect(await st(page)).toMatchObject({ active: 'tr[row]@r3', line: 'none', focus: null });
+    await page.keyboard.press('ArrowRight');
+    expect(await st(page)).toMatchObject({ active: 'a@r3', line: 'block', focus: 'keyboard' });
+    await page.keyboard.press('ArrowRight');
+    expect(await st(page)).toMatchObject({ active: 'button@r3', line: 'block', focus: 'keyboard' }); // into the line: Chromium would have dropped focus on the body had the line let go between the two
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter'); // the menu button
+    expect(await st(page)).toMatchObject({ active: 'button[menuitem]@', line: 'block', menu: 'open', from: 'button' });
+    await page.keyboard.press('Escape');
+    expect(await st(page)).toMatchObject({ active: 'button@r3', line: 'block', focus: 'keyboard', menu: null, from: null });
+    await page.keyboard.press('ArrowDown');
+    expect(await st(page)).toMatchObject({ active: 'tr[row]@r4', line: 'none', focus: null });
+    expect(await st(page, 'r4')).toMatchObject({ line: 'block', focus: 'keyboard' });
+    await tr.locator('td[data-column="name"]').click({ button: 'right' });
+    expect(await st(page)).toMatchObject({ active: 'button[menuitem]@', line: 'none', menu: 'open', from: 'pointer' });
+    await page.keyboard.press('Escape');
+    expect(await st(page)).toMatchObject({ active: 'tr[row]@r3', menu: null });
+    expect(await violations(page)).toEqual([]);
+  });
+
+  test('a focus move the host\'s CSS keeps from landing falls back to the row, and focus that is dropped later comes back to it', async ({ page }) => {
+    await row(page, 'r3').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    expect(await st(page)).toMatchObject({ active: 'button@r3', line: 'block' });
+    await page.addStyleTag({ content: 'a11y-table tbody tr > td.a11y-table__actions { display: none !important }' }); // the line goes under a focused control: Chromium drops focus on the body
+    await expect.poll(() => st(page).then((s) => s.active)).toBe('tr[row]@r3');
+    await page.keyboard.press('ArrowRight'); // the link, drawn
+    expect(await st(page)).toMatchObject({ active: 'a@r3' });
+    await page.keyboard.press('ArrowRight'); // the next control is hidden: Right wraps to the row's drawn controls instead, and focus stays in the grid
+    expect((await st(page)).active).toMatch(/@r3$/);
+    await page.evaluate(() => { const b = document.querySelector('tbody tr[data-id="r3"] td.a11y-table__actions button'); b.style.setProperty('display', 'inline-block', 'important'); document.querySelector('tbody tr[data-id="r3"] td.a11y-table__actions').style.setProperty('display', 'block', 'important'); });
+    await page.keyboard.press('ArrowRight');
+    expect(await st(page)).toMatchObject({ active: 'button@r3' });
+    await page.evaluate(() => { document.querySelector('tbody tr[data-id="r3"] td.a11y-table__actions').style.removeProperty('display'); }); // hidden again under the focused button
+    await expect.poll(() => st(page).then((s) => s.active)).toBe('tr[row]@r3'); // never the body
+  });
+});
+

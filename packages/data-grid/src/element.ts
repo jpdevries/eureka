@@ -379,6 +379,7 @@ export class A11yTable extends HTMLElement {
     // row actions (GRID-56a): every actions cell gets its toolbar and menu button; the keys, the menu and the primary action are wired once
     for (const tr of this.#tbody.querySelectorAll<HTMLTableRowElement>('tr[data-id]:not([data-group])')) this.#paintActions(tr);
     this.#table.addEventListener('keydown', this.#onActionKeys);
+    this.#table.addEventListener('focusout', this.#onFocusLost);
     this.#table.addEventListener('dblclick', this.#onDblclick);
     this.#table.addEventListener('contextmenu', this.#onContextMenu);
     // an action form submits as it would without script unless the host handles the event and prevents it
@@ -929,7 +930,7 @@ export class A11yTable extends HTMLElement {
         case 'End': ctrl ? this.#moveTo(this.#rowCount() - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
         case 'PageDown': this.#moveTo(row + step, col); break;
         case 'PageUp': this.#moveTo(row - step, col); break;
-        case 'Enter': { const w = cell.querySelector<HTMLElement>(INTERACTIVE); if (w) w.focus(); else handled = false; break; }
+        case 'Enter': { const w = cell.querySelector<HTMLElement>(INTERACTIVE); if (w) this.#focusIn(w, tr); else handled = false; break; }
         default: handled = false;
       }
       if (handled) e.preventDefault();
@@ -958,7 +959,7 @@ export class A11yTable extends HTMLElement {
         // one button is pressed; a link, or the first of several controls, is focused (Enter again follows or presses it)
         const widgets = [...cell.querySelectorAll<HTMLElement>(INTERACTIVE)].filter((w) => !w.classList.contains('a11y-table__menubutton')); // the menu button is reached with the arrows, not counted
         const primary = e.key === 'Enter' && !group ? this.#primaryOf(tr) : null;
-        if (widgets.length) { const w = widgets[0]!; if (e.key === 'Enter' && widgets.length === 1 && (w instanceof HTMLButtonElement || (w instanceof HTMLAnchorElement && !e.shiftKey))) w.click(); else w.focus(); } // one button is pressed, one link followed (Shift+Enter focuses it instead)
+        if (widgets.length) { const w = widgets[0]!; if (e.key === 'Enter' && widgets.length === 1 && (w instanceof HTMLButtonElement || (w instanceof HTMLAnchorElement && !e.shiftKey))) w.click(); else this.#focusIn(w, tr); } // one button is pressed, one link followed (Shift+Enter focuses it instead)
         else if (this.#canEdit(cell)) this.#startEdit(cell);
         else if (primary) this.#runAction(primary);
         else handled = false;
@@ -1019,6 +1020,28 @@ export class A11yTable extends HTMLElement {
     }
   }
   #primaryOf(tr: HTMLTableRowElement): HTMLFormElement | null { return tr.querySelector<HTMLFormElement>('form.a11y-table__action[data-primary]'); }
+  /** Where focus goes when a move inside `tr` cannot land (GRID-56e): the row in rows mode, the current cell in grid mode, the toolbar's first drawn control in table mode. */
+  #fallbackIn(tr: HTMLTableRowElement): HTMLElement | null {
+    if (this.#rows) return tr;
+    if (this.#grid) return tr.querySelector<HTMLElement>('td[tabindex="0"]') ?? tr.cells[0] ?? null;
+    return [...tr.querySelectorAll<HTMLElement>('.a11y-table__toolbar :is(button, a[href])')].find((c) => c.offsetParent !== null) ?? null;
+  }
+  /** Focus a control in `tr` and say what took focus: the control, or (when the host's CSS keeps it from being focusable at that moment) the fallback, so a keyboard user is never dropped out of the grid (GRID-56e). Null when focus stayed where it was. */
+  #focusIn(el: HTMLElement, tr: HTMLTableRowElement): HTMLElement | null {
+    el.focus();
+    const a = document.activeElement;
+    if (a === el) return el;
+    if (a && a !== document.body && this.contains(a)) return null; // not focusable: focus stayed inside the grid
+    const back = this.#fallbackIn(tr); back?.focus();
+    return back && document.activeElement === back ? back : null;
+  }
+  /** Focus that leaves the grid for nowhere (`relatedTarget` null) because the control holding it is no longer drawn (a host's stylesheet hid the actions line under the keys) comes back to the row, cell or toolbar (GRID-56e). A click elsewhere or the window losing focus leaves a drawn control, and is left alone. */
+  #onFocusLost = (e: FocusEvent): void => {
+    if (e.relatedTarget !== null || this.#editing) return;
+    const el = e.target as HTMLElement, tr = el.closest('tr');
+    if (!tr || tr.parentElement !== this.#tbody || el === tr || !el.isConnected || el.offsetParent !== null) return;
+    this.#fallbackIn(tr)?.focus();
+  };
   /** The link Enter follows on a data row without a primary action (GRID-56d): the context column's, else the only link among the row's cells, the actions cell apart. */
   #loneLink(tr: HTMLTableRowElement): HTMLAnchorElement | null {
     const ctx = this.#columns.find(isActions)?.context ?? this.#select?.context ?? this.#detailContext;
@@ -1061,7 +1084,8 @@ export class A11yTable extends HTMLElement {
       case 'End': n = controls.length - 1; break;
       default: return;
     }
-    e.preventDefault(); controls[n]!.focus(); this.#rove(tr, controls[n]);
+    e.preventDefault();
+    const got = this.#focusIn(controls[n]!, tr); if (got && bar.contains(got)) this.#rove(tr, got);
   };
   /** A double click on a data row, away from its controls and from a cell being edited, runs its primary action (GRID-56c). */
   #onDblclick = (e: MouseEvent): void => {
@@ -1112,7 +1136,7 @@ export class A11yTable extends HTMLElement {
       const keys = chordsOf(f); if (keys.length) { item.setAttribute('aria-keyshortcuts', keyshortcuts(keys)); item.append(this.#kbd(keys[0]!)); }
       return item;
     }));
-    this.#menuRow = tr; tr.dataset.menu = 'open'; // the row the menu is for, for the stylesheet (rows mode keeps its actions line drawn)
+    this.#menuRow = tr; tr.dataset.menu = 'open'; tr.dataset.menuFrom = opener ? 'button' : origin ? 'pointer' : 'keyboard'; // the row the menu is for, and what opened it, for the stylesheet (rows mode keeps its actions line drawn)
     const active = document.activeElement as HTMLElement | null;
     this.#menuReturn = opener ?? (this.#grid ? tr.querySelector<HTMLElement>('td[tabindex="0"]') ?? tr.cells[0]! : this.#rows ? (active && tr.contains(active) ? active : tr) : tr.querySelector<HTMLElement>('.a11y-table__toolbar [tabindex="0"], .a11y-table__toolbar button'));
     opener?.setAttribute('aria-expanded', 'true');
@@ -1139,9 +1163,9 @@ export class A11yTable extends HTMLElement {
     const back = this.#menuReturn, row = this.#menuRow; this.#menuRow = null; this.#menuReturn = null;
     if (menu.matches(':popover-open')) menu.hidePopover();
     // focus goes back before the button reads collapsed: in rows mode the actions line is drawn while the menu is open or the row has focus, and a hidden button cannot take focus
-    if (refocus && back?.isConnected) { back.focus(); const tr = back.closest('tr'); if (tr && back !== tr && back.closest('.a11y-table__toolbar, tr')) this.#rove(tr, back); }
+    if (refocus && back?.isConnected) { const tr = back.closest('tr'); if (tr && this.#rows && row.dataset.menuFrom !== 'pointer') tr.dataset.focus = 'keyboard'; const got = tr ? this.#focusIn(back, tr) : (back.focus(), back); if (tr && got && got !== tr && got.closest('.a11y-table__toolbar, tr')) this.#rove(tr, got); }
     for (const mb of this.#table.querySelectorAll('.a11y-table__menubutton[aria-expanded="true"]')) mb.setAttribute('aria-expanded', 'false');
-    delete row.dataset.menu;
+    delete row.dataset.menu; delete row.dataset.menuFrom;
   }
   /** Keys in the menu: Up and Down wrap, Home and End, a letter jumps to the next item starting with it, Escape and Tab close and return focus. */
   #onMenuKeydown = (e: KeyboardEvent): void => {
@@ -1187,19 +1211,21 @@ export class A11yTable extends HTMLElement {
       this.#settleCurrentRow();
       t.addEventListener('keydown', this.#onRowsKeydown);
       t.addEventListener('focusin', this.#onRowsFocusin);
+      t.addEventListener('focusout', this.#onRowsFocusout);
     } else {
       t.removeAttribute('role'); t.removeAttribute('aria-multiselectable'); t.removeAttribute('aria-describedby');
       t.style.removeProperty('--_a11y-cols');
       this.querySelector('.a11y-table__help--rows')?.remove();
       for (const tr of t.tHead?.rows ?? []) { tr.removeAttribute('role'); for (const th of tr.cells) th.removeAttribute('role'); }
       for (const tr of this.#tbody.rows) {
-        for (const a of ['tabindex', 'role', 'aria-label', 'aria-selected']) tr.removeAttribute(a);
+        for (const a of ['tabindex', 'role', 'aria-label', 'aria-selected', 'data-focus']) tr.removeAttribute(a);
         for (const td of tr.cells) td.removeAttribute('role');
         for (const w of tr.querySelectorAll<HTMLElement>(ROW_CONTROLS)) w.removeAttribute('tabindex');
         this.#rove(tr); // table mode: the toolbar's tab stop
       }
       t.removeEventListener('keydown', this.#onRowsKeydown);
       t.removeEventListener('focusin', this.#onRowsFocusin);
+      t.removeEventListener('focusout', this.#onRowsFocusout);
     }
   }
   /** A row as rows mode needs it: a focus target at -1 (the current row is settled separately), explicit row and cell roles (the layout changes `display`, which WebKit takes the table roles from), its name, its selection. */
@@ -1242,14 +1268,20 @@ export class A11yTable extends HTMLElement {
     const stop = tr.tabIndex === 0 ? (current && controls.includes(current) ? current : controls.find((c) => c.tabIndex === 0) ?? controls[0]) : null;
     for (const c of controls) c.tabIndex = c === stop ? 0 : -1;
   }
-  /** Focus lands in a body row: that row is current, and a control inside it is its stop. */
+  /** Focus lands in a body row: that row is current, and a control inside it is its stop. Keyboard focus (`:focus-visible`) marks the row `data-focus="keyboard"` (GRID-56e). */
   #onRowsFocusin = (e: FocusEvent): void => {
     const target = e.target as HTMLElement;
     const tr = target.closest('tr');
     if (!tr || tr.parentElement !== this.#tbody || tr.classList.contains('a11y-table__spacer')) return;
+    if (target.matches(':focus-visible')) tr.dataset.focus = 'keyboard';
     const control = target === tr ? undefined : target.closest<HTMLElement>(ROW_CONTROLS) ?? undefined;
     if (tr.tabIndex === 0 && !control) return;
     this.#setCurrentRow(tr, control);
+  };
+  /** Focus leaves a body row for another row, the page or nowhere: the row's keyboard mark goes (a move within the row keeps it, so the actions line it draws never hides a control under the keys). */
+  #onRowsFocusout = (e: FocusEvent): void => {
+    const tr = (e.target as HTMLElement).closest('tr');
+    if (tr && !(e.relatedTarget instanceof Node && tr.contains(e.relatedTarget))) delete tr.dataset.focus;
   };
   /** Keys in rows mode: Up and Down between rows (from a control too), Home and End, Page Up and Page Down; Right into a row's controls, Right and Left along them (Right wraps, Left on the first returns to the row), Escape back to the row; Enter runs the primary action or toggles a group; Space selects. */
   #onRowsKeydown = (e: KeyboardEvent): void => {
@@ -1261,9 +1293,10 @@ export class A11yTable extends HTMLElement {
     const onRow = target === tr;
     const control = onRow ? null : target.closest<HTMLElement>(ROW_CONTROLS);
     if (!onRow && !control) return;
+    tr.dataset.focus = 'keyboard'; // the keys are in use: the actions line is drawn before the controls are counted
     const rows = this.#rowTargets(), at = rows.indexOf(tr);
     const step = Math.max(1, Number(this.getAttribute('page-step')) || 10);
-    const go = (i: number) => { const next = rows[Math.max(0, Math.min(i, rows.length - 1))]; if (next) { next.focus(); e.preventDefault(); } };
+    const go = (i: number) => { const next = rows[Math.max(0, Math.min(i, rows.length - 1))]; if (next) { next.dataset.focus = 'keyboard'; next.focus(); e.preventDefault(); } };
     const controls = [...tr.querySelectorAll<HTMLElement>(ROW_CONTROLS)].filter((c) => c.offsetParent !== null || c === control); // the hidden actions line is drawn once the row has focus
     const group = tr.hasAttribute('data-group') ? tr.dataset.id! : null;
     switch (e.key) {
@@ -1271,20 +1304,20 @@ export class A11yTable extends HTMLElement {
       case 'ArrowUp': go(at - 1); return;
       case 'PageDown': if (onRow) go(at + step); return;
       case 'PageUp': if (onRow) go(at - step); return;
-      case 'Home': if (onRow) go(0); else if (controls[0]) { controls[0].focus(); e.preventDefault(); } return;
-      case 'End': if (onRow) go(rows.length - 1); else if (controls.length) { controls[controls.length - 1]!.focus(); e.preventDefault(); } return;
+      case 'Home': if (onRow) go(0); else if (controls[0]) { this.#focusIn(controls[0], tr); e.preventDefault(); } return;
+      case 'End': if (onRow) go(rows.length - 1); else if (controls.length) { this.#focusIn(controls[controls.length - 1]!, tr); e.preventDefault(); } return;
       case 'ArrowRight': {
         if (onRow && group && tr.dataset.expanded !== 'true') { e.preventDefault(); void this.#toggleGroup(group, 'row'); return; }
         const i = control ? controls.indexOf(control) : -1;
         const next = controls[(i + 1) % Math.max(1, controls.length)];
-        if (next) { next.focus(); e.preventDefault(); }
+        if (next) { this.#focusIn(next, tr); e.preventDefault(); }
         return;
       }
       case 'ArrowLeft': {
         if (onRow) { if (group && tr.dataset.expanded === 'true') { e.preventDefault(); void this.#toggleGroup(group, 'row'); } return; }
         const i = controls.indexOf(control!);
         e.preventDefault();
-        if (i <= 0) tr.focus(); else controls[i - 1]!.focus();
+        if (i <= 0) tr.focus(); else this.#focusIn(controls[i - 1]!, tr);
         return;
       }
       case 'Escape': if (control) { e.preventDefault(); tr.focus(); } return;
@@ -1313,7 +1346,7 @@ export class A11yTable extends HTMLElement {
     const widgets = [...cell.querySelectorAll<HTMLElement>(INTERACTIVE)];
     const next = widgets[widgets.indexOf(from.closest<HTMLElement>(INTERACTIVE)!) + step];
     if (!next) return false;
-    next.focus();
+    this.#focusIn(next, cell.closest('tr')!);
     return true;
   }
 
