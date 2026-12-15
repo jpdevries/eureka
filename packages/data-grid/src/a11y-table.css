@@ -21,6 +21,8 @@
 .a11y-table__filter, .a11y-table__size, .a11y-table__pagination { margin-block: .75rem; display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .a11y-table__pagination { margin-inline-end: 1.5rem; }
 .a11y-table__status { margin-block: .5rem; min-height: 1.4em; font-size: .9rem; }
+.a11y-table__error { margin-block: 0 .5rem; font-size: .9rem; color: var(--_a11y-danger); }
+.a11y-table__error button { margin-inline-start: .25rem; }
 .a11y-table__hint { margin: 0; flex-basis: 100%; font-size: .85rem; opacity: .85; }
 .a11y-table__table { border-collapse: collapse; width: 100%; }
 .a11y-table__table caption { text-align: start; font-weight: 600; padding-block: .5rem; }
@@ -149,6 +151,7 @@ a11y-table[rows][data-ready]:not([interactive]) tbody > tr[aria-selected="true"]
 :is(a11y-table[panel], .a11y-table--panel) > .a11y-table__head { grid-area: 2 / 1 / 5 / 2; }
 :is(a11y-table[panel], .a11y-table--panel) > .a11y-table__scroll { grid-area: 1 / 2 / 3 / 3; }
 :is(a11y-table[panel], .a11y-table--panel) > .a11y-table__status { grid-area: 3 / 2; margin-block: .35rem 0; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__error { grid-area: 3 / 2; align-self: end; margin-block: 0; }
 :is(a11y-table[panel], .a11y-table--panel) > .a11y-table__foot { grid-area: 4 / 2; }
 :is(a11y-table[panel], .a11y-table--panel) > .a11y-table__head :is(.a11y-table__filter, .a11y-table__groupby, .a11y-table__facets) { display: flex; flex-direction: column; align-items: stretch; margin-block-start: 0; }
 :is(a11y-table[panel], .a11y-table--panel) > .a11y-table__head .a11y-table__facet { display: flex; flex-wrap: wrap; }

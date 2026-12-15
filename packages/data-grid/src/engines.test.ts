@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { COLUMNS, generateRows, groupKey, parseQuery, queryParams, toggleExpanded } from './data.js';
-import { VanillaEngine } from './engine-vanilla.js';
+import { VanillaEngine, sortComparator, sortRows, temporalEpoch } from './engine-vanilla.js';
 import { TanStackEngine } from './engine-tanstack.js';
 import { renderTable, statusText } from './render.js';
 import type { Engine, Query, Row, View } from './types.js';
@@ -60,6 +60,44 @@ describe('unknown values', () => {
       const sorted = [...amounts].sort((a, b) => (dir === 'ascending' ? a - b : b - a));
       expect(amounts).toEqual(sorted);
     }
+  });
+});
+
+describe('a temporal sort on precomputed epochs', () => {
+  const joined = COLUMNS.find((c) => c.id === 'joined')!;
+  const when = { id: 'when', label: 'When', type: 'datetime' as const, sortable: true, timeZone: 'UTC' };
+  const dated: Row[] = [...withNulls, { id: 'bad', cells: { ...rows[2]!.cells, name: 'Bad Date', joined: 'not a date' } }];
+  it('orders date and datetime columns as the comparator does, unknown and unreadable values last either way', () => {
+    for (const dir of ['ascending', 'descending'] as const) {
+      const cmp = sortComparator(joined, { id: 'joined', dir }, 'en-US');
+      const expected = [...dated].filter((r) => !Number.isNaN(temporalEpoch(r.cells.joined))).sort((a, b) => cmp(a.cells.joined, b.cells.joined)).map((r) => r.id);
+      const got = sortRows(dated, joined, { id: 'joined', dir }, 'en-US').map((r) => r.id);
+      expect(got.slice(0, expected.length)).toEqual(expected);
+      expect(got.slice(expected.length).sort()).toEqual(['bad', 'n1'].sort()); // the null and the unreadable date, last
+    }
+    const instants: Row[] = [{ id: 'a', cells: { when: '2026-03-01T10:00:00Z' } }, { id: 'b', cells: { when: '2026-02-28T23:59:00-05:00' } }, { id: 'c', cells: { when: null } }, { id: 'd', cells: { when: '2026-03-01T10:00:00+01:00' } }];
+    // b is 04:59Z, d 09:00Z, a 10:00Z: offsets count, the null stays last
+    expect(sortRows(instants, when, { id: 'when', dir: 'ascending' }, 'en-US').map((r) => r.id)).toEqual(['b', 'd', 'a', 'c']);
+    expect(sortRows(instants, when, { id: 'when', dir: 'descending' }, 'en-US').map((r) => r.id)).toEqual(['a', 'd', 'b', 'c']);
+  });
+  it('is stable: equal instants keep their order', () => {
+    const same: Row[] = ['a', 'b', 'c'].map((id) => ({ id, cells: { when: '2026-01-01T00:00:00Z' } }));
+    expect(sortRows(same, when, { id: 'when', dir: 'descending' }, 'en-US').map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('the engine sorts, and sorts inside groups, through it, and an edit refreshes the row\'s epoch', () => {
+    const e = new VanillaEngine(); e.setData(withNulls, COLUMNS);
+    const cmp = sortComparator(joined, { id: 'joined', dir: 'descending' }, 'en-US');
+    const expected = [...withNulls].sort((a, b) => cmp(a.cells.joined, b.cells.joined)).map((r) => r.id);
+    expect(e.query(Q({ sort: { id: 'joined', dir: 'descending' }, pageSize: 0 })).rows.map((r) => r.id)).toEqual(expected);
+    const asc = sortComparator(joined, { id: 'joined', dir: 'ascending' }, 'en-US');
+    const grouped = e.query(Q({ sort: { id: 'joined', dir: 'ascending' }, groupBy: ['country'], expanded: 'all', pageSize: 0 })).rows.filter((r) => !r.group);
+    const byCountry = new Map<string, Row[]>();
+    for (const r of grouped) { const k = String(r.cells.country); byCountry.set(k, [...(byCountry.get(k) ?? []), r]); }
+    expect(byCountry.size).toBeGreaterThan(3);
+    for (const leaves of byCountry.values()) expect(leaves.map((r) => r.id)).toEqual([...leaves].sort((a, b) => asc(a.cells.joined, b.cells.joined)).map((r) => r.id)); // each group's leaves in the sort's order
+    const first = expected.at(-3)!; // a known row, moved to the newest date
+    e.update(first, 'joined', '2099-12-31');
+    expect(e.query(Q({ sort: { id: 'joined', dir: 'descending' }, pageSize: 0 })).rows[0]!.id).toBe(first);
   });
 });
 

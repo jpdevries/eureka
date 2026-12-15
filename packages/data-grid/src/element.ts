@@ -61,6 +61,11 @@ function actionFromForm(form: HTMLFormElement): Action {
 function parseFormat(json: string): Intl.DateTimeFormatOptions | undefined {
   try { const o: unknown = JSON.parse(json); return o && typeof o === 'object' && !Array.isArray(o) ? o as Intl.DateTimeFormatOptions : undefined; } catch { return undefined; }
 }
+/** What a failed change asked for, for its message (GRID-96): "the sorted view", "the filtered view", "the grouped view", "page 3", else "the view". */
+function failureText(patch: Partial<Query>): string {
+  const what = 'sort' in patch ? 'the sorted view' : 'filter' in patch || 'filters' in patch ? 'the filtered view' : 'groupBy' in patch ? 'the grouped view' : 'page' in patch && !('pageSize' in patch) && !('expanded' in patch) ? `page ${num(patch.page!)}` : 'the view';
+  return `Couldn't load ${what}.`;
+}
 const mark = (name: string) => performance.mark(`a11y-table:${name}:start`);
 const measure = (name: string) => { performance.mark(`a11y-table:${name}:end`); performance.measure(`a11y-table:${name}`, `a11y-table:${name}:start`, `a11y-table:${name}:end`); };
 
@@ -85,6 +90,12 @@ export class A11yTable extends HTMLElement {
   #groupBox: HTMLElement | null = null;
   #facetBox: HTMLElement | null = null;
   #nextAnnouncement: string | null = null;
+  /** The message drawn after the status region when the source failed (GRID-96), with its Try again button, and what the button runs. */
+  #error: HTMLParagraphElement | null = null;
+  #errorText: Text | null = null;
+  #retry: (() => void) | null = null;
+  /** Where focus was when the failure was drawn, for the moment the message leaves while its button has focus. */
+  #errorFocus: Element | null = null;
   #pageText: HTMLElement | null = null;
   #prev: HTMLButtonElement | null = null;
   #next: HTMLButtonElement | null = null;
@@ -98,7 +109,8 @@ export class A11yTable extends HTMLElement {
   /** The own-tab setting the rows were last drawn with; a change repaints the link cells that follow it. */
   #lastTabs = false;
   #scroller: HTMLElement | null = null;
-  #lastPage = 0;
+  /** What was last drawn, as far as the frame's scroll goes: a new sort, filter, grouping, page or size starts at the top (GRID-94). */
+  #lastViewKey = '';
   // windowing (the `windowing` attribute): only blocks of rows near the viewport are in the DOM once a view has more rows than the threshold
   #window: RowWindow | null = null;
   #threshold = Infinity;
@@ -281,8 +293,14 @@ export class A11yTable extends HTMLElement {
     this.#setGridMode(this.hasAttribute('interactive'));
     this.#setRowsMode(this.hasAttribute('rows') && !this.#grid);
     // The server already drew this query; the first render only reconciles attributes (and, in server mode, nothing moves).
-    this.#view = this.#scrubView(await this.#source.query(this.#query));
-    this.#render(this.#view, false);
+    try {
+      this.#view = this.#scrubView(await this.#source.query(this.#query));
+      this.#render(this.#view, false);
+    } catch (e) {
+      // a source that answers an error leaves the server's table as it is and says so (GRID-96); an engine's error is ours
+      if (!(this.#source instanceof RemoteSource)) throw e;
+      this.#fail("Couldn't load the table.", () => this.#run({}), e);
+    }
     // the panel's remembered state, applied after the first render (a hydrating host sees the server's markup first) when the URL does not say
     if (this.#panelToggle && this.#query.panel && !url.searchParams.has(paramName('panel', this.#name)) && this.#storedPanel() === '0') { this.#query = { ...this.#query, panel: false }; this.#applyPanel(false); this.#writeUrl(); }
     measure('hydrate');
@@ -521,15 +539,67 @@ export class A11yTable extends HTMLElement {
   #run(patch: Partial<Query>, requery = true): Promise<void> {
     const q = { ...this.#query, ...patch };
     this.#pending = this.#pending.then(async () => {
+      const prev = this.#query;
       this.#query = q;
       mark('query');
-      const view = requery || !this.#view ? this.#scrubView(await this.#source.query(q)) : this.#view;
+      let view: View;
+      try { view = requery || !this.#view ? this.#scrubView(await this.#source.query(q)) : this.#view; }
+      catch (e) {
+        measure('query');
+        if (this.#query !== q) return; // superseded
+        // the table still shows the old view, so the query, `aria-sort`, the URL and the controls go back to it (GRID-96)
+        this.#query = prev;
+        if (this.#view) this.#syncQuery(this.#view);
+        this.#fail(this.#view ? failureText(patch) : "Couldn't load the table.", () => this.#run(patch, requery), e);
+        return;
+      }
       measure('query');
       if (this.#query !== q) return; // superseded
       this.#view = view;
+      this.#clearError();
       this.#render(view, true);
     }).catch((e) => console.error(e));
     return this.#pending;
+  }
+
+  /** The source failed: log it, draw the message with its Try again button after the status region, and announce it (GRID-96). */
+  #fail(text: string, retry: () => void, error: unknown): void {
+    console.error(error);
+    if (!this.#error) {
+      this.#error = document.createElement('p'); this.#error.className = 'a11y-table__error';
+      this.#errorText = document.createTextNode('');
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Try again';
+      button.addEventListener('click', () => this.#retry?.());
+      this.#error.append(this.#errorText, ' ', button);
+    }
+    if (!this.#error.isConnected) { this.#status.insertAdjacentElement('afterend', this.#error); this.#errorFocus = document.activeElement; }
+    this.#errorText!.data = text;
+    this.#retry = retry;
+    this.#announce(`${text} Try again.`);
+  }
+  /** The message leaves with the next view; focus on its button goes back to where it was, else to the table's own stop. */
+  #clearError(): void {
+    if (!this.#error?.isConnected) return;
+    const inside = this.#error.contains(document.activeElement);
+    this.#error.remove(); this.#retry = null;
+    if (inside) {
+      const back = this.#errorFocus instanceof HTMLElement && this.#errorFocus.isConnected && this.#errorFocus !== document.body ? this.#errorFocus : this.#table.querySelector<HTMLElement>('[tabindex="0"]') ?? this.#filterInput;
+      back?.focus();
+    }
+    this.#errorFocus = null;
+  }
+  /** The controls that mirror the query, without touching the rows: `aria-sort`, the size select, the URL, the group-by and facet controls. */
+  #syncQuery(view: View): void {
+    this.#syncSort();
+    if (this.#sizeSelect) this.#sizeSelect.value = this.#query.pageSize === 0 ? 'all' : String(this.#query.pageSize);
+    this.#writeUrl();
+    this.#syncControls(view);
+  }
+  #syncSort(): void {
+    const sort = this.#query.sort;
+    for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')) {
+      if (sort && sort.id === th.dataset.column) th.setAttribute('aria-sort', sort.dir); else th.removeAttribute('aria-sort');
+    }
   }
 
   // ---- rendering --------------------------------------------------------------
@@ -537,10 +607,7 @@ export class A11yTable extends HTMLElement {
   #render(view: View, announce: boolean, replan = false): void {
     mark('render');
     const q = this.#query;
-    const sort = q.sort;
-    if (!replan) for (const th of this.#table.querySelectorAll<HTMLTableCellElement>('thead th[data-column]')) {
-      if (sort && sort.id === th.dataset.column) th.setAttribute('aria-sort', sort.dir); else th.removeAttribute('aria-sort');
-    }
+    if (!replan) this.#syncSort();
     if (this.#grid) this.#table.setAttribute('role', q.groupBy.length ? 'treegrid' : 'grid');
     const paged = view.visible > view.rows.length;
     if (!replan) { this.#indexOf = new Map(view.rows.map((r, i) => [r.id, i])); if (this.#grid) this.#cur.row = Math.min(this.#cur.row, view.rows.length); }
@@ -670,13 +737,15 @@ export class A11yTable extends HTMLElement {
     this.#syncControls(view);
     if (announce) this.#announce(this.#nextAnnouncement ?? statusText(view, q, this.#columns, this.#count));
     this.#nextAnnouncement = null;
+    // a new order or set of rows (a sort, a filter, a grouping, a page, a size) starts at the top of the frame; a toggle keeps the place
+    const viewKey = JSON.stringify([q.sort, q.filter, q.filters, q.groupBy, q.page, q.pageSize]);
     if (this.#scroller && this.hasAttribute('frame')) {
-      // a focused row scrolled into view must land below the stuck header row; a new page starts at the top
+      // a focused row scrolled into view must land below the stuck header row
       const head = this.#table.tHead?.offsetHeight ?? 0;
       if (head) this.#scroller.style.scrollPaddingBlockStart = `${head}px`;
-      if (view.page !== this.#lastPage && announce) this.#scroller.scrollTop = 0;
+      if (viewKey !== this.#lastViewKey && announce) this.#scroller.scrollTop = 0;
     }
-    this.#lastPage = view.page;
+    this.#lastViewKey = viewKey;
     if (this.#grid) this.#settleCurrentCell();
     if (this.#rows) this.#settleCurrentRow();
     measure('render');
