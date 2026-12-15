@@ -231,6 +231,23 @@ function matchesRange(value: Cell, column: Column, text: string): boolean {
 
 export const PAGE_SIZES = [25, 50, 100, 250, 0] as const;
 export const DEFAULT_PAGE_SIZE = 50;
+/**
+ * The page-size select's options: the host's `sizes` (0 for every row on one page; the default list without), in
+ * ascending order with "All" last, and always the current size, so the select says what is shown and the no-JS form
+ * round-trips a size the list lacks.
+ */
+export function pageSizeOptions(sizes: readonly number[] | undefined, current: number): number[] {
+  const set = new Set<number>();
+  for (const s of sizes?.length ? sizes : PAGE_SIZES) if (Number.isInteger(s) && s >= 0) set.add(s);
+  set.add(current);
+  return [...set].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
+}
+/** A `page-sizes` attribute (`10,20,50,all`) as numbers; nothing for an attribute that names none. */
+export function parsePageSizes(attr: string | null | undefined): number[] | undefined {
+  if (!attr) return undefined;
+  const out = attr.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).map((s) => (s === 'all' ? 0 : /^\d+$/.test(s) ? Number(s) : NaN)).filter((n) => Number.isInteger(n) && n >= 0);
+  return out.length ? out : undefined;
+}
 
 export const MAX_GROUP_DEPTH = 3;
 /** Is this search param part of the query protocol (as opposed to a host's own knob)? */

@@ -2,7 +2,7 @@
 // filtering and paging detach and reattach them, and only rows the server never sent (a later page in server mode)
 // are created, with the same render functions the server used. Table mode keeps the native table; the `interactive`
 // attribute turns on the WAI-ARIA data grid pattern on the same DOM.
-import { DEFAULT_PAGE_SIZE, formatCellFull, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, paramName, parseCell, parseQuery, queryParams, toggleDetail, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, formatCellFull, isActions, isQueryParam, isRedacted, nextDir, normalizeColumn, pageSizeOptions, paramName, parseCell, parsePageSizes, parseQuery, queryParams, toggleDetail, toggleExpanded } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { RowWindow, type Anchor } from './window.js';
 import { cellContent, countText, discloseIn, num, renderDetailRow, renderFacetControls, renderGroupControls, renderRow, statusText, type CellOptions, type GroupRender } from './render.js';
@@ -447,6 +447,9 @@ export class A11yTable extends HTMLElement {
     const sizeForm = this.querySelector<HTMLFormElement>('form.a11y-table__size');
     if (sizeForm) {
       this.#sizeSelect = sizeForm.querySelector('select');
+      // `page-sizes` (10,20,50,all): the element's own list of options, replacing the server's; the current size is always among them
+      const sizes = parsePageSizes(this.getAttribute('page-sizes'));
+      if (sizes && this.#sizeSelect) this.#sizeSelect.replaceChildren(...pageSizeOptions(sizes, this.#query.pageSize).map((s) => new Option(s === 0 ? 'All' : num(s), s === 0 ? 'all' : String(s), false, s === this.#query.pageSize)));
       sizeForm.querySelector('button[type="submit"]')?.remove(); // the select applies itself now
       sizeForm.addEventListener('submit', (e) => e.preventDefault());
       this.#sizeSelect?.addEventListener('change', () => { const v = this.#sizeSelect!.value; this.#run({ pageSize: v === 'all' ? 0 : Number(v), page: 1 }); });

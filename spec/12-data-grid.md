@@ -138,8 +138,10 @@ attributes listed here, which are the contract.
   at Level 0; `<span aria-disabled="true">` when there is no such page)
   around "Page {p} of {n}", followed by a `<form method="get"
   class="a11y-table__size">` with a labelled `<select name="size">`
-  offering 25, 50, 100, 250 and "All", a submit button, and the rest of
-  the state as hidden inputs except `page`.
+  offering 25, 50, 100, 250 and "All" (or the host's `pageSizes`, 0 for
+  "All"), always including the current size so the select says what is
+  shown, a submit button, and the rest of the state as hidden inputs
+  except `page`.
 - **GRID-24** Every control's `id` is prefixed `a11y-table-` (or
   `{name}-`): `…filter`, `…size`, `…g1`, `…g2`, `…g3`, `…f-{column}`,
   `…f-{column}-min` and `…-max`. Labels reference controls by these ids
@@ -234,7 +236,9 @@ attributes listed here, which are the contract.
   the row's searchable cells joined. A key that names no searchable column
   is plain text. The filter input SHOULD be described (`aria-describedby`)
   by a hint stating the syntax, `.a11y-table__hint`, whose examples name
-  only columns the grid has.
+  only columns the grid has. Its `placeholder`, when it has one, is a
+  literal query that works as typed (no "e.g."): by default the hint's
+  first example; the host's `placeholder` option sets or removes it.
 - **GRID-35** A `range` filter on a `datetime` column reads each bound as
   an ISO instant when it carries an offset, else as wall-clock time in the
   column's zone (`2026-03-01T23:30`); a date alone as the upper bound
@@ -547,7 +551,9 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   `engine`, `locale` (default: the document's `lang`), `time-zone`,
   `interactive`, `editable`, `selectable`, `multiselect` (both implied by
   a selection column, GRID-58), `page-step`, `frame`, `panel` (GRID-27),
-  `new-tabs` (GRID-57), `windowing` (GRID-69). `interactive` MAY change at runtime.
+  `new-tabs` (GRID-57), `windowing` (GRID-69), `page-sizes` (`10,20,50,all`:
+  the element's own "Rows per page" options, replacing the server's; the
+  current size is always among them). `interactive` MAY change at runtime.
 - **GRID-69** With `windowing` (a threshold, default 300), a view with
   more rows than the threshold is windowed after the media browser's
   10 PERF-12b..d: the rows are cut into fixed blocks, the DOM holds the

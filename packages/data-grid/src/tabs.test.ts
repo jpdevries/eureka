@@ -1,7 +1,7 @@
 // Links in their own tab: a per-row target under the grid's own-tab setting or the column's own, the checkbox that
 // carries the setting through the URL with a configurable default, and what the link says about itself.
 import { describe, it, expect } from 'vitest';
-import { COLUMNS, generateRows, linkTarget, opensOwnTab, parseQuery, queryParams } from './data.js';
+import { COLUMNS, generateRows, linkTarget, opensOwnTab, pageSizeOptions, parsePageSizes, parseQuery, queryParams } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { OWN_TAB_TEXT, cellContent, linkTo, offersOwnTab, renderCell, renderFilterForm, renderHeaderCell, renderPagination, renderTable } from './render.js';
 import type { Column, Query, Row } from './types.js';
@@ -77,5 +77,25 @@ describe('the checkbox', () => {
     expect(nav).toContain('<input type="hidden" name="tabs" value="1">');
     expect(renderPagination(view, Q({ newTabs: true }), () => '#', '/p', undefined, undefined, { newTabs: true })).not.toContain('name="tabs"');
     expect(renderPagination(view, Q({ newTabs: false }), () => '#', '/p', undefined, undefined, { newTabs: true })).toContain('<input type="hidden" name="tabs" value="0">');
+  });
+});
+
+describe('the page-size options', () => {
+  it('are the default list or the host\'s, in order with All last, always including the current size', () => {
+    expect(pageSizeOptions(undefined, 50)).toEqual([25, 50, 100, 250, 0]);
+    expect(pageSizeOptions(undefined, 30)).toEqual([25, 30, 50, 100, 250, 0]);
+    expect(pageSizeOptions([0, 20, 10, 10, -1, 2.5], 20)).toEqual([10, 20, 0]);
+    expect(pageSizeOptions([10, 20], 0)).toEqual([10, 20, 0]);
+    expect(pageSizeOptions([], 50)).toEqual([25, 50, 100, 250, 0]);
+    expect(parsePageSizes('10, 20,All')).toEqual([10, 20, 0]);
+    expect(parsePageSizes('x,,')).toBeUndefined(); expect(parsePageSizes(null)).toBeUndefined();
+  });
+  it('render in the size form, the current one selected, with a thousands separator', () => {
+    const e = new VanillaEngine(); e.setData(generateRows(40), COLUMNS);
+    const q = { ...parseQuery(new URLSearchParams('size=1000'), COLUMNS) };
+    const view = e.query(q);
+    const html = renderPagination(view, q, () => '#', '/p', undefined, undefined, undefined, { pageSizes: [10, 1000, 0] });
+    expect(html).toContain('<select id="a11y-table-size" name="size"><option value="10">10</option><option value="1000" selected>1,000</option><option value="all">All</option></select>');
+    expect(renderPagination(view, { ...q, pageSize: 30 }, () => '#', '/p')).toContain('<option value="25">25</option><option value="30" selected>30</option><option value="50">50</option>');
   });
 });
