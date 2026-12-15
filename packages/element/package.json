@@ -1,6 +1,6 @@
 {
   "name": "@mrktps/eureka",
-  "version": "3.0.0-alpha.17",
+  "version": "3.0.0-alpha.18",
   "description": "<eureka-browser>: the Eureka media browser as a framework-free custom element in light DOM, enhancing the server-rendered Level 0 form",
   "keywords": [
     "eureka",
@@ -67,9 +67,9 @@
     "test": "vitest run --root ../.."
   },
   "dependencies": {
-    "@mrktps/eureka-core": "3.0.0-alpha.17",
-    "@mrktps/eureka-css": "3.0.0-alpha.17",
-    "@mrktps/eureka-html": "3.0.0-alpha.17"
+    "@mrktps/eureka-core": "3.0.0-alpha.18",
+    "@mrktps/eureka-css": "3.0.0-alpha.18",
+    "@mrktps/eureka-html": "3.0.0-alpha.18"
   },
   "devDependencies": {
     "esbuild": "^0.28.0"
