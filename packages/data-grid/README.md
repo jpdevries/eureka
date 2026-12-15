@@ -239,6 +239,7 @@ creates the live region itself.
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`). A [selection column](#selecting-rows-for-a-bulk-action) implies both |
 | `page-step` | Rows moved by Page Up and Page Down in grid mode and rows mode (default 10) |
 | `actions` | `focus`: on a device with a mouse (`(hover: hover) and (pointer: fine)`), hovering a row shows neither its toolbar nor, in rows mode, its actions line; the keyboard does, and a right click opens the menu. A touch screen keeps the tap (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
+| `menu-button` | `none`: no ⋯ button after a row's actions. The menu still opens from a right click, Shift+F10 and the Menu key, which the usage note in rows mode names. Can change at runtime (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
 | `rows` | Rows mode: the rows are one tab stop, as the media browser's listing, with each row's actions on a line under it (see [Rows like the media browser's listing](#rows-like-the-media-browsers-listing)). Grid mode (`interactive`) takes precedence while set |
 | `panel` | The filter panel layout: the head beside the table in a start-side column, collapsible with the toggle `renderPanel` renders (see [Filters in a side panel](#filters-in-a-side-panel)). Without the element, `.a11y-table--panel` on the wrapper. Combines with `frame` |
 | `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper |
@@ -547,6 +548,8 @@ Escape and Tab close it and return focus to where it came from, and an item runs
 so `a11y-table-action` fires as it would for a click. On the markup, an action's form carries `data-keys` and
 `data-primary` and its button the class `dangerous`, which is also how rows read from the table get them back.
 While the menu is open its row carries `data-menu="open"` and `data-menu-from` (`pointer`, `keyboard` or `button`).
+The button repeats what the toolbar or actions line already shows, so a host that would rather not spend an arrow
+stop and an announcement on it sets `menu-button="none"`; the right click and the keys keep the menu.
 
 A host that treats the right click as the mouse's route to the actions can turn the hover trigger off with
 `actions="focus"`: on a device whose pointer hovers and is fine, hovering a row shows neither its toolbar nor its

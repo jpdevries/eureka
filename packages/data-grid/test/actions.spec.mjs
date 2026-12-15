@@ -26,6 +26,44 @@ test('without script: plain forms, no toolbar, no menu, and the flags on the mar
 test.describe('enhanced', () => {
   test.beforeEach(({ javaScriptEnabled }) => test.skip(!javaScriptEnabled, 'needs script'));
 
+  test('menu-button="none": no ⋯ button in the toolbar or on the actions line; right click, Shift+F10 and the Menu key keep the menu; it comes and goes at runtime', async ({ page }) => {
+    await page.goto('/table/?cells=1&menu=none&n=40&size=25');
+    await ready(page);
+    const tr = pausedRow(page);
+    const bar = tr.getByRole('toolbar');
+    await expect(bar.locator('button')).toHaveCount(2); // Resume, Close
+    await expect(page.locator('.a11y-table__menubutton')).toHaveCount(0);
+    await bar.locator('button').first().focus();
+    await page.keyboard.press('ArrowRight'); expect(await focused(page)).toMatch(/^button:Close /);
+    await page.keyboard.press('ArrowRight'); expect(await focused(page)).toMatch(/^button:Resume /); // wraps over two
+    await page.keyboard.press('Shift+F10');
+    await expect(menu(page)).toBeVisible();
+    await expect(menu(page).getByRole('menuitem')).toHaveCount(2);
+    await expect(tr).toHaveAttribute('data-menu-from', 'keyboard');
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+    expect(await focused(page)).toMatch(/^button:Resume /);
+    await tr.locator('td[data-column="city"]').click({ button: 'right' });
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.querySelector('a11y-table').removeAttribute('menu-button'));
+    await expect(bar.locator('button')).toHaveCount(3);
+    await expect(bar.locator('button').last()).toHaveAttribute('aria-haspopup', 'menu');
+    await page.evaluate(() => document.querySelector('a11y-table').setAttribute('menu-button', 'none'));
+    await expect(bar.locator('button')).toHaveCount(2);
+    // rows mode: the line has the forms alone, and the usage note still names Shift+F10
+    await page.goto('/table/?rows=1&cells=1&menu=none&n=40&size=25');
+    await ready(page);
+    await expect(page.locator('.a11y-table__menubutton')).toHaveCount(0);
+    await expect(page.locator('#' + await page.locator('table').getAttribute('aria-describedby'))).toHaveText(/Shift F10 opens a row's actions menu\./);
+    await page.locator('tbody tr[data-id="r1"]').focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => document.activeElement.dataset.id)).toBe('r1');
+    expect(await violations(page)).toEqual([]);
+  });
+
   test('actions="focus": the toolbar is not shown on hover and takes no clicks while faded; focus shows it (GRID-56e)', async ({ page }) => {
     await page.goto('/table/?cells=1&actions=focus&n=40&size=25');
     await ready(page);

@@ -365,7 +365,9 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   {row}">` (the row named as in GRID-55), followed by a menu button
   `<button type="button" class="a11y-table__menubutton"
   aria-haspopup="menu" aria-expanded>` named "Actions for {row}" through
-  visually hidden text. In table mode the toolbar is one tab stop
+  visually hidden text, unless the element has `menu-button="none"`
+  (the menu then opens from the context menu and the keys alone,
+  GRID-56b; the attribute MAY change at runtime). In table mode the toolbar is one tab stop
   (roving `tabindex`: Right and Left Arrow move between its controls and
   wrap, Home and End go to the ends); in grid mode every control is
   `tabindex="-1"` and reached from the cell (GRID-71, GRID-72). The
@@ -583,8 +585,9 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   a selection column, GRID-58), `page-step`, `frame`, `panel` (GRID-27),
   `new-tabs` (GRID-57), `windowing` (GRID-69), `page-sizes` (`10,20,50,all`:
   the element's own "Rows per page" options, replacing the server's; the
-  current size is always among them), `actions` (`focus`, GRID-56e).
-  `interactive` MAY change at runtime.
+  current size is always among them), `actions` (`focus`, GRID-56e),
+  `menu-button` (`none`, GRID-56a). `interactive` and `menu-button` MAY
+  change at runtime.
 - **GRID-69** With `windowing` (a threshold, default 300), a view with
   more rows than the threshold is windowed after the media browser's
   10 PERF-12b..d: the rows are cut into fixed blocks, the DOM holds the
