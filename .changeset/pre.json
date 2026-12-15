@@ -47,6 +47,7 @@
     "server-fragment-root",
     "server-host-layout",
     "server-upload-accept",
+    "src-repeated-params",
     "window-end-status",
     "window-page-text",
     "window-range-order",
