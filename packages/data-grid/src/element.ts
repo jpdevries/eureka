@@ -773,9 +773,13 @@ export class A11yTable extends HTMLElement {
       tr.style.blockSize = `${Math.round(height)}px`;
       return tr;
     };
-    const drawn: number[] = [];
-    plan.ranges.forEach(([from, to], k) => { const sp = spacer(k, plan.spacers[k]!); if (sp) wanted.push(sp); for (let i = from; i < to; i++) drawn.push(i); });
-    for (const i of drawn) {
+    // each range after its gap's spacer, in DOM order: the spacer stands for the rows above the range, so it goes right before the
+    // range's first row (drawn or not yet here), never above the ranges before it (through 3.0.0-alpha.13 every spacer was pushed
+    // first, so with the current cell's block and the blocks in view apart the rows of the two ranges met with the gap above both)
+    const drawn: Array<[number, HTMLTableRowElement | null]> = [];
+    plan.ranges.forEach(([from, to], k) => { const sp = spacer(k, plan.spacers[k]!); for (let i = from; i < to; i++) drawn.push([i, i === from ? sp : null]); });
+    for (const [i, sp] of drawn) {
+      if (sp) wanted.push(sp);
       const row = view.rows[i];
       if (!row) continue; // a block drawn in part: the seeded page's rows until its block arrives (GRID-62a, GRID-69a)
       if (blocks) this.#indexOf.set(row.id, i); // rows of a block that arrived after the view was indexed
@@ -1044,6 +1048,15 @@ export class A11yTable extends HTMLElement {
     if (focus) cell?.focus(typeof focus === 'object' ? focus : undefined);
     return cell;
   }
+  /**
+   * Control+Home (GRID-94a): the first header cell, and the rows' own scroller back at its top, so the first rows are under the
+   * header; the header is stuck to the scroller's top, so focusing it alone scrolls nothing and the last rows stayed on screen.
+   */
+  #toTop(): void {
+    this.#moveTo(0, 0);
+    const s = this.#ownScroller();
+    if (s) s.scrollTop = 0;
+  }
   /** The rows' own scroller while it is what scrolls them (the frame, GRID-94), else null: then the page scrolls them and the browser's keys page it. */
   #ownScroller(): HTMLElement | null {
     const s = this.#scroller;
@@ -1071,6 +1084,7 @@ export class A11yTable extends HTMLElement {
     const tr = move({ preventScroll: true })?.closest('tr');
     if (!tr) return;
     s.scrollTop += tr.getBoundingClientRect().top - top;
+    if (tr.parentElement === this.#table.tHead) { s.scrollTop = 0; return; } // a Page Up that lands on the stuck header: the first rows under it
     tr.scrollIntoView({ block: 'nearest' }); // a row that was off screen before the move is at least brought on
   }
   /**
@@ -1145,7 +1159,7 @@ export class A11yTable extends HTMLElement {
       switch (e.key) {
         case 'ArrowUp': this.#moveTo(row, col); break;
         case 'ArrowDown': this.#moveTo(row + 1, col); break;
-        case 'Home': ctrl ? this.#moveTo(0, 0) : this.#moveTo(row, 0); break;
+        case 'Home': ctrl ? this.#toTop() : this.#moveTo(row, 0); break;
         case 'End': ctrl ? this.#moveTo(this.#rowCount() - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
         case 'PageDown': this.#page(tr, (o) => this.#moveTo(row + step, col, o ?? true)); break;
         case 'PageUp': this.#page(tr, (o) => this.#moveTo(row - step, col, o ?? true)); break;
@@ -1169,7 +1183,7 @@ export class A11yTable extends HTMLElement {
       }
       case 'ArrowDown': if (tr.dataset.detailOf || !this.#moveToDetail(row)) this.#moveTo(row + 1, col); break; // through a shown detail
       case 'ArrowUp': if (tr.dataset.detailOf || row < 2 || !this.#moveToDetail(row - 1)) this.#moveTo(row - 1, col); break;
-      case 'Home': ctrl ? this.#moveTo(0, 0) : this.#moveTo(row, 0); break;
+      case 'Home': ctrl ? this.#toTop() : this.#moveTo(row, 0); break;
       case 'End': ctrl ? this.#moveTo(this.#rowCount() - 1, Number.MAX_SAFE_INTEGER) : this.#moveTo(row, Number.MAX_SAFE_INTEGER); break;
       case 'PageDown': this.#page(tr, (o) => this.#moveTo(row + step, col, o ?? true)); break;
       case 'PageUp': this.#page(tr, (o) => this.#moveTo(row - step, col, o ?? true)); break;

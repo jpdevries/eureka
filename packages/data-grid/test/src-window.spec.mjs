@@ -123,7 +123,12 @@ test.describe('enhanced', () => {
     await expect.poll(() => cellPos(page)).toMatch(/^td 300001 c\d+$/);
     let s = await state(page);
     expect(s.last).toBe(300001); expect(s.drawn).toBeLessThan(400);
+    await expect(pageText(page)).toHaveText(/^Rows 299,9\d\d to 300,000 of 300,000$/); // the last block is in view, in order (not under the first block's rows)
+    expect(await page.evaluate(() => { const rows = [...document.querySelectorAll('tbody tr')]; return rows.findIndex((r) => r.classList.contains('a11y-table__spacer')) < rows.findIndex((r) => r.dataset.id); })).toBe(true); // the gap's spacer is above the rows it leads to
     await page.keyboard.press('Control+Home');
+    expect(await cellPos(page)).toBe('th head c0');
+    expect(await scroller(page).evaluate((el) => el.scrollTop)).toBe(0); // the frame is back at its top, the first block under the header
+    await expect(pageText(page)).toHaveText(/^Rows 1 to \d\d? of 300,000$/);
     await page.keyboard.press('ArrowDown');
     for (let i = 1; i <= 3; i++) { await page.keyboard.press('PageDown'); await expect.poll(() => cellPos(page)).toBe(`td ${2 + 100 * i} c0`); }
     s = await state(page);
