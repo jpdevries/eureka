@@ -13,6 +13,7 @@
     "@mrktps/eureka-spec-conformance": "3.0.0-draft.1"
   },
   "changesets": [
+    "alpha12-requests",
     "data-grid-actions-focus",
     "data-grid-cell-types",
     "data-grid-css-fixes",
@@ -41,6 +42,7 @@
     "data-grid-update-row",
     "data-grid-windowing",
     "first-alpha-of-eureka-3",
+    "paging-keys",
     "server-fragment-root",
     "server-host-layout",
     "server-upload-accept"
