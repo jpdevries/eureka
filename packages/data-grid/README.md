@@ -140,7 +140,9 @@ the head in a collapsible panel: a "Filters" toggle (with `aria-expanded` and `a
 the table beside it from the top (the status region under the table, the foot under that), with the controls stacked
 one per line; below 48em wide it stacks above the table. `renderPanel` and `renderPanelToggle` take a `label` (default
 "Filters") and an `icon` (SVG markup, or a sprite symbol's id) for a design that draws panel toggles as icon buttons:
-the icon is decorative, the label stays the accessible name, and the toggle is a 24px target without the marker.
+the icon is decorative, the label stays the accessible name, and the toggle is a 24px target without the marker. The
+icon's own paint stands: an SVG without a `fill` attribute is filled with the current colour, a stroked outline icon
+with `fill="none"` stays one.
 
 ```js
 const head = renderPanel(query, renderFilterForm(query, url.pathname, undefined, { columns, view, href, facets: true }), { href });
@@ -405,7 +407,8 @@ underscore. The destination is the one identity that cannot drift: a row id may 
 data changes and a refetch, the href always names the same document, so a second click on an order returns to that
 order's tab and never to another's. Browsers treat an underscored name that is not `_blank`, `_self`, `_parent` or
 `_top` as an ordinary window name, and the underscore keeps it apart from a host's own. The link's text gains,
-visually hidden, "(opens in its own tab)", so its name says what it does.
+visually hidden, "(opens in its own tab)", so its name says what it does; a `'blank'` column's links say "(opens in a
+new tab)" instead, since each activation opens one.
 
 Who decides is layered:
 
