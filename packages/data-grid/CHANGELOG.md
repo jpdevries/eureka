@@ -1,5 +1,15 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.8
+
+### Minor Changes
+
+- [#193](https://github.com/jpdevries/eureka/pull/193) [`a3245ea`](https://github.com/jpdevries/eureka/commit/a3245ea3582e49218d65fa9f1cf83fda912fb052) Thanks [@jpdevries](https://github.com/jpdevries)! - Enter follows a lone link. In rows mode (`rows`), Enter on a data row without a primary action follows the row's link (its context column's, else the only link among its cells), with the link's `target`; a modified Enter is left to the browser, and the usage note says so (GRID-56d). In grid mode (`interactive`), Enter on a cell with one link follows it in one press instead of focusing it; Shift+Enter focuses it (GRID-72). The demo's `cells=links` pages show a link-only listing.
+
+### Patch Changes
+
+- [#192](https://github.com/jpdevries/eureka/pull/192) [`efc639f`](https://github.com/jpdevries/eureka/commit/efc639fc5253539f58ecdef8cd3415ee7874ea62) Thanks [@jpdevries](https://github.com/jpdevries)! - The panel toggle's icon keeps its own paint: the stylesheet fills an `<svg>` with the current colour only when it has no `fill` attribute, so a stroked outline icon with `fill="none"` is no longer filled solid (GRID-27). A `newTab: 'blank'` link column's links say "(opens in a new tab)" rather than "(opens in its own tab)", since each activation opens one (GRID-57).
+
 ## 3.0.0-alpha.7
 
 ### Minor Changes
