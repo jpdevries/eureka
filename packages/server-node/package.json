@@ -1,6 +1,6 @@
 {
   "name": "@mrktps/eureka-server",
-  "version": "3.0.0-alpha.13",
+  "version": "3.0.0-alpha.14",
   "description": "Reference Node implementation of the Eureka REST API over a filesystem media source",
   "keywords": [
     "eureka",
@@ -63,10 +63,10 @@
   "dependencies": {
     "image-size": "^1.2.0",
     "yazl": "^3.3.1",
-    "@mrktps/eureka-core": "3.0.0-alpha.13",
-    "@mrktps/eureka-html": "3.0.0-alpha.13",
-    "@mrktps/eureka": "3.0.0-alpha.13",
-    "@mrktps/eureka-css": "3.0.0-alpha.13"
+    "@mrktps/eureka-core": "3.0.0-alpha.14",
+    "@mrktps/eureka-html": "3.0.0-alpha.14",
+    "@mrktps/eureka": "3.0.0-alpha.14",
+    "@mrktps/eureka-css": "3.0.0-alpha.14"
   },
   "peerDependencies": {
     "sharp": ">=0.33"

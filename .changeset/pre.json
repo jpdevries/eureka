@@ -46,6 +46,7 @@
     "paging-keys",
     "server-fragment-root",
     "server-host-layout",
-    "server-upload-accept"
+    "server-upload-accept",
+    "window-range-order"
   ]
 }
