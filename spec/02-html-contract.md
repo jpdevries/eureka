@@ -456,6 +456,16 @@ DOM order is the reading order and the tab order.
   order and form: the row menu of HTML-71 (`role="menuitem"` buttons
   with the same data attributes) and the path bar's copy of the toolbar
   (HTML-81). Nothing marks them as foreign; the host chose the verb.
+- **HTML-68b** Alt text (01 CON-12b, Level 1+): on image rows, while a
+  suggestion backend can run in the browser, the toolbar holds `<button
+  type="button" class="eureka__action eureka__alt-btn" data-action="alt"
+  data-path="{path}" aria-haspopup="dialog">` after Rename, with id
+  `{row id}__alt`. Its verb says what the dialog will do: "Review alt
+  text" when a draft is ready, "Edit alt text" when the item has `alt`
+  (an empty `alt` included), else "Suggest alt text"; a visually-hidden
+  " {filename}" completes the accessible name, as in HTML-68. It
+  appears in the row menu (HTML-71) like the other row actions. It
+  never changes the row's `<img alt>`: only a saved value does.
 - **HTML-69** Dimensions cell: "{w}x{h}" or empty. File Size cell: a
   human readable size (`filesize` semantics, e.g. "95.7 KB"). Edited On
   cell: a `<time datetime="{ISO}">` with the short locale date and a
@@ -668,6 +678,40 @@ DOM order is the reading order and the tab order.
   Directory in {cd}". Rename form: a text input labelled "New name"
   prefilled with the current name. Crop form: see 06 for its controls;
   it is Level 2.
+- **HTML-93** Alt text dialog (01 CON-12b): `<dialog class="eureka__modal
+  eureka__alt-modal">` titled "Alt text for {filename}". Two states:
+  - **Before the model is on the device** (availability `downloadable`
+    or `downloading`): what will be used ("Eureka can suggest alt text
+    with {model}. It runs on this device, so the picture never leaves
+    your browser."), the download size when known, a `<progress>` and a
+    `role="status"` line while downloading, and a `data-action=
+    "alt-download"` button. Nothing downloads before that button is
+    pressed, and its click is the user activation the browser requires.
+  - **Otherwise**: `<form data-form="alt" data-path>` holding the
+    picture (`aria-hidden`, it is the subject, not content), the current
+    alt text ("Current alt text: {alt}", "This picture has no alt text
+    yet." or "This picture is marked as decorative."), for a remote
+    backend a line naming who receives the picture, a `<textarea
+    name="alt">` labelled "Alt text" and described by the hint "Written
+    by a model as a suggestion. Check it against the picture before
+    saving." and a character counter ("{n} of {max} characters", or
+    "{n} characters; {max} or fewer reads best" past the target), a
+    `role="status"` line ("Writing a suggestion…", "Suggestion ready.
+    Check it against the picture.", "No suggestion: {reason}"), an
+    `role="alert"` paragraph when saving failed, and the buttons Suggest
+    again (`data-action="alt-suggest"`), Cancel, Mark as decorative
+    (`data-action="alt-decorative"`, described by a hint that says when
+    to use it) and Save alt text (`type="submit"`). Without
+    `callbacks.altAccept` the last two are replaced by Copy alt text
+    (`data-action="alt-copy"`) and a line saying the text cannot be
+    stored here.
+  The field holds, in order: what the person typed, the draft, the
+  item's `alt`. A draft arriving after the person typed does not
+  replace their text. Opening the dialog for an item without `alt`
+  writes a draft at once when the model is ready; an item with `alt`
+  gets one only on Suggest again. The textarea is `aria-busy="true"`
+  while a draft is written and Save is disabled while it is written or
+  saved. Closing the dialog stops its draft.
 
 ## 9. Stable hooks (classes and ids)
 

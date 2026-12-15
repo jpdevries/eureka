@@ -225,7 +225,8 @@
                 "confirmDelete",
                 "move",
                 "copy",
-                "shortcuts"
+                "shortcuts",
+                "altText"
               ]
             },
             "target": {
@@ -752,6 +753,26 @@
               "items": {
                 "$ref": "entry.json"
               }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "path",
+            "alt"
+          ],
+          "properties": {
+            "type": {
+              "const": "items/altChanged"
+            },
+            "path": {
+              "type": "string"
+            },
+            "alt": {
+              "type": "string",
+              "description": "The saved alt text; empty when marked decorative (01 CON-12b, STATE-50b)"
             }
           }
         },

@@ -98,6 +98,8 @@ export function rowActions(ctx: Ctx, item: FileEntry): RowAction[] {
   if (config.allowChoose) list.push({ kind: 'choose', label: t('choose'), action: 'chooseItem' });
   if (config.allowCrop && isCroppable(n)) list.push({ kind: 'crop', label: t('crop'), cls: 'eureka__crop-btn' });
   if (can.rename) list.push({ kind: 'rename', label: t('rename'), action: 'renameItem' });
+  const alt = altAction(ctx, item);
+  if (alt) list.push(alt);
   list.push(...moveActions(ctx));
   if (can.delete) list.push({ kind: 'delete', label: t('delete'), action: 'deleteItem', cls: 'dangerous' });
   if (config.allowDownload) list.push({ kind: 'download', label: t('download'), action: 'downloadItem', href: item.absoluteURL, download: true });
@@ -119,6 +121,17 @@ export function folderActions(ctx: Ctx, item: FolderEntry): RowAction[] {
   if (can.delete) list.push({ kind: 'delete', label: t('delete'), action: 'deleteItem', cls: 'dangerous' });
   list.push(...hostRowActions(ctx, item));
   return list;
+}
+
+/**
+ * Alt text (02 HTML-68b): on images, Level 1+, only while a suggestion backend can run here. The verb says what the
+ * dialog will do: review a draft that is ready, edit the alt text the item has, or suggest one.
+ */
+function altAction(ctx: Ctx, item: FileEntry): RowAction | null {
+  if (ctx.level === 0 || !ctx.alt || mediaKind(item.filename) !== 'image') return null;
+  const draft = ctx.alt.drafts.get(item.path);
+  const label = draft?.state === 'ready' ? 'alt.review' : item.alt !== undefined ? 'alt.edit' : 'alt.suggest';
+  return { kind: 'alt', label: ctx.t(label), cls: 'eureka__alt-btn', dialog: true };
 }
 
 /** Move to… and Copy to… (02 HTML-68, HTML-91a): Level 1+, when the instance and the source allow moving (01 CON-04). */

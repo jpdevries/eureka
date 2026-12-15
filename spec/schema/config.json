@@ -79,6 +79,26 @@
         "additionalProperties": true
       }
     },
+    "altText": {
+      "default": false,
+      "description": "Alt text suggestions (01 CON-12b). true or an object turns them on; Level 1+ only. Functions (a host backend, shouldGenerate, getContext, cache) cannot appear in JSON.",
+      "oneOf": [
+        { "type": "boolean" },
+        {
+          "type": "object",
+          "properties": {
+            "backend": { "enum": ["auto", "prompt-api"], "default": "auto", "description": "Or, outside JSON, a function or backend object (01 CON-12b)" },
+            "concurrency": { "type": "integer", "minimum": 1, "default": 1 },
+            "maxLength": { "type": "integer", "minimum": 20, "default": 125 },
+            "language": { "type": "string", "description": "BCP 47 tag of the drafts. Default: the instance locale." },
+            "systemPrompt": { "type": "string", "minLength": 1 },
+            "maxImageSize": { "type": "integer", "minimum": 64, "default": 768 },
+            "minImageSize": { "type": "integer", "minimum": 0, "default": 48 }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
     "keymap": { "type": "object", "description": "Overrides keyed by action id; each value replaces that action's `keys` (05 KEY-A1).", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
   },
   "additionalProperties": true

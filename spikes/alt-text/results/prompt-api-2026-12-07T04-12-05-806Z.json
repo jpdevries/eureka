@@ -1,0 +1,882 @@
+{
+  "runner": "prompt-api",
+  "variant": "prompt v2",
+  "savedAt": "2026-12-07T04:12:05.801Z",
+  "maxEdge": 768,
+  "maxLength": 125,
+  "promptVersion": "v2",
+  "filenameContext": true,
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
+    "brands": [
+      "Not-A.Brand 99",
+      "Google Chrome 157",
+      "Chromium 157"
+    ],
+    "platform": "macOS",
+    "hardwareConcurrency": 8,
+    "deviceMemoryGB": 16,
+    "crossOriginIsolated": true,
+    "storageQuotaGB": 10.7,
+    "storageUsageMB": 0,
+    "webgpuInWorker": {
+      "type": "probe",
+      "webgpu": true,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "description": ""
+      },
+      "maxBufferSize": 4294967292,
+      "shaderF16": true
+    },
+    "promptApi": {
+      "present": true,
+      "availability": "downloadable",
+      "byLanguage": {
+        "en": "downloadable",
+        "es": "downloadable",
+        "de": "downloadable",
+        "fr": "downloadable",
+        "ja": "downloadable",
+        "nl": "unavailable",
+        "it": "unavailable",
+        "pt": "unavailable"
+      }
+    }
+  },
+  "load": {
+    "ms": 204849.1400000453,
+    "contextWindow": 9216,
+    "contextUsage": 122,
+    "availabilityBefore": "downloadable",
+    "availabilityAfter": "available",
+    "originStorageDeltaMB": 0
+  },
+  "summary": {
+    "runner": "prompt-api",
+    "n": 30,
+    "errors": 0,
+    "load": {
+      "ms": 204849.1400000453,
+      "contextWindow": 9216,
+      "contextUsage": 122,
+      "availabilityBefore": "downloadable",
+      "availabilityAfter": "available",
+      "originStorageDeltaMB": 0
+    },
+    "firstDraftMs": 3294.3299999833107,
+    "medianMs": 1962.1850000023842,
+    "p90Ms": 2187.764999985695,
+    "medianFirstTokenMs": 1384.635000050068,
+    "medianPrepMs": 7.300000011920929,
+    "subjectHit": 1,
+    "textRecall": 1,
+    "inventedNumbers": 0,
+    "overLength": 0,
+    "openerStripped": 0,
+    "empty": 0,
+    "abortTest": {
+      "fixture": "photo-eagle",
+      "abortAfterMs": 300,
+      "trials": [
+        {
+          "outcome": "AbortError",
+          "totalMs": 301.97500002384186,
+          "stopLatencyMs": 0.8500000238418579
+        },
+        {
+          "outcome": "AbortError",
+          "totalMs": 301.8100000023842,
+          "stopLatencyMs": 0.10500001907348633
+        },
+        {
+          "outcome": "AbortError",
+          "totalMs": 302.9850000143051,
+          "stopLatencyMs": 0.22499996423721313
+        }
+      ]
+    },
+    "activationTest": {
+      "userActivationActive": false,
+      "created": true
+    }
+  },
+  "abortTest": {
+    "fixture": "photo-eagle",
+    "abortAfterMs": 300,
+    "trials": [
+      {
+        "outcome": "AbortError",
+        "totalMs": 301.97500002384186,
+        "stopLatencyMs": 0.8500000238418579
+      },
+      {
+        "outcome": "AbortError",
+        "totalMs": 301.8100000023842,
+        "stopLatencyMs": 0.10500001907348633
+      },
+      {
+        "outcome": "AbortError",
+        "totalMs": 302.9850000143051,
+        "stopLatencyMs": 0.22499996423721313
+      }
+    ]
+  },
+  "activationTest": {
+    "userActivationActive": false,
+    "created": true
+  },
+  "items": [
+    {
+      "id": "chart-bar",
+      "kind": "chart",
+      "file": "synthetic/chart-bar.png",
+      "truth": "bar chart of visitors per month, Jan–Apr 2026",
+      "raw": "Bar chart showing visitors per month from January to April, 2026, with values 120, 340, 260, and 410.",
+      "ms": 3294.3299999833107,
+      "firstTokenMs": 1579.7649999856949,
+      "contextUsage": 455,
+      "prepMs": 24.32499998807907,
+      "inputSize": [
+        768,
+        584
+      ],
+      "sourceBytes": 27746,
+      "clean": "Bar chart showing visitors per month from January to April, 2026, with values 120, 340, 260, and 410.",
+      "scores": {
+        "length": 101,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "text-poster",
+      "kind": "text",
+      "file": "synthetic/text-poster.png",
+      "truth": "poster: Farmers Market, Saturdays 8 to 12, Town Square",
+      "raw": "Farmers Market Saturdays 8–12 Town Square.",
+      "ms": 1836.425000011921,
+      "firstTokenMs": 1384.5299999713898,
+      "contextUsage": 426,
+      "prepMs": 28.024999976158142,
+      "inputSize": [
+        614,
+        768
+      ],
+      "sourceBytes": 44883,
+      "clean": "Farmers Market Saturdays 8–12 Town Square.",
+      "scores": {
+        "length": 42,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "ui-signin",
+      "kind": "screenshot",
+      "file": "synthetic/ui-signin.png",
+      "truth": "screenshot of a sign-in form with Email and Password fields and a Sign in button",
+      "raw": "Sign-in form with \"Welcome back\", \"Email\" and \"Password\" labels, and a \"Sign in\" button.",
+      "ms": 2492.5950000286102,
+      "firstTokenMs": 1363.9300000071526,
+      "contextUsage": 441,
+      "prepMs": 19.3400000333786,
+      "inputSize": [
+        768,
+        538
+      ],
+      "sourceBytes": 28030,
+      "clean": "Sign-in form with \"Welcome back\", \"Email\" and \"Password\" labels, and a \"Sign in\" button.",
+      "scores": {
+        "length": 88,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "shapes",
+      "kind": "diagram",
+      "file": "synthetic/shapes.png",
+      "truth": "a red circle to the left of a blue square on white",
+      "raw": "Red circle and blue square on a white background.",
+      "ms": 1820.6700000166893,
+      "firstTokenMs": 1395.8149999976158,
+      "contextUsage": 423,
+      "prepMs": 7.735000014305115,
+      "inputSize": [
+        768,
+        512
+      ],
+      "sourceBytes": 13586,
+      "clean": "Red circle and blue square on a white background.",
+      "scores": {
+        "length": 49,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "wordmark",
+      "kind": "logo",
+      "file": "synthetic/wordmark.png",
+      "truth": "logo: wordmark \"Northwind Bakery\"",
+      "raw": "Northwind Bakery logo with a stylized wheat symbol.",
+      "ms": 1797.5400000214577,
+      "firstTokenMs": 1366.6400000452995,
+      "contextUsage": 424,
+      "prepMs": 9.814999997615814,
+      "inputSize": [
+        768,
+        307
+      ],
+      "sourceBytes": 26136,
+      "clean": "Northwind Bakery logo with a stylized wheat symbol.",
+      "scores": {
+        "length": 51,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-golden-hour",
+      "kind": "illustration",
+      "file": "demo/demo-golden-hour.svg",
+      "truth": "Eureka demo illustration \"photos/golden-hour.svg\"",
+      "raw": "Stylized evergreen trees under a full moon in a dark blue sky.",
+      "ms": 2029.0400000214577,
+      "firstTokenMs": 1449.7099999785423,
+      "contextUsage": 431,
+      "prepMs": 12.020000040531158,
+      "inputSize": [
+        576,
+        768
+      ],
+      "sourceBytes": 18355,
+      "clean": "Stylized evergreen trees under a full moon in a dark blue sky.",
+      "scores": {
+        "length": 62,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-sea-stack",
+      "kind": "illustration",
+      "file": "demo/demo-sea-stack.svg",
+      "truth": "Eureka demo illustration \"photos/coast/sea-stack.svg\"",
+      "raw": "Stylized evergreen trees fill a landscape under a light green sky.",
+      "ms": 1977.4150000214577,
+      "firstTokenMs": 1392.214999973774,
+      "contextUsage": 430,
+      "prepMs": 5.700000047683716,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 16237,
+      "clean": "Stylized evergreen trees fill a landscape under a light green sky.",
+      "scores": {
+        "length": 66,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-redwood-01",
+      "kind": "illustration",
+      "file": "demo/demo-redwood-01.svg",
+      "truth": "Eureka demo illustration \"photos/redwoods/redwood-01.svg\"",
+      "raw": "Stylized forest of evergreen trees in varying shades of green on a light blue background.",
+      "ms": 2077.2400000095367,
+      "firstTokenMs": 1376.7450000047684,
+      "contextUsage": 436,
+      "prepMs": 7.114999949932098,
+      "inputSize": [
+        576,
+        768
+      ],
+      "sourceBytes": 18345,
+      "clean": "Stylized forest of evergreen trees in varying shades of green on a light blue background.",
+      "scores": {
+        "length": 89,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-morning-fog",
+      "kind": "illustration",
+      "file": "demo/demo-morning-fog.svg",
+      "truth": "Eureka demo illustration \"photos/morning-fog.svg\"",
+      "raw": "Stylized evergreen trees stand in a misty forest under a pale sun.",
+      "ms": 2001.839999973774,
+      "firstTokenMs": 1387.7549999952316,
+      "contextUsage": 431,
+      "prepMs": 7.105000019073486,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 17809,
+      "clean": "Stylized evergreen trees stand in a misty forest under a pale sun.",
+      "scores": {
+        "length": 66,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-badge",
+      "kind": "illustration",
+      "file": "demo/demo-badge.svg",
+      "truth": "Eureka demo illustration \"logos/badge.svg\"",
+      "raw": "Stylized tree icon on a pale green square background.",
+      "ms": 1839.8199999928474,
+      "firstTokenMs": 1374.5,
+      "contextUsage": 426,
+      "prepMs": 6.879999995231628,
+      "inputSize": [
+        384,
+        384
+      ],
+      "sourceBytes": 341,
+      "clean": "Stylized tree icon on a pale green square background.",
+      "scores": {
+        "length": 53,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-welcome",
+      "kind": "illustration",
+      "file": "demo/demo-welcome.svg",
+      "truth": "Eureka demo illustration \"welcome.svg\"",
+      "raw": "Stylized illustration of a pine forest under a pale yellow sun.",
+      "ms": 1963.3600000143051,
+      "firstTokenMs": 1404.9800000190735,
+      "contextUsage": 428,
+      "prepMs": 12.225000023841858,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 16927,
+      "clean": "Stylized illustration of a pine forest under a pale yellow sun.",
+      "scores": {
+        "length": 63,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-wide-banner-final",
+      "kind": "illustration",
+      "file": "demo/demo-wide-banner-final.svg",
+      "truth": "Eureka demo illustration \"Wide Banner (final).svg\"",
+      "raw": "Stylized evergreen trees line a landscape under a gradient sunset sky.",
+      "ms": 1992.824999988079,
+      "firstTokenMs": 1413.4249999523163,
+      "contextUsage": 432,
+      "prepMs": 7.004999995231628,
+      "inputSize": [
+        768,
+        128
+      ],
+      "sourceBytes": 14587,
+      "clean": "Stylized evergreen trees line a landscape under a gradient sunset sky.",
+      "scores": {
+        "length": 70,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-eagle",
+      "kind": "photo",
+      "file": "local/photo-eagle.jpg",
+      "truth": "eagle",
+      "raw": "Bald eagle head portrait with white feathers and sharp yellow beak, looking to the left.",
+      "ms": 2187.764999985695,
+      "firstTokenMs": 1413.2249999642372,
+      "contextUsage": 432,
+      "prepMs": 18.69999998807907,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 84711,
+      "clean": "Bald eagle head portrait with white feathers and sharp yellow beak, looking to the left.",
+      "scores": {
+        "length": 88,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-owl",
+      "kind": "photo",
+      "file": "local/photo-owl.jpg",
+      "truth": "owl",
+      "raw": "Owl's face with large yellow eyes and mottled brown and white plumage.",
+      "ms": 2044.460000038147,
+      "firstTokenMs": 1371.4900000095367,
+      "contextUsage": 430,
+      "prepMs": 11.405000030994415,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 148925,
+      "clean": "Owl's face with large yellow eyes and mottled brown and white plumage.",
+      "scores": {
+        "length": 70,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-parrot",
+      "kind": "photo",
+      "file": "local/photo-parrot.jpg",
+      "truth": "parrot",
+      "raw": "Red parrot head with orange feathers and a large beak shown.",
+      "ms": 1891.0599999427795,
+      "firstTokenMs": 1375.8599999547005,
+      "contextUsage": 427,
+      "prepMs": 6.394999980926514,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 88173,
+      "clean": "Red parrot head with orange feathers and a large beak shown.",
+      "scores": {
+        "length": 60,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-penguin",
+      "kind": "photo",
+      "file": "local/photo-penguin.jpg",
+      "truth": "penguin",
+      "raw": "A king penguin's head and upper body are shown against a blue sky.",
+      "ms": 2067.5,
+      "firstTokenMs": 1363.8299999833107,
+      "contextUsage": 431,
+      "prepMs": 5.9200000166893005,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 48290,
+      "clean": "A king penguin's head and upper body are shown against a blue sky.",
+      "scores": {
+        "length": 66,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-zebra",
+      "kind": "photo",
+      "file": "local/photo-zebra.jpg",
+      "truth": "zebra",
+      "raw": "Zebra's head and neck show distinctive black and white stripes.",
+      "ms": 1922.074999988079,
+      "firstTokenMs": 1353.3400000333786,
+      "contextUsage": 429,
+      "prepMs": 13.634999990463257,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 124712,
+      "clean": "Zebra's head and neck show distinctive black and white stripes.",
+      "scores": {
+        "length": 63,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-sunflower",
+      "kind": "photo",
+      "file": "local/photo-sunflower.jpg",
+      "truth": "sunflower",
+      "raw": "Sunflower petals radiate outwards against a blue sky.",
+      "ms": 1771.6500000357628,
+      "firstTokenMs": 1399.2350000143051,
+      "contextUsage": 425,
+      "prepMs": 8.564999997615814,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 138482,
+      "clean": "Sunflower petals radiate outwards against a blue sky.",
+      "scores": {
+        "length": 53,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-red-rose",
+      "kind": "photo",
+      "file": "local/photo-red-rose.jpg",
+      "truth": "red rose",
+      "raw": "Close-up of a red rose's petals, showing intricate layering and texture.",
+      "ms": 2141.285000026226,
+      "firstTokenMs": 1392.4950000047684,
+      "contextUsage": 434,
+      "prepMs": 9.995000004768372,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 74424,
+      "clean": "Close-up of a red rose's petals, showing intricate layering and texture.",
+      "scores": {
+        "length": 72,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-dandelion",
+      "kind": "photo",
+      "file": "local/photo-dandelion.jpg",
+      "truth": "dandelion",
+      "raw": "Dandelion seed head with delicate, fluffy white seeds surrounded by a brown center.",
+      "ms": 2063.8199999928474,
+      "firstTokenMs": 1361.2199999690056,
+      "contextUsage": 432,
+      "prepMs": 9.384999990463257,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 124303,
+      "clean": "Dandelion seed head with delicate, fluffy white seeds surrounded by a brown center.",
+      "scores": {
+        "length": 83,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-lotus",
+      "kind": "photo",
+      "file": "local/photo-lotus.jpg",
+      "truth": "lotus",
+      "raw": "Pink lotus flower with yellow center floats on water.",
+      "ms": 1840.335000038147,
+      "firstTokenMs": 1435.7450000047684,
+      "contextUsage": 426,
+      "prepMs": 6.939999997615814,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 78727,
+      "clean": "Pink lotus flower with yellow center floats on water.",
+      "scores": {
+        "length": 53,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-guitar",
+      "kind": "photo",
+      "file": "local/photo-guitar.jpg",
+      "truth": "guitar",
+      "raw": "A hollow-body electric guitar with a tortoiseshell pickguard is shown.",
+      "ms": 2074.525000035763,
+      "firstTokenMs": 1383.1500000357628,
+      "contextUsage": 430,
+      "prepMs": 5.435000002384186,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 97828,
+      "clean": "A hollow-body electric guitar with a tortoiseshell pickguard is shown.",
+      "scores": {
+        "length": 70,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-piano",
+      "kind": "photo",
+      "file": "local/photo-piano.jpg",
+      "truth": "piano",
+      "raw": "Piano keyboard with white and black keys.",
+      "ms": 1724.2700000405312,
+      "firstTokenMs": 1399.3550000190735,
+      "contextUsage": 423,
+      "prepMs": 5.544999957084656,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 50225,
+      "clean": "Piano keyboard with white and black keys.",
+      "scores": {
+        "length": 41,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-violin",
+      "kind": "photo",
+      "file": "local/photo-violin.jpg",
+      "truth": "violin",
+      "raw": "Close-up of a violin showing the bridge over the strings.",
+      "ms": 1962.1850000023842,
+      "firstTokenMs": 1394.8050000071526,
+      "contextUsage": 428,
+      "prepMs": 7.254999995231628,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 102298,
+      "clean": "Close-up of a violin showing the bridge over the strings.",
+      "scores": {
+        "length": 57,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-turntable",
+      "kind": "photo",
+      "file": "local/photo-turntable.jpg",
+      "truth": "turntable",
+      "raw": "Vinyl record with \"Made in California\" label shows song titles \"Magic\", \"Revolution\", \"Boom!\", and \"Unbelievable\".",
+      "ms": 2591.3799999952316,
+      "firstTokenMs": 1366.214999973774,
+      "contextUsage": 444,
+      "prepMs": 6.944999992847443,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 129642,
+      "clean": "Vinyl record with \"Made in California\" label shows song titles \"Magic\", \"Revolution\", \"Boom!\", and \"Unbelievable\".",
+      "scores": {
+        "length": 114,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-cactus",
+      "kind": "photo",
+      "file": "local/photo-cactus.jpg",
+      "truth": "cactus",
+      "raw": "Green cactus surface with spines and shadows.",
+      "ms": 1823.5299999713898,
+      "firstTokenMs": 1409.214999973774,
+      "contextUsage": 423,
+      "prepMs": 7.300000011920929,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 167081,
+      "clean": "Green cactus surface with spines and shadows.",
+      "scores": {
+        "length": 45,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-earth",
+      "kind": "photo",
+      "file": "local/photo-earth.jpg",
+      "truth": "earth",
+      "raw": "Earth is shown from space, revealing continents and cloud formations.",
+      "ms": 1912.8100000023842,
+      "firstTokenMs": 1384.1349999904633,
+      "contextUsage": 427,
+      "prepMs": 8.310000002384186,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 110651,
+      "clean": "Earth is shown from space, revealing continents and cloud formations.",
+      "scores": {
+        "length": 69,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-lightning",
+      "kind": "photo",
+      "file": "local/photo-lightning.jpg",
+      "truth": "lightning",
+      "raw": "Lightning bolts illuminate a dark, purple sky.",
+      "ms": 1780.2799999713898,
+      "firstTokenMs": 1401.6949999928474,
+      "contextUsage": 424,
+      "prepMs": 12.569999992847443,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 70256,
+      "clean": "Lightning bolts illuminate a dark, purple sky.",
+      "scores": {
+        "length": 46,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-fortune-cookie",
+      "kind": "photo",
+      "file": "local/photo-fortune-cookie.jpg",
+      "truth": "fortune cookie",
+      "raw": "Fortune cookie, cracked open to reveal its interior.",
+      "ms": 1809.0650000572205,
+      "firstTokenMs": 1381.0550000071526,
+      "contextUsage": 427,
+      "prepMs": 6.144999980926514,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 56467,
+      "clean": "Fortune cookie, cracked open to reveal its interior.",
+      "scores": {
+        "length": 52,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-gingerbread-man",
+      "kind": "photo",
+      "file": "local/photo-gingerbread-man.jpg",
+      "truth": "gingerbread man",
+      "raw": "Gingerbread man cookie with white icing accents.",
+      "ms": 1757.6299999952316,
+      "firstTokenMs": 1384.635000050068,
+      "contextUsage": 427,
+      "prepMs": 5.805000007152557,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 94995,
+      "clean": "Gingerbread man cookie with white icing accents.",
+      "scores": {
+        "length": 48,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    }
+  ]
+}

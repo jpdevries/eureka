@@ -30,7 +30,7 @@ interface State {
              filter: string; panelOpen: boolean; chooseMode: 'single'|'multiple'; fullscreen: boolean;
              hints: boolean };
   pending: { uploading: boolean; deleting: string[]; renaming: string | null; moving: string[]; creating: boolean; cropping: boolean };
-  dialog:  null | { kind: 'createDirectory'|'rename'|'crop'|'confirmDelete'|'move'|'copy'|'shortcuts'; target?: string; targets?: string[]; input?: string };
+  dialog:  null | { kind: 'createDirectory'|'rename'|'crop'|'confirmDelete'|'move'|'copy'|'shortcuts'|'altText'; target?: string; targets?: string[]; input?: string };
   notifications: Notification[];                    // { id, message, kind: 'info'|'danger', sticky, learnMore?, createdAt }
   locale:  { tag: string; catalogStatus: Status };
 }
@@ -119,6 +119,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 | `items/uploading {files}` · `items/uploaded {entries}` · `items/uploadFailed {error}` | pending flag; replace entries; notify |
 | `items/deleting {paths}` · `items/deleted {paths, entries?}` | optimistic removal from entries and selection; refreshed entries when the server returns them |
 | `items/renaming {path}` · `items/renamed {from, to, entries}` | replace entries; move `focused`/`checked` from `from` to `to` |
+| `items/altChanged {path, alt}` | set that entry's `alt` (empty for decorative) after the host saved it (STATE-50b); nothing else changes |
 | `items/moving {paths, to, copy}` · `items/moved {paths, to, copy, entries?}` · `items/moveFailed {paths, error, entries?}` | pessimistic (STATE-21): `moving` lists the paths until the server answers. `moved` replaces the entries with the server's listing when given, else drops moved paths; a move clears them from `focused`, `selected` and `checked`, and in the tree (when loaded) a moved folder's node, its loaded branch and its `open` state go under `to` with rewritten paths; a copied folder appears under `to` as an unloaded node (11 MS-43); the dialog closes. `moveFailed` clears `moving` for those paths and replaces the entries when the failure came with a fresh listing (02 HTML-91a) |
 | `directory/created {path}` | insert folder into tree and listing |
 | `dialog/open {kind, target?, targets?}` · `dialog/close` · `dialog/input {value}` | set `dialog`; `targets` names the items of a bulk move or copy (02 HTML-90b), `target` the one item of a row action; `input` is the text of the dialog's field |
@@ -202,6 +203,35 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   §4 is dispatched, the selection and focus stay where they were, and
   a row menu that offered the action closes and returns focus to the row
   (02 HTML-71). Feedback (a toast, a status message) is the host's.
+- **STATE-50b** Alt text suggestions (01 CON-12b) report through
+  events and the matching `callbacks`, never through state: drafts,
+  availability and progress are the element's own, and only a saved
+  value reaches the store (`items/altChanged`). Events, all bubbling:
+  - `eureka-alt-status` (`callbacks.altStatus(detail)`), `detail`
+    `{ backend, label, locality, availability, progress? }`, when the
+    backend is known and when its availability changes; progress at
+    most four times a second.
+  - `eureka-alt-suggestion` (`callbacks.altSuggestion(entry, text,
+    detail)`), `{ source, entry, text, backend, cached }`, when a draft
+    is ready. Information only: nothing is saved.
+  - `eureka-alt-accept` (`callbacks.altAccept(entry, text, detail)`),
+    cancelable, `{ source, entry, text, decorative, edited,
+    waitUntil(promise) }`, when the person presses Save or Mark as
+    decorative (`text` is `''` then). Unless a listener cancelled it,
+    `callbacks.altAccept` is called; the save is pessimistic (STATE-21):
+    the dialog waits for its promise and every promise passed to
+    `waitUntil`, then dispatches `items/altChanged`, closes and
+    announces (06 A11Y-20a). A rejection keeps the dialog, the text and
+    the entry as they were and shows the reason. The host persists the
+    value through its own media source: the REST API has no write for
+    `alt` yet.
+  - `eureka-alt-reject` (`callbacks.altReject(entry, detail)`),
+    `{ source, entry, text }`, when a ready draft is dismissed (the
+    dialog closed without saving it, or Suggest again replaced it).
+  - `eureka-alt-error` (`callbacks.altError(entry, detail)`),
+    `{ source, entry, kind, message, cause }`, `kind` one of `cors`,
+    `decode`, `unsupported`, `quota`, `backend`. Never for a job the
+    instance cancelled itself.
 - **STATE-51** The REST client is an interface with one method per
   operation (`listSources`, `listTree`, `listDirectory`, `upload`,
   `createDirectory`, `rename`, `move`, `copy`, `remove`, `removeMany`,

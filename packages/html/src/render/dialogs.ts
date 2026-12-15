@@ -1,5 +1,5 @@
 // Dialogs (02 HTML-91/92, 06 A11Y-70): native <dialog>, rendered only when open.
-import { basename, cssSafe, defaultKeymap, folderPaths, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@mrktps/eureka-core';
+import { basename, cssSafe, defaultKeymap, folderPaths, formatFileSize, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@mrktps/eureka-core';
 import { attr, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden } from './icon.js';
@@ -46,6 +46,7 @@ export function dialogs(ctx: Ctx): Raw {
         ${buttons(html`<button type="submit" class="growable dangerous">${t('delete')}${hidden(' ' + names.join(', '))}</button>`)}</form>`);
     }
     case 'move': case 'copy': return moveDialog(ctx, shell, buttons);
+    case 'altText': return altDialog(ctx, shell, buttons);
     case 'crop': {
       const target = d.target ?? '';
       const item = selectFiles(state).find((f) => f.path === target) as FileEntry | undefined;
@@ -101,6 +102,58 @@ function moveDialog(ctx: Ctx, shell: (cls: string, title: string, body: Raw) => 
     <datalist id="${ids.id('move-list')}">${['/', ...folderPaths(tree)].map((p) => html`<option value="${p}"></option>`)}</datalist>
     <fieldset class="eureka__folder-picker"><legend>${t('move.folders')}</legend><div class="eureka__folder-picker__list">${radios}</div></fieldset>
     ${buttons(html`<button type="submit" class="growable eureka__primary"${attr('disabled', !enabled)}>${verb}${hidden(' ' + (enabled ? t('move.submitTo', { item, folder: dest }) : item))}</button>`)}</form>`);
+}
+
+/**
+ * Alt text (02 HTML-93). Before the model is on the device: what will be downloaded, that the picture stays in the
+ * browser, and a Download button (the click Chrome needs). After: the picture, its current alt text, a field holding
+ * the draft, the draft's status, and Save, Mark as decorative and Suggest again. Without a host that saves, Copy
+ * replaces Save, so nothing pretends to be stored.
+ */
+function altDialog(ctx: Ctx, shell: (cls: string, title: string, body: Raw) => Raw, buttons: (primary: Raw) => Raw): Raw {
+  const { state, t, ids } = ctx;
+  const d = state.dialog!;
+  const alt = ctx.alt;
+  const item = selectFiles(state).find((f) => f.path === d.target);
+  if (!alt || !item) return html``;
+  const name = item.filename;
+  const title = t('alt.title', { filename: name });
+  const statusId = ids.id('alt-status');
+  if (alt.availability === 'downloadable' || alt.availability === 'downloading') {
+    const downloading = alt.availability === 'downloading';
+    const percent = Math.round((alt.progress ?? 0) * 100);
+    return shell('eureka__alt-modal', title, html`<div class="eureka__alt-consent" data-form="alt-consent">
+      <p>${t(alt.locality === 'device' ? 'alt.consent.device' : 'alt.consent.remote', { model: alt.label })}</p>
+      <p>${alt.size ? t('alt.consent.size', { size: formatFileSize(alt.size, state.locale.tag) }) : t('alt.consent.sizeUnknown')}</p>
+      ${downloading ? html`<progress max="100" value="${percent}" aria-labelledby="${statusId}"></progress>` : ''}
+      <p id="${statusId}" role="status" class="eureka__alt-status">${downloading ? t('alt.downloading', { percent }) : ''}</p>
+      ${alt.error ? html`<p role="alert" class="eureka__alt-error">${t('alt.downloadFailed', { message: alt.error })}</p>` : ''}
+      ${buttons(html`<button type="button" class="growable eureka__primary" data-action="alt-download" data-path="${item.path}"${attr('disabled', downloading)} autofocus>${t('alt.download')}</button>`)}</div>`);
+  }
+  const draft = alt.drafts.get(item.path);
+  const writing = draft?.state === 'writing';
+  const value = d.input ?? (draft?.state === 'ready' ? draft.text : item.alt ?? '');
+  const n = [...value].length;
+  const hintId = ids.id('alt-hint'), countId = ids.id('alt-count');
+  const status = alt.notice ? alt.notice : writing ? t('alt.writing') : draft?.state === 'ready' ? t('alt.ready') : draft?.state === 'error' ? t('alt.failed', { message: draft.message }) : '';
+  const current = item.alt === undefined ? t('alt.current.none') : item.alt === '' ? t('alt.current.decorative') : t('alt.current', { alt: item.alt });
+  const busy = writing || alt.saving;
+  const primary = alt.canSave
+    ? html`<button type="button" class="growable" data-action="alt-decorative" data-path="${item.path}" aria-describedby="${ids.id('alt-decorative-hint')}"${attr('disabled', alt.saving)}>${t('alt.decorative')}</button><button type="submit" class="growable eureka__primary"${attr('disabled', busy || value.trim() === '')}>${t('alt.save')}${hidden(' ' + name)}</button>`
+    : html`<button type="button" class="growable eureka__primary" data-action="alt-copy"${attr('disabled', busy || value.trim() === '')}>${t('alt.copy')}</button>`;
+  return shell('eureka__alt-modal', title, html`<form method="dialog" data-form="alt" data-path="${item.path}">
+    <div class="eureka__alt-preview" aria-hidden="true">${media(ctx, item, { controls: false })}</div>
+    <p class="eureka__alt-current">${current}</p>
+    ${alt.locality === 'remote' ? html`<p class="eureka__alt-remote">${t('alt.consent.remote', { model: alt.label })}</p>` : ''}
+    <label for="${ids.id('dialog-input')}">${t('alt.field')}</label>
+    <textarea id="${ids.id('dialog-input')}" name="alt" rows="3" maxlength="${alt.maxLength * 4}" autofocus aria-describedby="${hintId} ${countId}"${attr('aria-busy', writing ? 'true' : null)}>${value}</textarea>
+    <p id="${hintId}" class="eureka__alt-hint">${t('alt.hint')}</p>
+    <p id="${countId}" class="${n > alt.maxLength ? 'eureka__alt-count eureka__alt-count--over' : 'eureka__alt-count'}">${t(n > alt.maxLength ? 'alt.count.over' : 'alt.count', { n, max: alt.maxLength })}</p>
+    <p id="${statusId}" role="status" class="eureka__alt-status">${status}</p>
+    ${alt.error ? html`<p role="alert" class="eureka__alt-error">${t('alt.saveFailed', { message: alt.error })}</p>` : ''}
+    ${alt.canSave ? html`<p id="${ids.id('alt-decorative-hint')}" class="eureka__alt-hint">${t('alt.decorative.hint')}</p>` : html`<p class="eureka__alt-hint">${t('alt.noSave')}</p>`}
+    <div class="flex-bar eureka__button-bar"><button type="button" class="growable" data-action="alt-suggest" data-path="${item.path}"${attr('disabled', busy)}>${t(draft || item.alt ? 'alt.suggestAgain' : 'alt.suggest')}</button></div>
+    ${buttons(primary)}</form>`);
 }
 
 /** One destination in the folder picker (02 HTML-91a): named by its path, indented by depth, disabled where the items cannot go. */

@@ -58,6 +58,7 @@ export type Event =
   | { type: 'items/moving'; paths: string[]; to: string; copy?: boolean } // 02 HTML-91a, 11 MS-06a; pessimistic (STATE-21)
   | { type: 'items/moved'; paths: string[]; to: string; copy?: boolean; entries?: Entry[] }
   | { type: 'items/moveFailed'; paths: string[]; error: string; entries?: Entry[] }
+  | { type: 'items/altChanged'; path: string; alt: string } // 07 STATE-50b: accepted alt text, after the host saved it
   | { type: 'directory/created'; path: string }
   | { type: 'dialog/open'; kind: DialogKind; target?: string; targets?: string[] }
   | { type: "dialog/close" }
@@ -223,6 +224,13 @@ export function reduce(s: State, e: Event): State {
     case 'items/moveFailed': {
       const failed = new Set(e.paths);
       return { ...s, pending: { ...s.pending, moving: s.pending.moving.filter((p) => !failed.has(p)) }, listing: e.entries ? { ...s.listing, entries: e.entries } : s.listing };
+    }
+    case 'items/altChanged': {
+      const i = s.listing.entries.findIndex((x) => x.path === e.path);
+      if (i < 0 || s.listing.entries[i]!.alt === e.alt) return s;
+      const entries = s.listing.entries.slice();
+      entries[i] = { ...entries[i]!, alt: e.alt };
+      return { ...s, listing: { ...s.listing, entries } };
     }
     case 'directory/created': {
       const p = normalizePath(e.path), parent = parentPath(p), name = p.slice(p.lastIndexOf('/') + 1);

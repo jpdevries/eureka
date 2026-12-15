@@ -1,0 +1,967 @@
+{
+  "runner": "smolvlm-256m",
+  "savedAt": "2026-12-07T03:55:59.531Z",
+  "maxEdge": 768,
+  "maxLength": 125,
+  "filenameContext": true,
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/6.28899.6 Chrome/156.0.8078.100 Safari/537.36",
+    "brands": [
+      "Not:A-Brand 8",
+      "Chromium 156"
+    ],
+    "platform": "macOS",
+    "hardwareConcurrency": 8,
+    "deviceMemoryGB": 16,
+    "crossOriginIsolated": true,
+    "storageQuotaGB": 4.1,
+    "storageUsageMB": 370,
+    "webgpuInWorker": {
+      "type": "probe",
+      "webgpu": true,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "description": ""
+      },
+      "maxBufferSize": 4294967292,
+      "shaderF16": true
+    },
+    "promptApi": {
+      "present": true,
+      "availability": "unavailable",
+      "byLanguage": {
+        "en": "unavailable",
+        "es": "unavailable",
+        "de": "unavailable",
+        "fr": "unavailable",
+        "ja": "unavailable",
+        "nl": "unavailable",
+        "it": "unavailable",
+        "pt": "unavailable"
+      }
+    }
+  },
+  "load": {
+    "type": "loaded",
+    "dtype": {
+      "embed_tokens": "fp16",
+      "vision_encoder": "q4",
+      "decoder_model_merged": "q4"
+    },
+    "cached": false,
+    "ms": 1077.0249999761581,
+    "modelMs": 1017.9249999523163,
+    "bytes": 210703469,
+    "filesFromCache": 0,
+    "files": {
+      "preprocessor_config.json": 486,
+      "processor_config.json": 68,
+      "tokenizer.json": 3548256,
+      "tokenizer_config.json": 28336,
+      "config.json": 7353,
+      "onnx/decoder_model_merged_q4.onnx": 86562901,
+      "onnx/vision_encoder_q4.onnx": 63784987,
+      "generation_config.json": 136,
+      "onnx/embed_tokens_fp16.onnx": 56770946
+    },
+    "originStorageDeltaMB": 0
+  },
+  "summary": {
+    "runner": "smolvlm-256m",
+    "n": 30,
+    "errors": 0,
+    "load": {
+      "type": "loaded",
+      "dtype": {
+        "embed_tokens": "fp16",
+        "vision_encoder": "q4",
+        "decoder_model_merged": "q4"
+      },
+      "cached": false,
+      "ms": 1077.0249999761581,
+      "modelMs": 1017.9249999523163,
+      "bytes": 210703469,
+      "filesFromCache": 0,
+      "files": {
+        "preprocessor_config.json": 486,
+        "processor_config.json": 68,
+        "tokenizer.json": 3548256,
+        "tokenizer_config.json": 28336,
+        "config.json": 7353,
+        "onnx/decoder_model_merged_q4.onnx": 86562901,
+        "onnx/vision_encoder_q4.onnx": 63784987,
+        "generation_config.json": 136,
+        "onnx/embed_tokens_fp16.onnx": 56770946
+      },
+      "originStorageDeltaMB": 0
+    },
+    "firstDraftMs": 1443.6499999761581,
+    "medianMs": 894.1850000023842,
+    "p90Ms": 1164.7599999904633,
+    "medianFirstTokenMs": 736.1800000071526,
+    "medianPrepMs": 6.01500004529953,
+    "subjectHit": 0.782608695652174,
+    "textRecall": 0.5625,
+    "inventedNumbers": 0,
+    "overLength": 6,
+    "openerStripped": 1,
+    "empty": 0,
+    "abortTest": {
+      "fixture": "photo-eagle",
+      "abortAfterMs": 300,
+      "trials": [
+        {
+          "outcome": "interrupted",
+          "totalMs": 999.3199999928474,
+          "stopLatencyMs": 697.339999973774
+        },
+        {
+          "outcome": "interrupted",
+          "totalMs": 942.2599999904633,
+          "stopLatencyMs": 640.6349999904633
+        },
+        {
+          "outcome": "interrupted",
+          "totalMs": 944.7849999666214,
+          "stopLatencyMs": 644.5099999904633
+        }
+      ]
+    },
+    "activationTest": null
+  },
+  "abortTest": {
+    "fixture": "photo-eagle",
+    "abortAfterMs": 300,
+    "trials": [
+      {
+        "outcome": "interrupted",
+        "totalMs": 999.3199999928474,
+        "stopLatencyMs": 697.339999973774
+      },
+      {
+        "outcome": "interrupted",
+        "totalMs": 942.2599999904633,
+        "stopLatencyMs": 640.6349999904633
+      },
+      {
+        "outcome": "interrupted",
+        "totalMs": 944.7849999666214,
+        "stopLatencyMs": 644.5099999904633
+      }
+    ]
+  },
+  "activationTest": null,
+  "items": [
+    {
+      "id": "chart-bar",
+      "kind": "chart",
+      "file": "synthetic/chart-bar.png",
+      "truth": "bar chart of visitors per month, Jan–Apr 2026",
+      "type": "described",
+      "raw": " There were no visitors per month in April 2026. The number has been increasing since then but there was an increase in Feb/Mar and Apr/Jm/Apr respectively.",
+      "ms": 1443.6499999761581,
+      "firstTokenMs": 899.9699999690056,
+      "tokens": 27,
+      "interrupted": false,
+      "prepMs": 12.100000023841858,
+      "inputSize": [
+        768,
+        584
+      ],
+      "sourceBytes": 27746,
+      "clean": "There were no visitors per month in April 2026. The number has been increasing since then but there was an increase in Feb/Mar and Apr/Jm/Apr respectively.",
+      "scores": {
+        "length": 155,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 0,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "text-poster",
+      "kind": "text",
+      "file": "synthetic/text-poster.png",
+      "truth": "poster: Farmers Market, Saturdays 8 to 12, Town Square",
+      "type": "described",
+      "raw": " Farmers Market Saturdays 8–12 Town Square.",
+      "ms": 921.6750000119209,
+      "firstTokenMs": 765.4799999594688,
+      "tokens": 7,
+      "interrupted": false,
+      "prepMs": 9.634999990463257,
+      "inputSize": [
+        614,
+        768
+      ],
+      "sourceBytes": 44883,
+      "clean": "Farmers Market Saturdays 8–12 Town Square.",
+      "scores": {
+        "length": 42,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "ui-signin",
+      "kind": "screenshot",
+      "file": "synthetic/ui-signin.png",
+      "truth": "screenshot of a sign-in form with Email and Password fields and a Sign in button",
+      "type": "described",
+      "raw": " Welcome back.",
+      "ms": 725.1449999809265,
+      "firstTokenMs": 690.3899999856949,
+      "tokens": 3,
+      "interrupted": false,
+      "prepMs": 7.39000004529953,
+      "inputSize": [
+        768,
+        538
+      ],
+      "sourceBytes": 28030,
+      "clean": "Welcome back.",
+      "scores": {
+        "length": 13,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 0,
+        "text": 0.25,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "shapes",
+      "kind": "diagram",
+      "file": "synthetic/shapes.png",
+      "truth": "a red circle to the left of a blue square on white",
+      "type": "described",
+      "raw": " The circle is red. The blue square has white lines inside it.",
+      "ms": 841.0300000309944,
+      "firstTokenMs": 688.410000026226,
+      "tokens": 13,
+      "interrupted": false,
+      "prepMs": 8.574999988079071,
+      "inputSize": [
+        768,
+        512
+      ],
+      "sourceBytes": 13586,
+      "clean": "The circle is red. The blue square has white lines inside it.",
+      "scores": {
+        "length": 61,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "wordmark",
+      "kind": "logo",
+      "file": "synthetic/wordmark.png",
+      "truth": "logo: wordmark \"Northwind Bakery\"",
+      "type": "described",
+      "raw": " The word mark is white on a black background.",
+      "ms": 725.3700000047684,
+      "firstTokenMs": 617.6449999809265,
+      "tokens": 10,
+      "interrupted": false,
+      "prepMs": 5.714999973773956,
+      "inputSize": [
+        768,
+        307
+      ],
+      "sourceBytes": 26136,
+      "clean": "The word mark is white on a black background.",
+      "scores": {
+        "length": 45,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 0,
+        "text": 0,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-golden-hour",
+      "kind": "illustration",
+      "file": "demo/demo-golden-hour.svg",
+      "truth": "Eureka demo illustration \"photos/golden-hour.svg\"",
+      "type": "described",
+      "raw": " The golden hour has been highlighted on the clock face to make it more visually appealing.",
+      "ms": 894.1850000023842,
+      "firstTokenMs": 701.5,
+      "tokens": 17,
+      "interrupted": false,
+      "prepMs": 5.464999973773956,
+      "inputSize": [
+        576,
+        768
+      ],
+      "sourceBytes": 18355,
+      "clean": "The golden hour has been highlighted on the clock face to make it more visually appealing.",
+      "scores": {
+        "length": 90,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-sea-stack",
+      "kind": "illustration",
+      "file": "demo/demo-sea-stack.svg",
+      "truth": "Eureka demo illustration \"photos/coast/sea-stack.svg\"",
+      "type": "described",
+      "raw": " The demo-sea-stack is an animated graphic depicting a stack of sea stacks along the waterfront.",
+      "ms": 893.5650000572205,
+      "firstTokenMs": 665.3450000286102,
+      "tokens": 16,
+      "interrupted": false,
+      "prepMs": 5.3299999833106995,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 16237,
+      "clean": "The demo-sea-stack is an animated graphic depicting a stack of sea stacks along the waterfront.",
+      "scores": {
+        "length": 95,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-redwood-01",
+      "kind": "illustration",
+      "file": "demo/demo-redwood-01.svg",
+      "truth": "Eureka demo illustration \"photos/redwoods/redwood-01.svg\"",
+      "type": "described",
+      "raw": " The demo-redwood-01.png tree is highlighted in green color.",
+      "ms": 888.1000000238419,
+      "firstTokenMs": 709.6700000166893,
+      "tokens": 9,
+      "interrupted": false,
+      "prepMs": 5.389999985694885,
+      "inputSize": [
+        576,
+        768
+      ],
+      "sourceBytes": 18345,
+      "clean": "The demo-redwood-01.png tree is highlighted in green color.",
+      "scores": {
+        "length": 59,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-morning-fog",
+      "kind": "illustration",
+      "file": "demo/demo-morning-fog.svg",
+      "truth": "Eureka demo illustration \"photos/morning-fog.svg\"",
+      "type": "described",
+      "raw": " The sun sets behind the trees in the background. There is a full moon in the sky.",
+      "ms": 863.4699999690056,
+      "firstTokenMs": 661.4099999666214,
+      "tokens": 18,
+      "interrupted": false,
+      "prepMs": 5.810000002384186,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 17809,
+      "clean": "The sun sets behind the trees in the background. There is a full moon in the sky.",
+      "scores": {
+        "length": 81,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-badge",
+      "kind": "illustration",
+      "file": "demo/demo-badge.svg",
+      "truth": "Eureka demo illustration \"logos/badge.svg\"",
+      "type": "described",
+      "raw": " The demo-badge.png icon is present on the right side of the square.",
+      "ms": 951.1449999809265,
+      "firstTokenMs": 758.9150000214577,
+      "tokens": 13,
+      "interrupted": false,
+      "prepMs": 4.790000021457672,
+      "inputSize": [
+        384,
+        384
+      ],
+      "sourceBytes": 341,
+      "clean": "The demo-badge.png icon is present on the right side of the square.",
+      "scores": {
+        "length": 67,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-welcome",
+      "kind": "illustration",
+      "file": "demo/demo-welcome.svg",
+      "truth": "Eureka demo illustration \"welcome.svg\"",
+      "type": "described",
+      "raw": " The demo-welcome.png file has been created to display an open source welcome screen for a new app/product.",
+      "ms": 933.5799999833107,
+      "firstTokenMs": 669.0450000166893,
+      "tokens": 18,
+      "interrupted": false,
+      "prepMs": 5.939999997615814,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 16927,
+      "clean": "The demo-welcome.png file has been created to display an open source welcome screen for a new app/product.",
+      "scores": {
+        "length": 106,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-wide-banner-final",
+      "kind": "illustration",
+      "file": "demo/demo-wide-banner-final.svg",
+      "truth": "Eureka demo illustration \"Wide Banner (final).svg\"",
+      "type": "described",
+      "raw": " The demo-world-banner-finally.png.",
+      "ms": 719.5699999928474,
+      "firstTokenMs": 570.6899999976158,
+      "tokens": 3,
+      "interrupted": false,
+      "prepMs": 6.129999995231628,
+      "inputSize": [
+        768,
+        128
+      ],
+      "sourceBytes": 14587,
+      "clean": "The demo-world-banner-finally.png.",
+      "scores": {
+        "length": 34,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-eagle",
+      "kind": "photo",
+      "file": "local/photo-eagle.jpg",
+      "truth": "eagle",
+      "type": "described",
+      "raw": " The eagle has white feathers, black eyes, yellow beak, and talons.",
+      "ms": 932.2649999856949,
+      "firstTokenMs": 750.375,
+      "tokens": 12,
+      "interrupted": false,
+      "prepMs": 5.810000002384186,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 84711,
+      "clean": "The eagle has white feathers, black eyes, yellow beak, and talons.",
+      "scores": {
+        "length": 66,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-owl",
+      "kind": "photo",
+      "file": "local/photo-owl.jpg",
+      "truth": "owl",
+      "type": "described",
+      "raw": " The bird looks like an owl. It has black feathers on top and white and brown feathers on the bottom.",
+      "ms": 1014.0149999856949,
+      "firstTokenMs": 778.9950000047684,
+      "tokens": 21,
+      "interrupted": false,
+      "prepMs": 7.474999964237213,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 148925,
+      "clean": "The bird looks like an owl. It has black feathers on top and white and brown feathers on the bottom.",
+      "scores": {
+        "length": 100,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-parrot",
+      "kind": "photo",
+      "file": "local/photo-parrot.jpg",
+      "truth": "parrot",
+      "type": "described",
+      "raw": " The red color of the bird’s beak has been highlighted in bright red.",
+      "ms": 928.7400000095367,
+      "firstTokenMs": 748.2699999809265,
+      "tokens": 14,
+      "interrupted": false,
+      "prepMs": 5.905000030994415,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 88173,
+      "clean": "The red color of the bird’s beak has been highlighted in bright red.",
+      "scores": {
+        "length": 68,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-penguin",
+      "kind": "photo",
+      "file": "local/photo-penguin.jpg",
+      "truth": "penguin",
+      "type": "described",
+      "raw": " The black and white penguin has an orange beak. It looks like a bird looking up to the right side of the frame.",
+      "ms": 1028.6400000452995,
+      "firstTokenMs": 750.410000026226,
+      "tokens": 24,
+      "interrupted": false,
+      "prepMs": 4.810000002384186,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 48290,
+      "clean": "The black and white penguin has an orange beak. It looks like a bird looking up to the right side of the frame.",
+      "scores": {
+        "length": 111,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-zebra",
+      "kind": "photo",
+      "file": "local/photo-zebra.jpg",
+      "truth": "zebra",
+      "type": "described",
+      "raw": " The photo shows a zebra standing in tall grass.",
+      "ms": 844.6349999904633,
+      "firstTokenMs": 738.6099999547005,
+      "tokens": 10,
+      "interrupted": false,
+      "prepMs": 8.639999985694885,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 124712,
+      "clean": "A zebra standing in tall grass.",
+      "scores": {
+        "length": 31,
+        "overLength": false,
+        "openerStripped": true,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-sunflower",
+      "kind": "photo",
+      "file": "local/photo-sunflower.jpg",
+      "truth": "sunflower",
+      "type": "described",
+      "raw": " The sunflowers are blooming.",
+      "ms": 796.5150000452995,
+      "firstTokenMs": 734.2400000095367,
+      "tokens": 5,
+      "interrupted": false,
+      "prepMs": 5.650000035762787,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 138482,
+      "clean": "The sunflowers are blooming.",
+      "scores": {
+        "length": 28,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-red-rose",
+      "kind": "photo",
+      "file": "local/photo-red-rose.jpg",
+      "truth": "red rose",
+      "type": "described",
+      "raw": " The red rose flower has petals spread out wide, some closed buds still open, but fully bloomed. It’s a pretty red rose flower, which looks like a red rose to the left side of the frame, though the top part of the petals is pinker than usual. There are two small white flowers on either side of the stem, each about an inch long, and there are three",
+      "ms": 1611.0550000071526,
+      "firstTokenMs": 757.1150000095367,
+      "tokens": 69,
+      "interrupted": false,
+      "prepMs": 6.959999978542328,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 74424,
+      "clean": "The red rose flower has petals spread out wide, some closed buds still open, but fully bloomed. It’s a pretty red rose flower, which looks like a red rose to the left side of the frame, though the top part of the petals is pinker than usual.",
+      "scores": {
+        "length": 241,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-dandelion",
+      "kind": "photo",
+      "file": "local/photo-dandelion.jpg",
+      "truth": "dandelion",
+      "type": "described",
+      "raw": " The dandelion flower has a brown center surrounded by white petals. It appears to have multiple seeds inside which appear to be white and yellow.",
+      "ms": 1044.089999973774,
+      "firstTokenMs": 750.6850000023842,
+      "tokens": 26,
+      "interrupted": false,
+      "prepMs": 6.01500004529953,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 124303,
+      "clean": "The dandelion flower has a brown center surrounded by white petals. It appears to have multiple seeds inside which appear to be white and yellow.",
+      "scores": {
+        "length": 145,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-lotus",
+      "kind": "photo",
+      "file": "local/photo-lotus.jpg",
+      "truth": "lotus",
+      "type": "described",
+      "raw": " The flower has petals spread out to form a blossom.",
+      "ms": 856.1699999570847,
+      "firstTokenMs": 735.914999961853,
+      "tokens": 11,
+      "interrupted": false,
+      "prepMs": 5.060000002384186,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 78727,
+      "clean": "The flower has petals spread out to form a blossom.",
+      "scores": {
+        "length": 51,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 0,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-guitar",
+      "kind": "photo",
+      "file": "local/photo-guitar.jpg",
+      "truth": "guitar",
+      "type": "described",
+      "raw": " The guitar has two strings on each end. It looks like a red color wood pick. There are some tags near the top.",
+      "ms": 1021.7800000309944,
+      "firstTokenMs": 736.1800000071526,
+      "tokens": 24,
+      "interrupted": false,
+      "prepMs": 5.935000002384186,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 97828,
+      "clean": "The guitar has two strings on each end. It looks like a red color wood pick. There are some tags near the top.",
+      "scores": {
+        "length": 110,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-piano",
+      "kind": "photo",
+      "file": "local/photo-piano.jpg",
+      "truth": "piano",
+      "type": "described",
+      "raw": " The piano keyboard is black and white.",
+      "ms": 849.3449999690056,
+      "firstTokenMs": 754.4249999523163,
+      "tokens": 8,
+      "interrupted": false,
+      "prepMs": 6.699999988079071,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 50225,
+      "clean": "The piano keyboard is black and white.",
+      "scores": {
+        "length": 38,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-violin",
+      "kind": "photo",
+      "file": "local/photo-violin.jpg",
+      "truth": "violin",
+      "type": "described",
+      "raw": " The violin looks like a red color wood instrument. It has black strings attached to the top part of the body. There are white objects on the left side of the guitar neck.",
+      "ms": 1129.4050000309944,
+      "firstTokenMs": 747.4900000095367,
+      "tokens": 34,
+      "interrupted": false,
+      "prepMs": 9.990000009536743,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 102298,
+      "clean": "The violin looks like a red color wood instrument. It has black strings attached to the top part of the body. There are white objects on the left side of the guitar neck.",
+      "scores": {
+        "length": 170,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-turntable",
+      "kind": "photo",
+      "file": "local/photo-turntable.jpg",
+      "truth": "turntable",
+      "type": "described",
+      "raw": " The photo-tortured video has been uploaded to the gallery on Flickr.com. It was created by a person who works as an artist. He likes to create videos about his art projects.",
+      "ms": 1164.7599999904633,
+      "firstTokenMs": 734.4800000190735,
+      "tokens": 32,
+      "interrupted": false,
+      "prepMs": 6.135000050067902,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 129642,
+      "clean": "The photo-tortured video has been uploaded to the gallery on Flickr.com. It was created by a person who works as an artist. He likes to create videos about his art projects.",
+      "scores": {
+        "length": 173,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 0,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-cactus",
+      "kind": "photo",
+      "file": "local/photo-cactus.jpg",
+      "truth": "cactus",
+      "type": "described",
+      "raw": " The cactus has many flowers growing on it.",
+      "ms": 843.5,
+      "firstTokenMs": 746.9250000119209,
+      "tokens": 9,
+      "interrupted": false,
+      "prepMs": 7.009999990463257,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 167081,
+      "clean": "The cactus has many flowers growing on it.",
+      "scores": {
+        "length": 42,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-earth",
+      "kind": "photo",
+      "file": "local/photo-earth.jpg",
+      "truth": "earth",
+      "type": "described",
+      "raw": " The earth as seen from space.",
+      "ms": 805.839999973774,
+      "firstTokenMs": 731.9900000095367,
+      "tokens": 7,
+      "interrupted": false,
+      "prepMs": 7.264999985694885,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 110651,
+      "clean": "The earth as seen from space.",
+      "scores": {
+        "length": 29,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-lightning",
+      "kind": "photo",
+      "file": "local/photo-lightning.jpg",
+      "truth": "lightning",
+      "type": "described",
+      "raw": " The photo-lighting.jpg was taken during a lightning storm on an overcast night.",
+      "ms": 939.4150000214577,
+      "firstTokenMs": 737.8199999928474,
+      "tokens": 13,
+      "interrupted": false,
+      "prepMs": 7.449999988079071,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 70256,
+      "clean": "The photo-lighting.jpg was taken during a lightning storm on an overcast night.",
+      "scores": {
+        "length": 79,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-fortune-cookie",
+      "kind": "photo",
+      "file": "local/photo-fortune-cookie.jpg",
+      "truth": "fortune cookie",
+      "type": "described",
+      "raw": " The photo-fortune-cookie sits on a white background.",
+      "ms": 872.0049999952316,
+      "firstTokenMs": 732.1100000143051,
+      "tokens": 8,
+      "interrupted": false,
+      "prepMs": 5.495000004768372,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 56467,
+      "clean": "The photo-fortune-cookie sits on a white background.",
+      "scores": {
+        "length": 52,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-gingerbread-man",
+      "kind": "photo",
+      "file": "local/photo-gingerbread-man.jpg",
+      "truth": "gingerbread man",
+      "type": "described",
+      "raw": " The gingerbread man has been decorated to look like a cookie. It looks like a gingerbread man wearing a red hat and white face paint. He has brownies on his head, arms, legs, and feet. There are three dots above each other near his eyes. He has two black circles behind him. He has a smile on his face.",
+      "ms": 1508.375,
+      "firstTokenMs": 739.9850000143051,
+      "tokens": 60,
+      "interrupted": false,
+      "prepMs": 6.75,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 94995,
+      "clean": "The gingerbread man has been decorated to look like a cookie. It looks like a gingerbread man wearing a red hat and white face paint. He has brownies on his head, arms, legs, and feet. There are three dots above each other near his eyes.",
+      "scores": {
+        "length": 237,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    }
+  ]
+}
