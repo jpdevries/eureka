@@ -238,6 +238,7 @@ creates the live region itself.
 | `editable` | In grid mode, Enter, F2 or typing edits a cell whose column is `data-editable` |
 | `selectable`, `multiselect` | In grid mode, Space selects the focused row; `multiselect` allows several (`aria-multiselectable`). A [selection column](#selecting-rows-for-a-bulk-action) implies both |
 | `page-step` | Rows moved by Page Up and Page Down in grid mode and rows mode (default 10) |
+| `actions` | `focus`: on a device with a mouse (`(hover: hover) and (pointer: fine)`), hovering a row shows neither its toolbar nor, in rows mode, its actions line; the keyboard does, and a right click opens the menu. A touch screen keeps the tap (see [Row actions](#row-actions-toolbar-menu-shortcuts)) |
 | `rows` | Rows mode: the rows are one tab stop, as the media browser's listing, with each row's actions on a line under it (see [Rows like the media browser's listing](#rows-like-the-media-browsers-listing)). Grid mode (`interactive`) takes precedence while set |
 | `panel` | The filter panel layout: the head beside the table in a start-side column, collapsible with the toggle `renderPanel` renders (see [Filters in a side panel](#filters-in-a-side-panel)). Without the element, `.a11y-table--panel` on the wrapper. Combines with `frame` |
 | `frame` | The frame layout: head and foot stay on screen, the table scrolls between them with a sticky header row. Give the element a bounded block size. Below 48em wide or 34em tall the frame releases (the page scrolls, the header row stops sticking, the table keeps its horizontal scroll), so a zoomed or narrow page reflows; `frame="always"` keeps it. Without the element, the same layout is `.a11y-table--frame` (and `.a11y-table--frame-always`) on a wrapper |
@@ -542,6 +543,21 @@ Shift+F10 or the Menu key with focus in it, or the menu button. The first item t
 Escape and Tab close it and return focus to where it came from, and an item runs its action through the same form,
 so `a11y-table-action` fires as it would for a click. On the markup, an action's form carries `data-keys` and
 `data-primary` and its button the class `dangerous`, which is also how rows read from the table get them back.
+While the menu is open its row carries `data-menu="open"` and `data-menu-from` (`pointer`, `keyboard` or `button`).
+
+A host that treats the right click as the mouse's route to the actions can turn the hover trigger off with
+`actions="focus"`: on a device whose pointer hovers and is fine, hovering a row shows neither its toolbar nor its
+actions line, the faded toolbar takes no clicks, and a touch screen keeps the tap. The keyboard still shows them: in
+rows mode the element marks the row `data-focus="keyboard"` while it or one of its controls has keyboard focus, and
+the line is drawn for that mark, so it never hides under a focus move (a rule on `:focus` alone lets go between the
+blur and the next focus, and Chromium then finds the next control hidden and drops focus on the body). Whatever the
+host's stylesheet does, a focus move the element makes that cannot land falls back to the row (grid mode: the cell),
+and focus dropped from a control that stopped being drawn comes back the same way, so a keyboard user is never
+dropped out of the grid.
+
+```html
+<a11y-table rows actions="focus" page-size="25" count="120">…</a11y-table>
+```
 
 ### Rows like the media browser's listing
 

@@ -26,6 +26,23 @@ test('without script: plain forms, no toolbar, no menu, and the flags on the mar
 test.describe('enhanced', () => {
   test.beforeEach(({ javaScriptEnabled }) => test.skip(!javaScriptEnabled, 'needs script'));
 
+  test('actions="focus": the toolbar is not shown on hover and takes no clicks while faded; focus shows it (GRID-56e)', async ({ page }) => {
+    await page.goto('/table/?cells=1&actions=focus&n=40&size=25');
+    await ready(page);
+    const tr = pausedRow(page);
+    const bar = tr.getByRole('toolbar');
+    const style = () => bar.evaluate((b) => { const s = getComputedStyle(b); return `${s.opacity} ${s.pointerEvents}`; });
+    expect(await style()).toBe('0 none');
+    await tr.locator('td[data-column="city"]').hover();
+    await page.waitForTimeout(200);
+    expect(await style()).toBe('0 none');
+    await bar.locator('button').first().focus();
+    await expect.poll(style).toBe('1 auto');
+    await page.keyboard.press('ArrowRight'); expect(await focused(page)).toMatch(/^button:Close /);
+    await page.keyboard.press('Tab');
+    await expect.poll(style).toBe('0 none');
+  });
+
   test('table mode: a toolbar per row named for it, one tab stop that the arrows move, shown on hover and focus, with the hint and aria-keyshortcuts', async ({ page }) => {
     await page.goto('/table/?cells=1&n=40&size=25');
     await ready(page);

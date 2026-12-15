@@ -371,7 +371,9 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   on the grid's current row, and stays in the layout otherwise, so Tab
   still reaches it and nothing is obscured (WCAG 1.4.13: no timer, it
   stays while the pointer or focus is on the row; hover is never the only
-  route). Rows the element draws get the same toolbar.
+  route). Rows the element draws get the same toolbar. With
+  `actions="focus"` (GRID-56e) hovering shows nothing on a device whose
+  pointer hovers and is fine.
 - **GRID-56b** The element holds one `<div class="a11y-table__menu"
   id="{prefix}menu" popover="manual" role="menu">` with `aria-label`
   "Actions for {row}", filled from the row it opens on with one `<button
@@ -389,7 +391,9 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   an item closes it, returns focus and then runs its action, and a
   pointer down outside, a resize or the row leaving the table closes it.
   Nothing opens from a text field. Without popover support the menu is
-  not offered; the toolbar still is.
+  not offered; the toolbar still is. While it is open the row carries
+  `data-menu="open"` and `data-menu-from`: `pointer` (the context menu),
+  `keyboard` (Shift+F10, the Menu key) or `button`.
 - **GRID-56c** An action's `keys` are chords ("Alt+Shift+P": `Ctrl`,
   `Alt`, `Shift`, `Meta` and a key; letters and digits match by physical
   key). While focus is in a data row and not in a text field, a chord
@@ -450,6 +454,30 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   a timer: WCAG 1.4.13), the Actions header visually hidden, and in the frame the
   header row group stuck as one. At Level 0 nothing changes: a plain
   table with every action visible, as GRID-55 says.
+- **GRID-56e** With `actions="focus"`, under `@media (hover: hover) and
+  (pointer: fine)` hovering a row shows neither its toolbar nor, in rows
+  mode, its actions line, and the faded toolbar takes no pointer events,
+  so nothing invisible can be pressed; a touch screen keeps the hover
+  trigger, since a tap is how it reaches them. The toolbar is shown while
+  focus is in it and on the grid's current row; the actions line is drawn
+  while the row holds keyboard focus, while a control in it has focus, and
+  while a menu the keyboard or the menu button opened is open (a
+  right-clicked one is the pointer's route and draws nothing). The element
+  marks a body row `data-focus="keyboard"` in rows mode while it or one of
+  its controls has keyboard focus (focus that arrives `:focus-visible`, or
+  a key pressed in the row), and drops the mark when focus leaves the row;
+  a move within the row keeps it, since a rule on `:focus` alone lets go
+  between the blur and the next focus, and Chromium then finds the next
+  control hidden and drops focus on the body. In either mode a focus move
+  the element makes within a row (the arrow keys, Home and End, Enter into
+  a cell's control, the menu's return) that does not land because the
+  host's stylesheet keeps the control from being focusable falls back to
+  the row in rows mode, the current cell in grid mode or the toolbar's
+  first drawn control in table mode, and focus that leaves a control for
+  nowhere because the control stopped being drawn comes back the same way,
+  so a keyboard user is never dropped out of the grid (2.1.1, 2.4.3). A
+  click elsewhere or the window losing focus leaves a drawn control and is
+  left alone.
 - **GRID-58** A table MAY have a selection column, first in every row,
   so rows can be chosen and submitted with a host's form at Level 0. Its
   header is `<th scope="col" class="a11y-table__select"
@@ -553,7 +581,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   a selection column, GRID-58), `page-step`, `frame`, `panel` (GRID-27),
   `new-tabs` (GRID-57), `windowing` (GRID-69), `page-sizes` (`10,20,50,all`:
   the element's own "Rows per page" options, replacing the server's; the
-  current size is always among them). `interactive` MAY change at runtime.
+  current size is always among them), `actions` (`focus`, GRID-56e).
+  `interactive` MAY change at runtime.
 - **GRID-69** With `windowing` (a threshold, default 300), a view with
   more rows than the threshold is windowed after the media browser's
   10 PERF-12b..d: the rows are cut into fixed blocks, the DOM holds the

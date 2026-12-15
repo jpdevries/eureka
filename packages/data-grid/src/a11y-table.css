@@ -46,6 +46,14 @@
 @media (prefers-reduced-motion: reduce) { .a11y-table__toolbar { transition: none; } }
 .a11y-table__toolbar .a11y-table__action + .a11y-table__action { margin-inline-start: 0; }
 .a11y-table__toolbar:focus-within, tr:hover > td > .a11y-table__toolbar, tr:has(> [tabindex="0"]) > td > .a11y-table__toolbar { opacity: 1; }
+/* actions="focus" (GRID-56e): on a device whose pointer hovers and is fine, hovering a row shows nothing; focus and
+   the grid's current row still do, and the faded toolbar takes no clicks, so nothing invisible can be pressed. A
+   touch screen keeps the hover trigger, since a tap is how it reaches the toolbar. */
+@media (hover: hover) and (pointer: fine) {
+  a11y-table[actions="focus"] .a11y-table__toolbar { pointer-events: none; }
+  a11y-table[actions="focus"] tr:hover > td > .a11y-table__toolbar { opacity: 0; }
+  a11y-table[actions="focus"] :is(.a11y-table__toolbar:focus-within, tr:has(> [tabindex="0"]) > td > .a11y-table__toolbar) { opacity: 1; pointer-events: auto; }
+}
 .a11y-table__action button:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
 .a11y-table__menubutton { all: unset; cursor: pointer; font: inherit; line-height: 1; display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; border-radius: var(--_a11y-radius); }
 .a11y-table__menubutton:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
@@ -114,7 +122,16 @@ a11y-table[rows][data-ready]:not([interactive]) tbody > tr[aria-selected="true"]
   a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > thead th[data-type="actions"] { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; }
   a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr > td.a11y-table__actions { grid-column: 1 / -1; grid-row: 2; display: none; border-inline-start-width: 1px; white-space: normal; }
   a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr:is(:hover, :focus, :focus-within, [data-menu="open"]) > td.a11y-table__actions { display: block; } /* and while the row's menu is open, since focus is then in the menu */
-  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr > td.a11y-table__actions .a11y-table__toolbar { opacity: 1; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr > td.a11y-table__actions .a11y-table__toolbar { opacity: 1; pointer-events: auto; }
+  /* actions="focus" (GRID-56e): with a fine pointer that hovers, the line is drawn while the row holds keyboard focus
+     (the element's data-focus="keyboard", which a move within the row keeps: a rule on :focus alone lets go between
+     the blur and the next focus, and Chromium then finds the next control hidden and drops focus on the body) and
+     while the menu the keyboard or the menu button opened is open (it returns focus to that button); a hover or a
+     click on the row draws nothing, and a right-clicked menu is the pointer's route to the actions */
+  @media (hover: hover) and (pointer: fine) {
+    a11y-table[rows][data-ready][actions="focus"]:not([interactive]) .a11y-table__table > tbody > tr > td.a11y-table__actions { display: none; }
+    a11y-table[rows][data-ready][actions="focus"]:not([interactive]) .a11y-table__table > tbody > tr:is([data-focus="keyboard"], :has(:focus), [data-menu="open"]:not([data-menu-from="pointer"])) > td.a11y-table__actions { display: block; }
+  }
   a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr:is(.a11y-table__detail, .a11y-table__spacer) > td { grid-column: 1 / -1; }
   a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr.a11y-table__spacer { display: block; }
   /* in the frame the header row group sticks as one (a sticky cell would be held inside its row's box) */
