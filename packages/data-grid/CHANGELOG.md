@@ -1,5 +1,11 @@
 # @mrktps/eureka-data-grid
 
+## 3.0.0-alpha.11
+
+### Minor Changes
+
+- [#201](https://github.com/jpdevries/eureka/pull/201) [`6f4b9ad`](https://github.com/jpdevries/eureka/commit/6f4b9ad2532e028dba7058c1cc74896a8a2bb7d6) Thanks [@jpdevries](https://github.com/jpdevries)! - data-grid: `menu-button="none"` on the element leaves the ⋯ menu button out of every actions cell; the row actions menu still opens from a right click, Shift+F10 and the Menu key (GRID-56a, GRID-67)
+
 ## 3.0.0-alpha.10
 
 ### Minor Changes
