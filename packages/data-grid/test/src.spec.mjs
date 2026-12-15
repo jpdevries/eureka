@@ -51,6 +51,24 @@ test.describe('src mode hydrates from the markup', () => {
     await expect(page.locator('tbody tr[data-id]:not([data-group])').first()).toBeVisible();
   });
 
+  test('two group levels and two expanded groups reach the server whole: the rows stay grouped by country, then city, with no NaN aggregate', async ({ page }) => {
+    await page.goto('/grid/?source=server&n=300000&frame=1&g=country&g=city');
+    await ready(page, 'remote');
+    const f = await fetches(page);
+    expect(f).toHaveLength(1);
+    expect(new URLSearchParams(f[0]).getAll('g')).toEqual(['country', 'city']); // through alpha.17 only `g=city` was asked
+    await expect(page.locator('tbody tr.a11y-table__group')).toHaveCount(13); // the countries, collapsed; not the 16 cities
+    expect(await page.locator('tbody').textContent()).not.toContain('NaN');
+    await page.goto('/grid/?source=server&n=300000&frame=1&g=country&x=country%3ABrazil');
+    await ready(page, 'remote');
+    const one = (await view(page)).pageCount; // Brazil's rows alone
+    await page.goto('/grid/?source=server&n=300000&frame=1&g=country&x=country%3ABrazil&x=country%3AJapan');
+    await ready(page, 'remote');
+    expect(new URLSearchParams((await fetches(page))[0]).getAll('x')).toEqual(['country:Brazil', 'country:Japan']);
+    expect((await view(page)).pageCount).toBeGreaterThan(one); // Japan's rows are open too (its group row is pages after Brazil's)
+    await expect(page.locator('tbody tr.a11y-table__group[aria-expanded="true"]').first()).toContainText('Brazil');
+  });
+
   test('a grouped first view without the rows in a block is fetched, as is every first view with src-hydrate="fetch"', async ({ page }) => {
     await page.goto('/table/?source=server&n=2000&g=country');
     await ready(page, 'remote');

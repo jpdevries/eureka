@@ -355,6 +355,19 @@ export function queryParams(q: Query, base: URLSearchParams = new URLSearchParam
   return p;
 }
 
+/**
+ * The request for a query against a `src` endpoint: the query's parameters over the endpoint's own, a repeated one
+ * (`g`, `x`, `d`) with every value, a parameter the endpoint carries itself (the demo's `n`) kept unless the query names it.
+ */
+export function srcUrl(src: string, q: Query, base: string | URL): URL {
+  const url = new URL(src, base);
+  const params = queryParams(q);
+  for (const k of new Set(params.keys())) url.searchParams.delete(k); // `set` would keep one value of a repeated parameter
+  for (const [k, v] of params) url.searchParams.append(k, v);
+  if (q.facets) url.searchParams.set('facets', '1');
+  return url;
+}
+
 export function nextDir(current: Sort | null, columnId: string): SortDir {
   return current?.id === columnId && current.dir === 'ascending' ? 'descending' : 'ascending';
 }
