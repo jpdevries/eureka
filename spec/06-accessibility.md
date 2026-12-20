@@ -44,12 +44,17 @@ maps the axe findings on the v2 baseline to requirements.
   pattern an element implements: the Level 1+ listing is a `<table
   role="grid">` because its rows are one tab stop navigated with the
   arrow keys (02 HTML-60), and that role is what makes screen readers
-  hand those keys to the page. v2's `role="navigation"` on a `<select>`,
+  hand those keys to the page. For the same reason the directory tree
+  is a `role="tree"` of `treeitem`s and `group`s (02 HTML-32): it is one
+  tab stop navigated with the arrow keys (05 KEY-B13). The roles sit on
+  elements that may take them, a `<div>` inside the `<nav>` and a
+  `<span>` per directory. v2's `role="navigation"` on a `<select>`,
   `role="menuitem"` on a `<label>`, `role="tree"`/`treeitem` on
   `<nav>`/`<summary>`, and `role="listbox"`/`option` on button groups
   are all withdrawn (axe
   `aria-allowed-role`, `aria-required-children`, `aria-prohibited-attr`,
-  `presentation-role-conflict` on v2).
+  `presentation-role-conflict` on v2). Through 3.0.0-alpha.29 v3 had no
+  tree role at all, and every directory was two tab stops.
 - **A11Y-11** Landmarks: the source panel is `complementary`, the filter
   is `search`, the listing controls are a `toolbar`, the whole instance
   is a `region` named "Media Browser" when it is not the page's `main`.

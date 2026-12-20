@@ -103,8 +103,10 @@ integration test may notice:
 - The listing is always a `<table>`; grid, thumb, list and masonry are
   CSS, not different markup. Masonry no longer needs JavaScript.
 - Dialogs are native `<dialog>` elements; the page behind them is `inert`.
-- The source tree uses `<details>` disclosures plus buttons, not nested
-  interactive elements.
+- The source tree is an ARIA tree: one tab stop, moved through with the
+  arrow keys, Enter to go into a directory. Each directory's name is a
+  `<span role="treeitem">` (class `eureka__tree-link`, as before); the
+  `<details>` disclosure beside it is for the pointer.
 - Custom properties are registered in `spec/data/theme-tokens.json`. All
   2.0 tokens (`--active`, `--light-bg`, `--link-color`…) still apply; some
   defaults changed to meet 4.5:1 contrast. The accessible themes are

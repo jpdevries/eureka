@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => { v3only('drag to move (02 HTML-91b)'); awai
 
 const API = '/assets/components/eureka/media/sources';
 const listed = async (request, dir) => (await (await request.get(`${API}/0?path=${encodeURIComponent(dir)}`)).json()).map((e) => e.filename ?? e.foldername);
-const treeFolder = (page, name) => page.getByRole('navigation', { name: 'Directories' }).getByRole('button', { name, exact: true });
+const treeFolder = (page, name) => page.getByRole('tree', { name: 'Directories' }).getByRole('treeitem', { name, exact: true });
 
 /** Record whether any element took the drop-target highlight during the next drag (02 HTML-91b). */
 const watchHighlight = (page) => page.evaluate(() => { window.__highlighted = []; new MutationObserver((ms) => { for (const m of ms) if (m.target.classList?.contains('eureka__drop-target')) window.__highlighted.push(m.target.dataset.cd ?? m.target.dataset.path); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] }); });
