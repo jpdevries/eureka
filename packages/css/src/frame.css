@@ -14,8 +14,9 @@
   /* flex-basis auto + min-size 0: fills and scrolls inside a bounded root, grows with content in an unbounded one */
   .eureka__table-wrapper { display: flex; flex-direction: column; min-block-size: 0; flex: 1 1 auto; }
 
+  /* LAY-10a: outside the query, which cannot style its own container */
+  .eureka-root:has(> :is(.eureka, eureka-browser)) { display: flex; flex-direction: column; }
   @container eureka (min-width: 40em) {
-    .eureka-root:has(> .eureka), .eureka-root:has(> eureka-browser) { display: flex; flex-direction: column; }
     .eureka { flex: 1 1 auto; min-block-size: 0; }
     .eureka > .eureka__browse-content { flex-direction: row; }
     .eureka__pathbrowser { flex: 0 0 14rem; display: flex; flex-direction: column; min-block-size: 0; }
@@ -23,10 +24,10 @@
     .eureka__pathbrowser .eureka__drop-area { flex: 0 1 12rem; }
     .eureka__table-wrapper > .eureka__table { display: flex; flex-direction: column; min-block-size: 0; flex: 1 1 auto; }
     .eureka__table > thead { flex: 0 0 auto; display: block; scrollbar-gutter: stable; }
-    .eureka__table > tbody { flex: 1 1 auto; display: block; min-block-size: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; }
+    .eureka__table > tbody { flex: 1 1 auto; display: block; min-block-size: 0; overflow-y: auto; scrollbar-gutter: stable; }
   }
   /* The wide frame needs a bounded block size to scroll inside; a host gives .eureka-root a height (100vh in the demo). */
-  .eureka-root.eureka-root--fill, .eureka-root:fullscreen { block-size: 100vh; block-size: 100dvh; overflow: auto; display: flex; flex-direction: column; }
+  .eureka-root.eureka-root--fill, .eureka-root:fullscreen { block-size: 100vh; block-size: 100dvh; overflow: auto; }
   .eureka-root:fullscreen { inline-size: 100vw; background: var(--bg-color); }
 
   /* Narrow frame (LAY-14/15) */

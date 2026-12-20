@@ -264,14 +264,22 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   `@markuptips/eureka-core`, but not from `<eureka-browser>`.
 - **STATE-52** The element exposes imperative methods mirroring the
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
-  `refresh()` (in place, STATE-22), `choose()`, and a read-only `state`
-  getter.
+  `refresh()` (in place, STATE-22), `choose()`, `dismiss()` (STATE-52b),
+  and a read-only `state` getter.
 - **STATE-52a** `cardFor(path)` returns the card
   element (02 HTML-66i) of the entry at `path` in the current listing,
   or `null` when the entry has no card, the mode shows none, or a
   windowed listing has not rendered its row. A host action's `run`
   uses it to reach the card its entries name (`detail.entries[n].path`,
   STATE-50a).
+- **STATE-52b** `dismiss()` does what Escape would do at that moment
+  (05 KEY-B5a) and returns whether anything was dismissed: the topmost
+  dialog of the instance is closed, else the row menu, else the filter's
+  text is cleared while the filter has focus, else the checked items are
+  unchecked; one step a call, `false` when there was nothing. It is for
+  a host dialog that hears Escape before the element does: the host
+  calls it in its own Escape handler and keeps its dialog open on
+  `true`.
 - **STATE-53** Location in the URL (issue #101). With `history` on (01;
   the `history` attribute or option, off by default, Level 1+), the
   element keeps its place in the page's own URL, for hosts that run the

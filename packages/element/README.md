@@ -76,8 +76,22 @@ Events (07 STATE-50): `eureka-choose` (`detail.items`), `eureka-close`,
 (`detail.{message, cause}`), `eureka-statechange` (`detail.state`, once
 per render). Methods (STATE-52): `navigate(source, path)`,
 `setView(mode)`, `refresh()` (re-fetches the current folder in place,
-keeping filter, focus and selection; STATE-22), `choose()`; `state` and
-`store` getters.
+keeping filter, focus and selection; STATE-22), `choose()`, `dismiss()`;
+`state` and `store` getters.
+
+Inside a dialog of your own: give `.eureka-root` a bounded block size
+and nothing else; the stylesheet lays it out and the listing scrolls
+inside it (04 LAY-10a). Escape goes to the innermost layer first (05
+KEY-B5a): the browser's own dialog, its row menu, a filter holding text,
+then the checked items; an Escape none of them uses is left for your
+dialog to close on. That works as is with a native `<dialog>` and with
+any dialog that hears keys as they bubble. A dialog library that listens
+in the capture phase on the document hears the key before the element
+can, so ask the element there:
+
+```js
+// e.g. Radix: <Dialog.Content onEscapeKeyDown={(event) => { if (el.dismiss()) event.preventDefault(); }}>
+```
 
 Host actions (01 CON-12a): register your own verbs on the rows and the
 choose bar. Each is a real button in the row toolbar and the row menu,

@@ -13,6 +13,19 @@ eureka-server --root ./media --thumbnails sharp --thumbnail-cache ./.thumbnails 
 eureka-server --root ./media --thumbnails sharp,magick --thumbnail-cache ./.thumbnails
 ```
 
+For a page on another origin (a front end on its own host), name the
+origins that may read the server and say how browsers reach it (spec 11
+MS-09b, MS-09c):
+
+```bash
+eureka-server --root ./media --allow-origin https://app.example.com --public-url https://media.example.com
+```
+
+`--allow-origin` takes a comma-separated list, or `*`, and puts the CORS
+headers on every response, the file bytes included; `--public-url` makes
+the URLs in listings absolute. `createEurekaHandler` and `startServer`
+take the same as `allowOrigin` and `publicUrl`. Neither is a sign-in.
+
 An S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Backblaze B2,
 DigitalOcean Spaces, Wasabi, Tigris, …) as a source, alone or beside
 directories, with the credentials in the usual AWS variables:

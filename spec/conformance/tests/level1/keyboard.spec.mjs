@@ -332,3 +332,64 @@ test('KEY-B1b Page Down and Page Up move a page of items and scroll the listing 
   expect(await top()).toBeGreaterThan(paged);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+// 05 KEY-B5a: Escape belongs to the innermost layer. A host dialog around the browser closes on an Escape nothing inside
+// used and stays open on one something did. The "host" here is a listener that hears keys as they bubble to the document.
+test('KEY-B5a an Escape the browser uses never reaches the host, and one it does not use does', async ({ page }) => {
+  v3only('v2 binds its keys on the document');
+  await page.evaluate(() => { window.__host = []; document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.__host.push(e.defaultPrevented); }); });
+  const heard = () => page.evaluate(() => window.__host.splice(0));
+  // nothing to dismiss: the key is the host's, not cancelled (a native <dialog> around the browser closes on it)
+  await focusRow(page, 'schildpad.jpg');
+  await page.keyboard.press('Escape');
+  expect(await heard()).toEqual([false]);
+  // the browser's own dialog closes, and only it
+  await page.keyboard.press(chord('showShortcuts'));
+  const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(await heard()).toEqual([]);
+  // the filter holding text is cleared, in every engine; empty, it lets the key go
+  const filter = filterBox(page);
+  await filter.fill('schild');
+  await expect(rows(page)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(filter).toHaveValue('');
+  await expect(filter).toBeFocused();
+  await expect(rowNamed(page, 'notes.txt')).toBeVisible();
+  expect(await heard()).toEqual([]);
+  await page.keyboard.press('Escape');
+  expect(await heard()).toEqual([false]);
+  // checked items are cleared; with none left the key is the host's again
+  await chooseModeRadio(page, 'multiple').check();
+  const row = await focusRow(page, 'schildpad.jpg');
+  await page.keyboard.press('Space');
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(row.getByRole('checkbox')).not.toBeChecked();
+  expect(await heard()).toEqual([]);
+  await page.keyboard.press('Escape');
+  expect(await heard()).toEqual([false]);
+});
+
+test('KEY-B5a dismiss() does what Escape would and reports it, for a host that hears the key first', async ({ page }) => {
+  v3only('a v3 method');
+  const dismiss = () => page.evaluate(() => document.querySelector('eureka-browser').dismiss());
+  expect(await dismiss()).toBe(false);
+  await focusRow(page, 'schildpad.jpg');
+  await page.keyboard.press(chord('showShortcuts'));
+  const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
+  await expect(dialog).toBeVisible();
+  expect(await dismiss()).toBe(true);
+  await expect(dialog).toHaveCount(0);
+  await expect(rowNamed(page, 'schildpad.jpg')).toBeFocused(); // focus goes back to what opened it (KEY-B5)
+  await setView(page, 'grid');
+  await focusRow(page, 'schildpad.jpg');
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menu')).toBeVisible();
+  expect(await dismiss()).toBe(true);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(rowNamed(page, 'schildpad.jpg')).toBeFocused();
+  expect(await dismiss()).toBe(false);
+});

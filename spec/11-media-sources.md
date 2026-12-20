@@ -209,6 +209,33 @@ Everything below holds for every driver.
   an upload with a file outside it with 415 before storing any of that
   request, matching by extension, by the declared type, or by the type
   the extension is known for.
+- **MS-09b A page on another origin.** The handler's `allowOrigin`
+  (the CLI's `--allow-origin`) lists the origins whose pages may read
+  the server from elsewhere, or `*` for any. With it set, every response
+  the handler writes carries the CORS headers, not only the API's JSON:
+  the file bytes (ranges included), text thumbnails, rendered previews,
+  bundled assets and errors, because a host page fetches a chosen file
+  to copy it and draws thumbnails into a canvas. A listed origin is
+  echoed in `Access-Control-Allow-Origin` with `Vary: Origin`, also on
+  answers to origins not listed, so a shared cache never hands one
+  origin's answer to another; `*` is sent as itself.
+  `Access-Control-Expose-Headers` names `Accept-Ranges`,
+  `Content-Length`, `Content-Range` and `ETag`. A preflight to one of
+  the handler's own routes is answered 204 with the API's methods, the
+  headers it asked for and a ten-minute `Access-Control-Max-Age`.
+  Unset, no CORS header is sent. The option adds no sign-in: it says
+  which pages a browser lets read the answers, not who may ask, and a
+  listed origin may also write wherever the source allows writing
+  (MS-09).
+- **MS-09c Public URL.** The handler's `publicUrl` (the CLI's
+  `--public-url`) is how browsers reach the server: an http(s) URL,
+  with a path when a proxy adds one. With it set, every root-relative
+  URL in a listing (`absoluteURL`, `absolutePreviewURL`, each rendition's
+  `url`, each track's `src`) is answered absolute under it, so a page on
+  another origin does not resolve them against itself. URLs that already
+  name a host (a CDN, MS-24) are left alone, the thumbnail version of
+  MS-04d stays on, and the server-rendered page keeps its relative URLs.
+  Anything else as `publicUrl` is refused when the handler is made.
 - **MS-08** Backend failures surface as errors with an HTTP `status`
   (400s for the client's mistakes, 502 for a provider that misbehaved,
   403 for refused credentials) and a message that does not include the
