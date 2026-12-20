@@ -1,5 +1,34 @@
 # @markuptips/eureka-server
 
+## 3.0.0-alpha.26
+
+### Minor Changes
+
+- [#238](https://github.com/markuptips/eureka/pull/238) [`2803580`](https://github.com/markuptips/eureka/commit/2803580e3eba0c4eae4a672d1504910229ac9871) Thanks [@jpdevries](https://github.com/jpdevries)! - `createAtprotoIndexSource`: one AT Protocol collection across many repositories, read-only (11 §4.3.1, MS-94..MS-97).
+
+  The protocol has no network-wide listing, so the host names an index: the URL of an endpoint that answers
+  `GET ?collection=&limit=&cursor=` with the body of `com.atproto.repo.listRecords` (`{ records: [{ uri, cid, value }],
+cursor }`; a row may add `handle`, `createdAt` or `indexedAt`, and `did`), or a function for any other shape. The
+  source lists `recent/`, the newest records of every repository (200 by default), and one folder per repository, named
+  by its handle when the index gives one and by its DID otherwise. Entries are those of the single-repository source
+  (`title`, `card`, the JSON as bytes and as a text thumbnail, the `atproto` object) plus `atproto.handle` and
+  `atproto.blobs`, the record's blob references as data.
+
+  The first read answers `recent/` as soon as enough records are in and the rest when the index is all read; after
+  `cacheTtl` the index is served stale while it is read again. The source fetches nothing but the index: it resolves no
+  DID and serves no blob, because those addresses come from whoever published a record.
+
+  On the CLI: `--atproto-index <url> --atproto-index-collection <nsid>`, with `--atproto-index-name` and
+  `--atproto-index-recent`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka@3.0.0-alpha.26
+  - @markuptips/eureka-core@3.0.0-alpha.26
+  - @markuptips/eureka-html@3.0.0-alpha.26
+  - @markuptips/eureka-css@3.0.0-alpha.26
+
 ## 3.0.0-alpha.25
 
 ### Minor Changes
