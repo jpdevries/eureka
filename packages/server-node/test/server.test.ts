@@ -386,3 +386,77 @@ describe('a thumbnail that is not final for its URL (11 MS-04d)', async () => {
     } finally { server.close(); }
   });
 });
+
+describe('a page on another origin (11 MS-09b, MS-09c)', async () => {
+  const { it, expect } = await import('vitest');
+  const fs = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { createFilesystemSource, createEurekaHandler, startServer, absoluteUrls } = await import('../src/index.js');
+  const media = async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'eureka-cors-'));
+    await fs.writeFile(path.join(root, 'notes.txt'), 'hello world\n');
+    return root;
+  };
+  it('answers a listed origin on the API, the file bytes and the thumbnail, and nobody else', async () => {
+    const srv = await startServer({ sources: [createFilesystemSource({ id: 0, name: 'fs', root: await media() })], port: 0, allowOrigin: 'https://app.example/, https://other.example' });
+    try {
+      const base = `http://127.0.0.1:${srv.port}`;
+      for (const url of [`${base}/media/sources/0?path=/`, `${base}/sources/fs/notes.txt`, `${base}/sources/fs/__thumb/notes.txt`, `${base}/sources/fs/missing.txt`]) {
+        const ok = await fetch(url, { headers: { origin: 'https://other.example' } });
+        expect(ok.headers.get('access-control-allow-origin'), url).toBe('https://other.example');
+        expect(ok.headers.get('vary'), url).toBe('Origin');
+        expect(ok.headers.get('access-control-expose-headers'), url).toContain('Content-Range');
+        const no = await fetch(url, { headers: { origin: 'https://evil.example' } });
+        expect(no.headers.get('access-control-allow-origin'), url).toBeNull();
+        expect(no.headers.get('vary'), url).toBe('Origin'); // a cache must not hand one origin's answer to another
+      }
+      const ranged = await fetch(`${base}/sources/fs/notes.txt`, { headers: { origin: 'https://app.example', range: 'bytes=0-4' } });
+      expect(ranged.status).toBe(206);
+      expect(ranged.headers.get('access-control-allow-origin')).toBe('https://app.example');
+      expect(await ranged.text()).toBe('hello');
+    } finally { await srv.close(); }
+  });
+  it('answers a preflight, and only for its own routes', async () => {
+    const srv = await startServer({ sources: [createFilesystemSource({ id: 0, name: 'fs', root: await media() })], port: 0, allowOrigin: ['https://app.example'] });
+    try {
+      const base = `http://127.0.0.1:${srv.port}`;
+      const pre = await fetch(`${base}/media/sources/0?path=/a`, { method: 'OPTIONS', headers: { origin: 'https://app.example', 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type, x-thing' } });
+      expect(pre.status).toBe(204);
+      expect(pre.headers.get('access-control-allow-origin')).toBe('https://app.example');
+      expect(pre.headers.get('access-control-allow-methods')).toContain('PUT');
+      expect(pre.headers.get('access-control-allow-headers')).toBe('content-type, x-thing');
+      expect((await fetch(`${base}/elsewhere`, { method: 'OPTIONS', headers: { origin: 'https://app.example', 'access-control-request-method': 'GET' } })).status).toBe(404);
+    } finally { await srv.close(); }
+  });
+  it('answers any origin with *, and sends no CORS header when the option is unset', async () => {
+    const root = await media();
+    const any = await startServer({ sources: [createFilesystemSource({ id: 0, name: 'fs', root })], port: 0, allowOrigin: '*' });
+    const none = await startServer({ sources: [createFilesystemSource({ id: 0, name: 'fs', root })], port: 0 });
+    try {
+      const star = await fetch(`http://127.0.0.1:${any.port}/sources/fs/notes.txt`, { headers: { origin: 'https://anyone.example' } });
+      expect(star.headers.get('access-control-allow-origin')).toBe('*');
+      expect(star.headers.get('vary')).toBeNull();
+      const plain = await fetch(`http://127.0.0.1:${none.port}/sources/fs/notes.txt`, { headers: { origin: 'https://anyone.example' } });
+      expect(plain.headers.get('access-control-allow-origin')).toBeNull();
+      expect(plain.headers.get('vary')).toBeNull();
+    } finally { await any.close(); await none.close(); }
+  });
+  it('makes root-relative URLs absolute under publicUrl, and fetches them back', async () => {
+    const srv = await startServer({ sources: [createFilesystemSource({ id: 0, name: 'fs', root: await media() })], port: 0, publicUrl: 'https://media.example.com/proxy/' });
+    try {
+      const listing = await (await fetch(`http://127.0.0.1:${srv.port}/media/sources/0?path=/`)).json();
+      const notes = listing.find((e) => e.filename === 'notes.txt');
+      expect(notes.absoluteURL).toBe('https://media.example.com/proxy/sources/fs/notes.txt');
+      expect(notes.absolutePreviewURL).toMatch(/^https:\/\/media\.example\.com\/proxy\/sources\/fs\/__thumb\/notes\.txt\?v=/); // still versioned (MS-04d)
+    } finally { await srv.close(); }
+  });
+  it('leaves URLs that name a host alone, and reaches renditions and tracks', () => {
+    const out = absoluteUrls([{ directory: '/', path: 'a.mp4', filename: 'a.mp4', absoluteURL: 'https://cdn.example/a.mp4', absolutePreviewURL: '//cdn.example/a.jpg', editedOn: 0, fileSize: 1, renditions: [{ url: '/sources/fs/__preview/a.mp4?w=320', width: 320 }], tracks: [{ src: '/sources/fs/a.en.vtt' }] }], 'https://m.example');
+    expect(out[0]).toMatchObject({ absoluteURL: 'https://cdn.example/a.mp4', absolutePreviewURL: '//cdn.example/a.jpg', renditions: [{ url: 'https://m.example/sources/fs/__preview/a.mp4?w=320', width: 320 }], tracks: [{ src: 'https://m.example/sources/fs/a.en.vtt' }] });
+    expect(absoluteUrls({ error: 'x' }, 'https://m.example')).toEqual({ error: 'x' });
+  });
+  it('refuses a publicUrl that is not an http(s) URL', async () => {
+    expect(() => createEurekaHandler({ sources: [], publicUrl: '/media' })).toThrow(/publicUrl/);
+  });
+});

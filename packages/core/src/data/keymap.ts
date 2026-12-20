@@ -223,7 +223,7 @@ const data = {
       "v2": [
         "alt+z"
       ],
-      "notes": "Escape deselects only when no dialog is open and the filter is empty"
+      "notes": "Escape deselects only when no dialog is open and the filter is empty; with nothing checked the key is left to the host (KEY-B5a)"
     },
     {
       "id": "KEY-15",

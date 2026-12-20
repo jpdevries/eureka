@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 // eureka-server --root ./media [--name filesystem] [--port 3000] [--base-path /] [--static ./public] [--render] [--enhance]
+//               [--allow-origin https://app.example,https://other.example | *] [--public-url https://media.example.com]
+// --allow-origin answers pages on those origins (CORS on every response, the file bytes included; 11 MS-09b);
+// --public-url is how browsers reach this server, so entries carry absolute URLs (11 MS-09c).
 //               [--s3-bucket media --s3-region us-east-1 --s3-endpoint https://… --s3-prefix lib --s3-public-url https://cdn… --s3-name bucket]
 // --render serves the Level 0 page (and its stylesheet) at --base-path; --enhance adds the <eureka-browser> element bundle.
 // An S3-compatible source (spec 11) reads its credentials from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (/ AWS_SESSION_TOKEN).
@@ -101,6 +104,8 @@ const { port } = await startServer({
   host: String(args.host ?? '127.0.0.1'),
   basePath: String(args['base-path'] ?? '/'),
   ...(typeof args.static === 'string' ? { staticDir: args.static } : {}),
+  ...(typeof args['allow-origin'] === 'string' ? { allowOrigin: args['allow-origin'] } : {}),
+  ...(typeof args['public-url'] === 'string' ? { publicUrl: args['public-url'] } : {}),
   ...(args.render || args.enhance ? { renderPage: createDefaultRenderer({ enhance: !!args.enhance }), assetFiles: { ...cssAssets(), ...i18nAssets(), ...(args.enhance ? elementAssets() : {}) } } : {}),
   log: (l) => console.error(l)
 });

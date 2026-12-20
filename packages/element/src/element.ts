@@ -145,6 +145,24 @@ export class EurekaBrowser extends HTMLElement {
   setView(mode: ViewMode): void { if (this.#started && VIEW_MODES.includes(mode)) this.#store.dispatch({ type: 'view/setMode', mode }); }
   /** Re-fetches the current folder in place: rows, filter, focus and selection stay (07 STATE-22). */
   async refresh(): Promise<void> { await this.#refresh(false); }
+  /**
+   * Does what Escape would do at this moment and says whether anything was dismissed (05 KEY-B5a): the topmost dialog,
+   * else the row menu, else the filter's text while the filter has focus, else the checked items. For a host whose own
+   * dialog hears Escape before this element can (a listener in the capture phase on the document): call it there and
+   * keep the host dialog open when it returns true.
+   */
+  dismiss(): boolean {
+    if (!this.#started) return false;
+    const dialog = Array.from(this.querySelectorAll<HTMLDialogElement>('dialog.eureka__modal[open]')).pop();
+    if (dialog) { dialog.close(); return true; }
+    if (this.#contextTarget !== null) { this.#closeContextMenu(true); return true; }
+    const active = this.ownerDocument.activeElement;
+    if (this.#clearFocusedFilter(active)) return true;
+    const state = this.#store.getState();
+    if (state.view.filter || (active instanceof Element && this.contains(active) && active.matches(TEXT_FIELD)) || !(state.selection.checked.length || state.selection.inverted)) return false;
+    this.#store.dispatch({ type: 'selection/clear' });
+    return true;
+  }
   /** Choose the effective selection (single: focused item; multiple: checked items). */
   choose(): void { this.#choose(); }
 
@@ -476,6 +494,15 @@ export class EurekaBrowser extends HTMLElement {
   #root(): HTMLElement | null { return this.querySelector<HTMLElement>(':scope > .eureka'); }
   #rows(): HTMLTableRowElement[] { return Array.from(this.querySelectorAll<HTMLTableRowElement>('tbody > tr[data-path]')); }
   #filterInput(): HTMLInputElement | null { return this.querySelector<HTMLInputElement>('input[name="eureka__filter"]'); }
+  /** Escape in the filter while it holds text clears it, in every engine (05 KEY-B5a); false when `target` is not that field or it is empty. */
+  #clearFocusedFilter(target: EventTarget | null): boolean {
+    const filter = this.#filterInput();
+    if (!filter || target !== filter || filter.value === '') return false;
+    filter.value = '';
+    this.#store.dispatch({ type: 'view/setFilter', text: '' });
+    this.#announceCount();
+    return true;
+  }
   #folderAt(path: string | undefined): Entry | undefined { return path === undefined ? undefined : this.#store.getState().listing.entries.find((e) => e.path === path && !(typeof e.filename === 'string' && e.filename.length > 0)); }
   #fileAt(path: string | undefined): FileEntry | undefined { return path === undefined ? undefined : (this.#store.getState().listing.entries.find((e) => e.path === path && typeof e.filename === 'string') as FileEntry | undefined); }
   #sourceId(v: SourceId | string): SourceId {
@@ -618,7 +645,7 @@ export class EurekaBrowser extends HTMLElement {
 
   #onKeyDown(e: KeyboardEvent): void {
     const target = e.target as HTMLElement;
-    if (target.closest('dialog.eureka__modal')) return; // our dialogs own their keys; Escape is native. A host dialog around the whole browser does not count
+    if (target.closest('dialog.eureka__modal')) { if (e.key === 'Escape') e.stopPropagation(); return; } // our dialogs own their keys; Escape is native, and ours alone: a host dialog around the browser must not hear it too (05 KEY-B5a)
     if (target.closest('.eureka__context-menu')) { this.#onMenuKeyDown(e); return; }
     const row = target.closest<HTMLTableRowElement>('tr[data-path]');
     const toolbar = target.closest<HTMLElement>('[data-row-actions]');
@@ -635,6 +662,7 @@ export class EurekaBrowser extends HTMLElement {
       if (first) { e.preventDefault(); first.focus(); }
       return;
     }
+    if (e.key === 'Escape' && !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && this.#clearFocusedFilter(target)) { e.preventDefault(); e.stopPropagation(); return; } // 05 KEY-B5a
     if (!row && !toolbar && this.#pageListing(e, target)) return; // the Page keys, Home and End outside the rows page the listing body (05 KEY-B1b)
     const inTextField = target.matches(TEXT_FIELD);
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -665,7 +693,8 @@ export class EurekaBrowser extends HTMLElement {
       case 'chooseMultiple': if (this.#config.allowChooseMultiple) this.#store.dispatch({ type: 'view/setChooseMode', mode: 'multiple' }); else handled = false; break;
       case 'invertSelection': if (state.view.chooseMode === 'multiple') this.#store.dispatch({ type: 'selection/invert' }); else handled = false; break;
       case 'deselectAll':
-        if (state.dialog || (e.key === 'Escape' && (state.view.filter || inTextField))) { handled = false; break; }
+        // nothing checked: the key is not ours, so a host dialog around the browser can close on it (05 KEY-B5a)
+        if (state.dialog || (e.key === 'Escape' && (state.view.filter || inTextField)) || !(state.selection.checked.length || state.selection.inverted)) { handled = false; break; }
         this.#store.dispatch({ type: 'selection/clear' }); break;
       // row scope
       case 'chooseItem': if (item && target === row) { if (state.view.chooseMode === 'single') this.#store.dispatch({ type: 'selection/select', path: item.path }); this.#choose([item]); } else if (folder && target === row && state.listing.source !== null) void this.navigate(state.listing.source, folder.path); else handled = false; break; // Enter opens a folder (05 KEY-B7)

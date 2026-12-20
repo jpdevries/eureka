@@ -70,6 +70,33 @@ test('LAY-12 the listing body scrolls independently when wide', async ({ page },
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBeTruthy();
 });
 
+// 04 LAY-10a: a host bounds the root's block size and nothing else; the column that lets the listing scroll inside it is the stylesheet's.
+test('LAY-10a the root lays itself out as a column, so a bounded root scrolls its listing', async ({ page }, testInfo) => {
+  v3only('the root column is the v3 stylesheet\'s');
+  test.skip(testInfo.project.name.includes('narrow'), 'narrow layout scrolls the root or the page whole');
+  const root = await page.evaluate(() => {
+    const el = document.querySelector('.eureka-root');
+    const host = [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } }).flatMap((r) => (r.cssRules ? [...r.cssRules] : [r])).filter((r) => r.selectorText === '.eureka-root' && !r.parentRule?.name).map((r) => r.style.display);
+    const cs = getComputedStyle(el);
+    return { display: cs.display, direction: cs.flexDirection, hostDisplay: host.filter(Boolean), fits: el.scrollHeight <= el.clientHeight + 1 };
+  });
+  expect(root.hostDisplay, 'the page under test must not set the root\'s display itself').toEqual([]);
+  expect(root).toMatchObject({ display: 'flex', direction: 'column', fits: true });
+});
+
+// 04 LAY-12a: a listing body with nothing to scroll must not keep the wheel from the page (or the root) that does scroll.
+test('LAY-12a the wheel over a listing that does not scroll moves the page', async ({ page }, testInfo) => {
+  v3only('v2 has no listing body that scrolls on its own here');
+  test.skip(testInfo.project.name.includes('narrow'), 'below 40em the listing body is never a scroll container');
+  await page.addStyleTag({ content: 'html, body, main { block-size: auto !important; } .eureka-root { overflow: visible !important; flex: none !important; }' }); // a root that grows with its content
+  const body = page.locator('.eureka__table tbody');
+  await expect.poll(() => body.evaluate((tb) => tb.scrollHeight <= tb.clientHeight + 1 && document.documentElement.scrollHeight > innerHeight + 200)).toBe(true);
+  const box = await rows(page).nth(2).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+});
+
 // 04 LAY-15a: below 40em the choose bar sticks to the bottom while it can act, and arrowing never hides the focused row under it (WCAG 2.4.11).
 // The listing is the 24 redwoods, several screens long at phone width; the 5,000-item folder makes every traced action snapshot a huge DOM.
 const chooseButton = page => page.getByRole('button', { name: /^Choose(?! Items)/ }).last();

@@ -55,7 +55,9 @@ component in an element with `class="eureka-root"` that gives it a height.
   `children` show until the element starts; with neither, the element
   fetches everything itself.
 - **`ref`** gives the element, with its methods (STATE-52) `navigate(source,
-  path)`, `setView(mode)`, `refresh()`, `choose()`, and the `state`,
+  path)`, `setView(mode)`, `refresh()`, `choose()`, `dismiss()` (what
+  Escape would do, for a dialog library that hears the key first; 05
+  KEY-B5a), and the `state`,
   `store`, `engineMode` getters.
 - **`define`** (default `true`) imports `@markuptips/eureka` and registers the
   tag the first time a component mounts. Pass `false` when the page loads

@@ -28,6 +28,16 @@ Wide (`≥ 40em`):
 
 - **LAY-10** Root is a column flexbox. Order: notifications, browse
   content (flex 1), path bar, choose bar. Padding `.5rem`.
+- **LAY-10a** The mount element (`.eureka-root`) is a column flexbox
+  whenever the instance or its custom element is its child, at every
+  width, and the stylesheet sets that itself. A host bounds the root's
+  block size (a height, a flex item with `min-block-size: 0`, the
+  `eureka-root--fill` class) and need not lay it out: the instance then
+  shrinks to the root and the listing body scrolls (LAY-12). The rule
+  cannot live inside the container query of LAY-01, because a query
+  never styles its own container; before 3.0.0-alpha.25 it did, never
+  applied, and every host had to repeat `display: flex` on the root or
+  be left with a listing as tall as its rows inside a root that was not.
 - **LAY-11** Browse content is a row flexbox: source panel fixed
   `14rem` wide (`flex: 0 0 14rem`, margin-inline-end `.5rem`), stage
   `flex: 1 1 100%` as a column: stage header (auto height), toolbar, table
@@ -37,6 +47,15 @@ Wide (`≥ 40em`):
   `overflow-y: auto`, `flex: 1 1 0`. The header therefore stays visible
   while rows scroll. v2 added `padding-right: 16px` to the header when
   the body scrolled; v3 uses `scrollbar-gutter: stable` on both.
+- **LAY-12a** The listing body MUST NOT set `overscroll-behavior`. It
+  is a scroll container whether or not it has anything to scroll (a
+  short listing; a root that grows with its content, where the page
+  scrolls), and a scroll container that contains its overscroll keeps
+  the wheel and the swipe even then, so the pointer over the listing
+  could not scroll the page or a host's bounded root. Scrolling past the
+  listing's end therefore chains to whatever scrolls next, as it does
+  for any scrolling box; a host that wants its page held still behind a
+  modal does that on the modal.
 - **LAY-13** The source panel is a column flexbox: source selector, tree
   (flex 1, scrolls), drop area (square-ish, grows), tree bar (icon row).
 
