@@ -50,7 +50,7 @@ Requirements, all met by the workflow: npm CLI 11.5.1 or later (the job
 runs `npm install -g npm@latest`, since Node 22 ships npm 10), Node 22.14
 or later, `registry-url` set in `actions/setup-node`, no `NODE_AUTH_TOKEN`
 on the publish step, and each package's `repository.url` naming this
-repository exactly (`git+https://github.com/jpdevries/eureka.git`, with
+repository exactly (`git+https://github.com/markuptips/eureka.git`, with
 `repository.directory` pointing at the package).
 
 Setup once per package, on npmjs.com (needs the account's 2FA, so it is a
