@@ -178,6 +178,43 @@
       "type": "string",
       "minLength": 1,
       "description": "On a WebVTT sidecar paired with a video in the same directory: the video's filename (11 MS-04c). Still an ordinary, choosable entry."
+    },
+    "embed": {
+      "type": "object",
+      "description": "PROPOSED (02 HTML-66h), not implemented: a file that is a player page elsewhere (a hosted video). `url` is the page meant for an <iframe>, loaded only after the user activates Play; absoluteURL stays the watch page. No driver sets it yet; the YouTube source (11 MS-59) carries its facts under `youtube` instead.",
+      "required": [
+        "provider",
+        "url"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source-named provider (`youtube`, `peertube`), so a client can refuse any other origin."
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "The player page for an <iframe>, https only."
+        },
+        "title": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds."
+        },
+        "poster": {
+          "type": "string",
+          "format": "uri-reference",
+          "description": "A still, when it differs from absolutePreviewURL."
+        },
+        "captions": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "oneOf": [

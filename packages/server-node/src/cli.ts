@@ -8,11 +8,14 @@
 // A WebDAV source (spec 11 §5) authenticates with WEBDAV_USERNAME + WEBDAV_PASSWORD (an app password) or WEBDAV_TOKEN.
 // A Google Drive source (spec 11 §4) authenticates with GOOGLE_APPLICATION_CREDENTIALS (a service-account JSON file),
 // GOOGLE_SERVICE_ACCOUNT_EMAIL + GOOGLE_PRIVATE_KEY, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN.
+//               [--youtube-channel <UC…|@handle> --youtube-name youtube --youtube-no-playlists]
+// A YouTube channel (spec 11 §4.2, read-only) needs YOUTUBE_API_KEY, a Data API v3 key; it never reaches the client.
 import fs from 'node:fs';
 import { createFilesystemSource, type MediaSource } from './fs-source.js';
 import { createS3Source } from './s3-source.js';
 import { createGoogleDriveSource } from './gdrive-source.js';
 import { createWebDavSource } from './webdav-source.js';
+import { createYouTubeSource } from './youtube-source.js';
 import { createServiceAccountToken, createRefreshTokenProvider, DRIVE_READONLY_SCOPE, DRIVE_SCOPE, type TokenProvider } from './google/auth.js';
 import { startServer } from './server.js';
 import { createDefaultRenderer, cssAssets, elementAssets, i18nAssets } from './render.js';
@@ -58,7 +61,12 @@ if (typeof args['webdav-url'] === 'string') {
     ...(args['webdav-read-only'] ? { readOnly: true } : {}), ...(args['webdav-no-probe'] ? { probe: false } : {}), ...(args['webdav-no-previews'] ? { nextcloudPreviews: false } : {})
   }));
 }
-if (!sources.length) { console.error('nothing to serve: pass --root, --s3-bucket, --gdrive-folder and/or --webdav-url'); process.exit(2); }
+if (typeof args['youtube-channel'] === 'string') {
+  const apiKey = process.env.YOUTUBE_API_KEY;
+  if (!apiKey) { console.error('--youtube-channel needs YOUTUBE_API_KEY in the environment'); process.exit(2); }
+  sources.push(createYouTubeSource({ id: sources.length, name: String(args['youtube-name'] ?? 'youtube'), channelId: args['youtube-channel'], apiKey, ...(args['youtube-no-playlists'] ? { playlists: false } : {}) }));
+}
+if (!sources.length) { console.error('nothing to serve: pass --root, --s3-bucket, --gdrive-folder, --webdav-url and/or --youtube-channel'); process.exit(2); }
 
 /** A Google token provider from the environment, or undefined when nothing is configured. */
 export function googleTokenFromEnv(readOnly: boolean, env: NodeJS.ProcessEnv = process.env): TokenProvider | undefined {

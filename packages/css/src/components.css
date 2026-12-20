@@ -144,6 +144,7 @@
   /* Text thumbnails (02 HTML-66c): a rendered page of the file; it follows the colour scheme from inside the SVG. */
   .eureka :is(.eureka__media-text, .eureka__media-preview) { display: block; inline-size: 100%; block-size: auto; background: var(--light-bg); border: 1px solid var(--very-subtle); border-radius: 0.25rem; object-fit: cover; object-position: top; }
   .eureka:is([data-view="table"], [data-view="list"]) :is(.eureka__media-text, .eureka__media-preview) { max-block-size: 10rem; inline-size: auto; aspect-ratio: 4 / 5; }
+  .eureka:is([data-view="table"], [data-view="list"]) .eureka__media-preview[width] { aspect-ratio: auto; } /* a preview with known proportions (a video's 16:9 picture) keeps them */
 
   /* Animated media (02 HTML-66b): still until played. Nothing here moves by itself; motion comes from the file, which should gate
      its own animation on prefers-reduced-motion, and from the user's explicit play. */

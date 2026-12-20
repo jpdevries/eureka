@@ -67,7 +67,14 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
       if (preview) return html`<img class="eureka__media-text" src="${preview}" alt="" loading="lazy" decoding="async" width="320" height="400">`;
       return html`<p class="eureka__file-placeholder eureka__text-placeholder"${attr('data-text-path', mode === 'client' ? item.path : null)}>${icon(ctx, iconForExtension(extname(item.filename)))} <span>${item.filename}</span></p>`;
     }
-    default: return html`<p class="eureka__file-placeholder">${icon(ctx, iconForExtension(extname(item.filename)))} <span>${item.filename}</span></p>`;
+    default: { // any other file the source pictures shows that picture, as a PDF does (HTML-66d); the icon otherwise
+      const preview = item.absolutePreviewURL && item.absolutePreviewURL !== item.absoluteURL ? item.absolutePreviewURL : null;
+      if (preview) {
+        const rends = item.renditions ?? [];
+        return html`<img class="eureka__media-preview" src="${preview}" alt="" loading="lazy" decoding="async"${raw(dims)}${rends.length ? attr('sizes', IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
+      }
+      return html`<p class="eureka__file-placeholder">${icon(ctx, iconForExtension(extname(item.filename)))} <span>${item.filename}</span></p>`;
+    }
   }
 }
 

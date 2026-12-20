@@ -96,6 +96,15 @@ describe('documents and videos (02 HTML-66d)', () => {
     expect(paged).toContain('<td class="eureka__dimensions">4000x3000 <small class="eureka__pages">3 pages</small></td>'); // a multi-page original (11 MS-76)
     expect(tiff).not.toContain('eureka__pages');
   });
+  it('any other file the source pictures shows that picture in its proportions; without one, the icon', () => {
+    const entry = { filename: 'Sourdough.youtube', directory: '/', path: 'Sourdough.youtube', absoluteURL: 'https://www.youtube.com/watch?v=abc', editedOn: 0, fileSize: 0 };
+    const pictured = page([{ ...entry, absolutePreviewURL: '/s/__preview/Sourdough.youtube', dimensions: [1280, 720], renditions: [{ url: '/s/__preview/Sourdough.youtube?w=320', width: 320, height: 180, type: 'image/jpeg' }, { url: '/s/__preview/Sourdough.youtube?w=1280', width: 1280, height: 720, type: 'image/jpeg' }] }]);
+    const img = /<img class="eureka__media-preview"[^>]*>/.exec(pictured)![0];
+    expect(img).toContain('src="/s/__preview/Sourdough.youtube"'); expect(img).toContain('width="1280" height="720"'); expect(img).toContain('srcset="/s/__preview/Sourdough.youtube?w=320 320w, /s/__preview/Sourdough.youtube?w=1280 1280w"'); expect(img).toContain('loading="lazy"');
+    expect(pictured).not.toContain('<video'); // a hosted video is not played in the row: its absoluteURL is a page, not a file
+    const plain = page([entry]);
+    expect(plain).not.toContain('<img'); expect(plain).toContain('eureka__file-placeholder'); expect(plain).toContain('#icon-file-video-o'); expect(plain).toContain('Sourdough.youtube</span>');
+  });
   it('a video takes a poster and preload="none" only when the source offers a preview', () => {
     const posterless = page([{ filename: 'clip.mp4', directory: '/', path: 'clip.mp4', absoluteURL: '/s/clip.mp4', editedOn: 0, fileSize: 9 }]);
     expect(/<video[^>]*>/.exec(posterless)![0]).toContain('preload="metadata"'); expect(posterless).not.toContain('poster=');

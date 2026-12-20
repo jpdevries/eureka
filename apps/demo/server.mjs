@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEurekaHandler, createFilesystemSource, createS3Source, createGoogleDriveSource, createWebDavSource, createServiceAccountToken, createRefreshTokenProvider, createNamedThumbnailer, DRIVE_SCOPE, DRIVE_READONLY_SCOPE, cssAssets, elementAssets, escapeHtml, i18nAssets, loadCatalog } from '@markuptips/eureka-server';
+import { createEurekaHandler, createFilesystemSource, createS3Source, createGoogleDriveSource, createWebDavSource, createYouTubeSource, createServiceAccountToken, createRefreshTokenProvider, createNamedThumbnailer, DRIVE_SCOPE, DRIVE_READONLY_SCOPE, cssAssets, elementAssets, escapeHtml, i18nAssets, loadCatalog } from '@markuptips/eureka-server';
 import { renderLevel0 } from '@markuptips/eureka-html';
 import { MEDIA_ROOT, seed } from './scripts/seed-media.mjs';
 
@@ -95,6 +95,11 @@ for (const e of envSets) {
       ...(e.WEBDAV_USERNAME !== undefined ? { username: e.WEBDAV_USERNAME } : {}), ...(e.WEBDAV_PASSWORD !== undefined ? { password: e.WEBDAV_PASSWORD } : {}), ...(e.WEBDAV_TOKEN ? { token: e.WEBDAV_TOKEN } : {}),
       ...(/^(1|true|yes)$/i.test(e.EUREKA_WEBDAV_READ_ONLY ?? '') ? { readOnly: true } : {})
     }));
+  }
+  // YouTube (spec 11 §4.2, read-only): EUREKA_YOUTUBE_CHANNEL (a channel id or @handle) with YOUTUBE_API_KEY
+  if (e.EUREKA_YOUTUBE_CHANNEL && !sources.some((s) => s.name === (e.EUREKA_YOUTUBE_NAME || 'youtube'))) {
+    if (e.YOUTUBE_API_KEY) sources.push(createYouTubeSource({ id: sources.length, name: e.EUREKA_YOUTUBE_NAME || 'youtube', channelId: e.EUREKA_YOUTUBE_CHANNEL, apiKey: e.YOUTUBE_API_KEY }));
+    else console.error(`[demo] ${e.EUREKA_YOUTUBE_NAME || 'youtube'}: a channel is named but YOUTUBE_API_KEY is not set`);
   }
   if (!e.EUREKA_S3_BUCKET || !e.AWS_ACCESS_KEY_ID || !e.AWS_SECRET_ACCESS_KEY) continue;
   if (sources.some((s) => s.name === (e.EUREKA_S3_NAME || 'bucket'))) continue; // the shell and a file describing the same source
