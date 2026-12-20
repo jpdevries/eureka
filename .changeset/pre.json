@@ -53,6 +53,7 @@
     "window-end-status",
     "window-page-text",
     "window-range-order",
-    "window-scale"
+    "window-scale",
+    "youtube-source"
   ]
 }
