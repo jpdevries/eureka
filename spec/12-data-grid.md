@@ -1,6 +1,6 @@
 # 12. Data grid
 
-Status: draft, seeded from `@mrktps/eureka-data-grid` 3.0.0-alpha.2 and the
+Status: draft, seeded from `@markuptips/eureka-data-grid` 3.0.0-alpha.2 and the
 `<a11y-table>` reference implementation. The grid is a component of its own:
 a host may use it with or without the media browser, and the media browser
 plans to use it for the table layout and for sheets beside media files
@@ -39,7 +39,7 @@ mode, 80–84 languages, 90–94 theming.
 ## 2. The HTML contract
 
 The reference markup is what `renderTable`, `renderFilterForm` and
-`renderPagination` in `@mrktps/eureka-data-grid/render` produce. Where a
+`renderPagination` in `@markuptips/eureka-data-grid/render` produce. Where a
 requirement names a class, the class is a hook for CSS and for the element;
 the conformance suite locates controls by role and name except for the
 attributes listed here, which are the contract.
@@ -138,8 +138,10 @@ attributes listed here, which are the contract.
   at Level 0; `<span aria-disabled="true">` when there is no such page)
   around "Page {p} of {n}", followed by a `<form method="get"
   class="a11y-table__size">` with a labelled `<select name="size">`
-  offering 25, 50, 100, 250 and "All", a submit button, and the rest of
-  the state as hidden inputs except `page`.
+  offering 25, 50, 100, 250 and "All" (or the host's `pageSizes`, 0 for
+  "All"), always including the current size so the select says what is
+  shown, a submit button, and the rest of the state as hidden inputs
+  except `page`.
 - **GRID-24** Every control's `id` is prefixed `a11y-table-` (or
   `{name}-`): `…filter`, `…size`, `…g1`, `…g2`, `…g3`, `…f-{column}`,
   `…f-{column}-min` and `…-max`. Labels reference controls by these ids
@@ -156,6 +158,66 @@ attributes listed here, which are the contract.
   drawn. Without it the element reads the rows from the table (GRID-61)
   and knows only those; a page whose table does not hold every row
   SHOULD carry the block or set `src` (GRID-62).
+- **GRID-26a** With `src`, a page MAY carry the first view as JSON in
+  `<script type="application/json" data-view>` inside the element: a view
+  (GRID-41) whose `rows` MAY be left out (the table's rows then stand for
+  them) and which MAY add `count`. The element hydrates from it without a
+  request (GRID-62a). The rows, when present, MUST already be redacted
+  (GRID-42). `renderViewBlock(view, { rows?, count? })` renders it.
+
+- **GRID-27** The head MAY be a filter panel beside the table (`panel` on
+  the element, `.a11y-table--panel` on the wrapper): the `.a11y-table__head`
+  then carries `id="{prefix}panel"` and is preceded by `<p
+  class="a11y-table__panelbar">` holding the toggle,
+  `class="a11y-table__paneltoggle"`, text "Filters" (or the renderer's
+  `label`), with `aria-expanded` and `aria-controls` naming the head: at
+  Level 0 an `<a href rel="nofollow">` to the URL with `panel` toggled
+  (GRID-30), enhanced a `<button type="button" data-panel>` with the same
+  content and classes. With an `icon` (SVG markup, or the id of a symbol
+  in a sprite on the page, drawn as `<svg><use href="#{id}">`) the toggle
+  adds the class `a11y-table__paneltoggle--icon`, draws the icon in a
+  `<span class="a11y-table__panelicon" aria-hidden="true">` and the label
+  as visually hidden text, drops the marker, is at least 24 by 24 CSS
+  pixels, and shows the open state by a filled background (an outline
+  under forced colours). The icon's own paint stands: an `<svg>` with no
+  `fill` attribute is filled with the current colour, one that says
+  `fill="none"` and strokes its paths stays an outline. While collapsed the head is `hidden`. The panel adds no landmark of its own: the filter form inside
+  it is the search landmark (GRID-20). Enhanced, the toggle hides or shows
+  the head in place, writes `panel` to the URL, announces "Filters
+  hidden." or "Filters shown.", and remembers the state for the session in
+  `sessionStorage` (per grid name, else per page path); the remembered
+  state is applied after the first render, and only when the URL does not
+  say, so a hydrating host sees the server's markup first. With a panel
+  the live region (GRID-65) sits before the table's scroller rather than
+  after the form, so it is never inside the hidden head. In the layout
+  the toggle's row is the table's first row (the scroller spans it, so no
+  empty strip sits above the table while nothing is announced), the
+  status region is drawn under the table and the foot under that, and the
+  panel bar sits at the start of its area, so a toggle whose cell spans
+  the column's height keeps its place when the panel collapses. Below
+  48em wide the panel stacks above the table (GRID-94).
+- **GRID-27a** With `panel="drawer"`, enhanced, while the viewport is
+  below the frame's release point (48em wide or 34em tall, GRID-94) the
+  head is a modal drawer instead of stacking: the element sets
+  `data-drawer` on itself (`closed` or `open`), the toggle carries
+  `aria-haspopup="dialog"`, and the drawer starts closed on a narrow load
+  and whenever the viewport narrows, whatever `panel` says, so the page
+  never opens a modal on its own. Open, the head is `role="dialog"`
+  `aria-modal="true"`, named by a heading the element adds in a
+  `.a11y-table__drawerbar` at its start (`.a11y-table__drawertitle`, the
+  toggle's label) beside a Close button (`.a11y-table__drawerclose`); it is
+  fixed to the start edge over a scrim (`.a11y-table__scrim`, a sibling
+  before the head); everything outside the head is `inert` except the
+  status region (GRID-65), so announcements still reach a screen reader
+  (WCAG 4.1.3), and the scrim; focus moves to Close when it opens.
+  Escape, Close or a click on the scrim closes it and returns focus to
+  the toggle (2.4.3); `aria-expanded` on the toggle shows the drawer's
+  state while it is one. The drawer's state is never written to the URL
+  or remembered: `panel` is the wide layout's, and when the viewport
+  widens the drawer closes and the panel shows as `panel` says. The
+  drawer slides in (not under `prefers-reduced-motion: reduce`) and keeps
+  a visible edge under forced colours. Without script, and at Level 0,
+  the panel stacks above the table as `panel` does.
 
 ## 3. The URL protocol
 
@@ -168,7 +230,8 @@ attributes listed here, which are the contract.
   group key, or `x=*` for all; `page` (1-based); `size` (a number, or
   `all`); `tabs` (`1` or `0`, the own-tab setting, GRID-57; the last
   value counts, since the form sends a `0` then the checkbox's `1`); `d`
-  repeated per row whose detail row is shown (GRID-59).
+  repeated per row whose detail row is shown (GRID-59); `panel` (`0`
+  while the filter panel is collapsed, GRID-27).
 - **GRID-31** A parameter that names an unknown column, a column that
   cannot do the thing (sort a non-sortable, group a redacted or actions
   column, filter a column without a facet), an unknown direction or an
@@ -177,7 +240,7 @@ attributes listed here, which are the contract.
 - **GRID-32** Written URLs omit defaults: no `sort` when unsorted, no
   `page` for page 1, no `size` for the default page size, no `x` when
   nothing is expanded, no `tabs` when the setting equals the host's
-  default. Parameters outside the protocol are kept as they
+  default, no `panel` while the panel is open. Parameters outside the protocol are kept as they
   are, so a host's own parameters survive every link and form.
 - **GRID-33** A named grid (`<a11y-table name="orders">`, or the same
   name given to the render functions) prefixes every parameter with
@@ -201,7 +264,11 @@ attributes listed here, which are the contract.
   the row's searchable cells joined. A key that names no searchable column
   is plain text. The filter input SHOULD be described (`aria-describedby`)
   by a hint stating the syntax, `.a11y-table__hint`, whose examples name
-  only columns the grid has.
+  only columns the grid has. Its `placeholder`, when it has one, is a
+  literal query that works as typed (no "e.g."): by default the hint's
+  first example; the host's `placeholder` option sets or removes it, or
+  joins more of the examples (`{ examples: 2, maxLength: 32 }`: in the
+  hint's order while the text fits, the first always).
 - **GRID-35** A `range` filter on a `datetime` column reads each bound as
   an ISO instant when it carries an offset, else as wall-clock time in the
   column's zone (`2026-03-01T23:30`); a date alone as the upper bound
@@ -260,6 +327,24 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   browser's zone, fills a hand-written header without one), with the
   zone's short name in the text ("Mar 1, 2026, 11:30 PM PST"), and
   sorted, aggregated (`min`, `max`) and compared by the instant.
+- **GRID-51a** A `date` or `datetime` column MAY carry `format`:
+  `Intl.DateTimeFormat` options for the visible text (`{ dateStyle:
+  'medium' }` gives "Dec 12, 2026" where a dense queue has no room for
+  the time), written to the header as `data-format` (JSON) so the element
+  formats the rows it draws the same way; the zone stays the column's, so
+  an evening in Los Angeles is not the next day's date elsewhere. The
+  full form, the text without `format`, stays with the cell: visually
+  hidden after the short text, in parentheses (`<span
+  class="visually-hidden a11y-table__full"> ({full})</span>`), so a
+  screen reader hears "Dec 12, 2026 (Dec 12, 2026, 7:30 AM PST)"; as the
+  `<time>`'s `title`, for a pointer; and shown in place on the focused
+  cell in grid mode, so a sighted keyboard user reaches it too. A
+  `format` whose text equals the full form adds nothing. `data-value`
+  keeps the instant: sorting, search, facets and range filters work on it
+  as before, group aggregates use the same `format`, and an edit (GRID-73)
+  opens with the full form so the time is not lost. Formatters are cached
+  per locale, zone and `format`; options the engine rejects fall back to
+  the value's own text.
 - **GRID-52** A `datetime` range facet's inputs are `datetime-local`,
   whose values are wall-clock times in the column's zone, read as GRID-35.
   An edit typed without an offset is read in the column's zone.
@@ -277,7 +362,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   underscore keeps the name apart from a host's own window names. A
   column with `newTab` `'blank'` uses `_blank` instead, a fresh tab on
   every activation. Its text ends with " (opens in its own tab)",
-  visually hidden. A column with `newTab` false never opens its own tab.
+  visually hidden; with `'blank'`, " (opens in a new tab)", since that
+  is what happens. A column with `newTab` false never opens its own tab.
   The header carries a set `newTab` as `data-new-tab`
   (`true | blank | false`). Enhanced, a change of the setting repaints
   the link cells that follow it in place.
@@ -291,11 +377,139 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   field and a `<button type="submit">` whose accessible name is the
   action's label followed by the row's name from the context column (or
   the first drawn column), the latter visually hidden: "Resolve
-  EXC-0004". A POST action MUST work at Level 0.
+  EXC-0004". A POST action MUST work at Level 0. The form carries what
+  the element needs to enhance it: `data-keys="{chords}"` (the action's
+  shortcuts, space-separated, GRID-56c), `data-primary` on the row's
+  primary action, and the class `dangerous` on the button of a
+  destructive one (coloured with `--a11y-table-danger`).
 - **GRID-56** When the element enhances an actions cell, submitting a
   form dispatches a cancelable `a11y-table-action` event (`{ rowId,
-  columnId, label, action, method, fields }`); the form submits unless
-  the host cancels the event.
+  columnId, label, action, method, fields, keys?, primary?, dangerous?
+  }`); the form submits unless the host cancels the event. A shortcut,
+  a menu item and the primary action run an action the same way, through
+  its form.
+- **GRID-56a** Enhanced, an actions cell's forms sit in a `<div
+  class="a11y-table__toolbar" role="toolbar" aria-label="Actions for
+  {row}">` (the row named as in GRID-55), followed by a menu button
+  `<button type="button" class="a11y-table__menubutton"
+  aria-haspopup="menu" aria-expanded>` named "Actions for {row}" through
+  visually hidden text, unless the element has `menu-button="none"`
+  (the menu then opens from the context menu and the keys alone,
+  GRID-56b; the attribute MAY change at runtime). In table mode the toolbar is one tab stop
+  (roving `tabindex`: Right and Left Arrow move between its controls and
+  wrap, Home and End go to the ends); in grid mode every control is
+  `tabindex="-1"` and reached from the cell (GRID-71, GRID-72). The
+  toolbar is shown (opacity) while the pointer or focus is on its row and
+  on the grid's current row, and stays in the layout otherwise, so Tab
+  still reaches it and nothing is obscured (WCAG 1.4.13: no timer, it
+  stays while the pointer or focus is on the row; hover is never the only
+  route). Rows the element draws get the same toolbar. With
+  `actions="focus"` (GRID-56e) hovering shows nothing on a device whose
+  pointer hovers and is fine.
+- **GRID-56b** The element holds one `<div class="a11y-table__menu"
+  id="{prefix}menu" popover="manual" role="menu">` with `aria-label`
+  "Actions for {row}", filled from the row it opens on with one `<button
+  type="button" role="menuitem" tabindex="-1">` per action (its label,
+  `aria-keyshortcuts` and hint, the class `dangerous`). It opens on
+  `contextmenu` over a data row with actions (at the pointer; in grid
+  mode the cell under the pointer becomes current), on Shift+F10 or the
+  Menu key while focus is in such a row (under the row's start), and on
+  the menu button (hanging from its end edge, `aria-expanded="true"`
+  while open); it is kept inside the viewport. The first item takes
+  focus; Down and Up Arrow move and wrap, Home and End go to the ends, a
+  printable key moves to the next item starting with it, Escape and Tab
+  close it and return focus (to the cell in grid mode, to the toolbar's
+  tab stop in table mode, to the menu button when it opened the menu),
+  an item closes it, returns focus and then runs its action, and a
+  pointer down outside, a resize or the row leaving the table closes it.
+  Nothing opens from a text field. Without popover support the menu is
+  not offered; the toolbar still is. While it is open the row carries
+  `data-menu="open"` and `data-menu-from`: `pointer` (the context menu),
+  `keyboard` (Shift+F10, the Menu key) or `button`.
+- **GRID-56c** An action's `keys` are chords ("Alt+Shift+P": `Ctrl`,
+  `Alt`, `Shift`, `Meta` and a key; letters and digits match by physical
+  key). While focus is in a data row and not in a text field, a chord
+  runs that row's action and nothing else's (05 KEY-A3); the action's
+  controls carry `aria-keyshortcuts` with every chord and a `<kbd
+  class="a11y-table__kbd" aria-hidden="true">` hint with the first
+  ("⌥⇧P" on a Mac, "Alt+Shift+P" elsewhere; the name stays the verb). The
+  row's `primary` action runs on Enter on one of its cells in grid mode
+  when the cell has no control and is not editable (GRID-72), and on a
+  double click on the row away from its controls and from an editable
+  cell. At Level 0 none of this exists: the forms are visible and
+  post.
+- **GRID-56d** With `rows` (and without `interactive`, which keeps its cell
+  model, GRID-70), the rows work as the media browser's listing (02
+  HTML-60, HTML-63, HTML-64; 05 KEY-B1, KEY-B2). The table carries
+  `role="grid"` (`aria-multiselectable` with several selectable rows) and
+  `aria-describedby` naming a visually hidden one-sentence usage note
+  ("Use the up and down arrow keys to move between rows, Home and End for
+  the first and last, the right arrow key for a row's controls and
+  actions, and Escape to return to the row.", with sentences for the
+  primary action, the menu, selection, groups and details where the table
+  has them). Every body row is `role="row"` with `role="gridcell"` (or
+  `rowheader`) cells and the header's cells `role="columnheader"`, since
+  the layout below changes their `display` and WebKit drops the implicit
+  table roles with it; every body row carries `aria-label`, its name: the
+  context column's text (the actions column's `context`, else the
+  selection's, else the detail's, else the first drawn column; "EXC-0004"),
+  a group row's label and count, "Details for {row}" for a detail row;
+  data rows carry `aria-selected` when selectable. The rows are one tab
+  stop with a roving `tabindex`: the current row `0`, every other row and
+  every control inside the body `-1` except one control in the current
+  row (the one last used, else the first), so the listing costs two stops
+  however many rows and actions it has. On a row: Down and Up Arrow move
+  to the adjacent row (the detail row under a row whose detail is shown
+  is a row of its own), Home and End to the first and last, Page Down and
+  Page Up by a page (GRID-94a; from a control in the row too); Right Arrow enters the row's controls (its
+  checkbox, detail toggle, links, action buttons and menu button, in
+  order; on a collapsed group row it expands the group instead, and Left
+  Arrow collapses an expanded one); Enter runs the row's primary action
+  (GRID-56c), or on a data row without one follows the row's link (its
+  context column's, else the only link among its cells, the actions cell
+  apart) with the link's `target`, a modified Enter left to the browser,
+  or toggles a group row; Space selects a data row (GRID-58) or
+  toggles a group row; Shift+F10, the Menu key and the action shortcuts
+  work as in GRID-56b and GRID-56c, and the menu returns focus to the row
+  or the control it opened from. On a control: Right and Left Arrow move
+  along the row's controls (Right wraps; Left on the first returns to the
+  row), Home and End to the first and last, Down and Up Arrow to the
+  adjacent row, Escape to the row. Focus landing in a row by any means
+  (a click, Shift+Tab) makes it current. After a change removes the
+  current row, the first row takes the stop. In the stylesheet, under
+  `@supports (grid-template-columns: subgrid)`, the enhanced table is a
+  grid of `--a11y-table-rows-columns` (default `repeat(n, auto)`, `n` the
+  drawn columns without the actions column, set by the element as
+  `--_a11y-cols`), each row group and row a subgrid, every actions cell
+  the row's last line spanning it, drawn only while the pointer or focus
+  is on the row or its menu is open (persistent while they are, never on
+  a timer: WCAG 1.4.13), the Actions header visually hidden, and in the frame the
+  header row group stuck as one. At Level 0 nothing changes: a plain
+  table with every action visible, as GRID-55 says.
+- **GRID-56e** With `actions="focus"`, under `@media (hover: hover) and
+  (pointer: fine)` hovering a row shows neither its toolbar nor, in rows
+  mode, its actions line, and the faded toolbar takes no pointer events,
+  so nothing invisible can be pressed; a touch screen keeps the hover
+  trigger, since a tap is how it reaches them. The toolbar is shown while
+  focus is in it and on the grid's current row; the actions line is drawn
+  while the row holds keyboard focus, while a control in it has focus, and
+  while a menu the keyboard or the menu button opened is open (a
+  right-clicked one is the pointer's route and draws nothing). The element
+  marks a body row `data-focus="keyboard"` in rows mode while it or one of
+  its controls has keyboard focus (focus that arrives `:focus-visible`, or
+  a key pressed in the row), and drops the mark when focus leaves the row;
+  a move within the row keeps it, since a rule on `:focus` alone lets go
+  between the blur and the next focus, and Chromium then finds the next
+  control hidden and drops focus on the body. In either mode a focus move
+  the element makes within a row (the arrow keys, Home and End, Enter into
+  a cell's control, the menu's return) that does not land because the
+  host's stylesheet keeps the control from being focusable falls back to
+  the row in rows mode, the current cell in grid mode or the toolbar's
+  first drawn control in table mode, and focus that leaves a control for
+  nowhere because the control stopped being drawn comes back the same way,
+  so a keyboard user is never dropped out of the grid (2.1.1, 2.4.3). A
+  click elsewhere or the window losing focus leaves a drawn control and is
+  left alone.
 - **GRID-58** A table MAY have a selection column, first in every row,
   so rows can be chosen and submitted with a host's form at Level 0. Its
   header is `<th scope="col" class="a11y-table__select"
@@ -358,7 +572,26 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   fields) and a redacted cell's text as `display`.
 - **GRID-62** With `src`, the element fetches a view (GRID-41) for every
   change from that URL with the protocol parameters (and `facets=1` when
-  it shows facet controls) and holds one page at a time.
+  it shows facet controls) and holds one page at a time. A parameter the
+  query names replaces the URL's own, with every value of a repeated one
+  (`g`, `x`, `d`); the URL's other parameters stay (through alpha.17 one
+  value of each reached the server, so a second group level regrouped the
+  rows by itself and a second expanded group collapsed on load).
+- **GRID-62a** With `src`, hydrating asks the server for nothing it
+  already drew: the first view is the markup's. From a view block
+  (GRID-26a) the element takes the counts, the facets and, when the block
+  holds them, the rows; without one it takes the rows it read from the
+  table (GRID-61), the counts from `aria-rowcount` and the first row's
+  `aria-rowindex`, and leaves the facet controls with the counts the
+  server drew. The first request is made on the first change of query.
+  A view the markup cannot carry (a grouped view whose rows are not in a
+  block: the group rows are not readable from the table) is fetched at
+  hydration as before, as is every first view when the element says
+  `src-hydrate="fetch"`. A row node without a recorded row (the server's
+  own markup for the row) records the first row the server sends for it
+  and is not repainted, so the first fetched view repaints only rows that
+  changed after that; through 3.0.0-alpha.11 every `src` page fetched
+  its first view and redrew.
 - **GRID-63** Sort links become `<button type="button">`s with the same
   text; group toggles become buttons with `aria-expanded`; the filter
   applies on every keystroke and on submit; the group-by selects, the
@@ -372,7 +605,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   the group-by and facet controls (keeping focus and the caret where they
   were).
 - **GRID-65** The element creates one `role="status"` live region
-  (`.a11y-table__status`, right after the filter form) and announces the
+  (`.a11y-table__status`, right after the filter form; before the table's
+  scroller with a filter panel, GRID-27) and announces the
   result of every change: the sort ("Sorted by Amount, descending."), the
   grouping ("Grouped by Country, then Status: 23 groups."), the count
   sentence and the page ("Page 2 of 20."); a toggle announces "{group}
@@ -393,10 +627,16 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   `src` a fresh fetch, in which a row the server sends with changed data
   is repainted in its existing node.
 - **GRID-67** Attributes: `name` (GRID-33), `page-size`, `count`, `src`,
-  `engine`, `locale` (default: the document's `lang`), `time-zone`,
-  `interactive`, `editable`, `selectable`, `multiselect` (both implied by
-  a selection column, GRID-58), `page-step`, `frame`, `new-tabs`
-  (GRID-57), `windowing` (GRID-69). `interactive` MAY change at runtime.
+  `src-hydrate` (`fetch`, GRID-62a), `engine`, `locale` (default: the
+  document's `lang`), `time-zone`, `interactive`, `editable`,
+  `selectable`, `multiselect` (both implied by a selection column,
+  GRID-58), `page-step`, `frame`, `panel` (GRID-27; `drawer`, GRID-27a),
+  `new-tabs` (GRID-57), `windowing` (GRID-69; `windowing="src"`,
+  GRID-69a), `page-sizes` (`10,20,50,all`:
+  the element's own "Rows per page" options, replacing the server's; the
+  current size is always among them), `actions` (`focus`, GRID-56e),
+  `menu-button` (`none`, GRID-56a). `interactive` and `menu-button` MAY
+  change at runtime.
 - **GRID-69** With `windowing` (a threshold, default 300), a view with
   more rows than the threshold is windowed after the media browser's
   10 PERF-12b..d: the rows are cut into fixed blocks, the DOM holds the
@@ -410,9 +650,76 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   rows' scroller (the frame's, else the page's) without moving what is on
   screen. In grid mode a move to a row that is not drawn (Control+End,
   Page Down, an Arrow past the window) draws its block first and then
-  focuses it, so the tab stop is always a real cell. A view with no more
-  rows than the threshold, and the Level 0 page, are never windowed; the
-  element trims a server-rendered page at hydration.
+  focuses it, so the tab stop is always a real cell. The drawn ranges and
+  the spacers are in the result's order: each gap's spacer sits right
+  before the range it leads to, so when the current cell's block and the
+  blocks in view are apart `tbody` reads rows, spacer, rows, spacer, and
+  the rows at the top of the frame are the ones the scroll position
+  names (through 3.0.0-alpha.13 every spacer was drawn above every row,
+  so the two ranges met with the gap above both, rows showed in the wrong
+  place and with `windowing="src"` the window stuck after Control+End). A
+  view with no more rows than the threshold, and the Level 0 page, are
+  never windowed; the element trims a server-rendered page at hydration.
+- **GRID-69a** With `windowing="src"` and `src` (and no rows block), the
+  element shows the query's whole result as one continuous scroll instead
+  of a page of it: the view it draws stands for every visible row (the
+  window of GRID-69 plans its spacers over all of them, whatever their
+  number, and `aria-rowcount` and the caption count them all), and the
+  rows arrive in blocks of 200 (five window blocks) through the protocol
+  of GRID-62 (`page` and `size` naming the block; `facets=1` with the
+  first fetch alone) as the window plans them: the blocks within a
+  viewport of what is on screen and around the current cell, each asked
+  for once, blocks farther than two fetches away dropped again. A planned
+  block whose rows have not arrived keeps its spacer; no empty row is ever
+  drawn. The markup's first view (GRID-62a) seeds the cache: the page the
+  server drew (`page` in the URL) sits at its place in the result, its
+  rows keep their nodes, the scroll starts at its first row, and the first
+  request is for the blocks the window plans around it, rows the server
+  did not draw; with `src-hydrate="fetch"`, or a first view the markup
+  cannot carry, the block holding that page is fetched instead. A change of sort, filter, facet, grouping or
+  expansion drops the cache and starts at the top in the new order (GRID-94);
+  a page or size changes nothing, and the element removes the pagination
+  buttons and the size select, the scroll being the page (the Level 0
+  page still pages). `refresh()` drops the cache and fetches the block in
+  view first. The status region (GRID-65) says the rows on screen in place
+  of the page ("300,000 rows. Rows 4,001 to 4,040 of 300,000."), and says
+  them again when Page Up, Page Down, Home or End has scrolled the frame
+  (GRID-94a) once the rows are drawn, from the same look at the screen as
+  the page text (through alpha.16 the two could differ by a row after
+  End: the text went blank while the block loaded, and the frame's edge
+  moved with the pagination line); the pagination's page text shows the
+  same sentence, keeps its last one until the rows in view are drawn, and
+  follows the scroll, also a scroll that stays within the drawn blocks
+  and draws nothing, such as a second Page Down in grid mode (through
+  alpha.15 it stayed behind then).
+  In grid mode a move to a row whose
+  block has not arrived (Control+End, a Page key, an Arrow past the cache)
+  fetches the block, draws it and then focuses the cell; the tab stop
+  stays where it was meanwhile. A block the server fails is not silent
+  (GRID-96): the message after the status region names the rows it stands
+  for ("Couldn't load rows 401 to 600. Try again.") and its button asks for
+  them again; the message leaves when the window no longer wants that
+  block or its rows arrive, and comes back when the block is wanted again.
+  The rows' scroll height is kept within what a browser lays out (about
+  16.7 million pixels in Chromium, less again for what the scroll can
+  reach on a 2× display): past 4 million CSS pixels the window scales
+  every spacer down by the same factor, so the scroll still stands for
+  every row, a pixel of spacer for more than a pixel of rows (a wheel
+  tick or a thumb drag moves more rows), while the drawn rows keep their
+  height; the window places the scroll among the rows through the drawn
+  rows and the spacers between them, so the blocks it draws are the ones
+  at the scroll position whatever the scale, and a draw while a spacer
+  fills the view keeps the scroll at the row it named (at the end, the
+  end), though the drawn blocks it lets go or takes on change the scroll
+  height (through 3.0.0-alpha.14 the
+  spacers were never scaled, so a result taller than the browser's
+  limit, say 300,000 rows that wrap beside an open filter panel, had its
+  scroll cut short: Control+End drew a stray block at the cut and the
+  status named it). A move of the current cell tells the window at once
+  that the block it pinned for the cell moved with it, so the blocks
+  kept for the old place are let go and the status says the rows on
+  screen (through alpha.14 they stayed until a later scroll). Left Arrow
+  to a group row outside the cache is not made.
 
 ## 8. Grid mode
 
@@ -427,7 +734,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   leaves the grid; Shift+Tab returns to the current cell.
 - **GRID-72** Keys on a cell: the arrow keys move between cells; Home and
   End to the first and last cell of the row, with Control of the grid;
-  Page Up and Page Down move `page-step` rows (default 10); on a group
+  Page Up and Page Down move a page of rows (GRID-94a: `page-step` rows
+  when set, else the rows that fit the frame's scroller, else 10); on a group
   row's toggle cell (its first data cell) Right Arrow expands a collapsed
   group and Left Arrow collapses an expanded one, and on the first data
   cell of a row inside a group, or its selection cell, Left Arrow moves
@@ -435,10 +743,14 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   selection column, selects or deselects a data row (`aria-selected`,
   and its checkbox, GRID-58); Down Arrow on a row whose detail is shown
   moves into the detail cell and Up Arrow from it returns (GRID-59); Enter
-  on a cell with one button presses it, on a cell with a link or with
-  several controls focuses the first, and inside a cell with several
-  controls Right and Left Arrow move between them and Escape returns to
-  the cell.
+  on a cell with one button presses it, on a cell with one link follows
+  it (Shift+Enter focuses it instead), on a cell with several controls
+  focuses the first (the menu button, GRID-56a, is not counted: Enter on
+  a cell with one action presses it), and inside a
+  cell with several controls Right and Left Arrow move between them and
+  Escape returns to the cell; Enter on a data row's cell without a
+  control that is not editable runs the row's primary action
+  (GRID-56c).
 - **GRID-73** With `editable`, on a cell of a `data-editable` column
   Enter, F2 or a printable key starts an edit in an `<input>` replacing
   the cell's content (labelled "{column}, editing"; typing starts with
@@ -492,6 +804,8 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
 | `--a11y-table-stripe` | `light-dark(#fafafa, #1e1e1e)` |
 | `--a11y-table-focus` | `light-dark(#0b57d0, #8ab4f8)` |
 | `--a11y-table-selected` | `light-dark(#e3ecfb, #2b3a55)` |
+| `--a11y-table-danger` | `light-dark(#b3261e, #f2b8b5)` |
+| `--a11y-table-bg` | `light-dark(#fff, #1b1b1b)` |
 | `--a11y-table-font` | `inherit` |
 | `--a11y-table-line-height` | `1.4` |
 | `--a11y-table-cell-padding-block` | `.35rem` |
@@ -505,6 +819,66 @@ Normative shapes are in [`schema/grid.json`](schema/grid.json)
   a visible outline in `Highlight`.
 - **GRID-93** Default colour pairs MUST meet WCAG 2.2 AA contrast; the
   conformance suite checks every state with axe.
+- **GRID-94** The frame layout (`frame`, `.a11y-table--frame`; GRID-67)
+  keeps the head and the foot on screen and scrolls the table between
+  them with its header row stuck, inside a block size the host bounds.
+  Its parts (`.a11y-table__head`, `.a11y-table__scroll`,
+  `.a11y-table__foot`) are positioned, so visually hidden text inside
+  them adds to the part's overflow and never to the page's. Below 48em wide or 34em tall (reflow, WCAG 1.4.10) the frame
+  releases: the grid is a block, the page scrolls, the header row no
+  longer sticks and only the table keeps its horizontal scroll; windowing
+  then follows the page, and a filter panel (GRID-27) stacks above the
+  table. `frame="always"` (`.a11y-table--frame-always`) keeps the frame at
+  every size. In the frame, a change of sort, filter, grouping, page or
+  page size scrolls the table back to its top (the user lands at the start
+  of the new order, not in the middle of it), while a toggle (a group, a
+  detail, the panel) keeps the place; focus stays where the change was
+  made, on the header's button under the stuck header row.
+- **GRID-94a** While the frame's scroller is what scrolls the rows (not
+  below the reflow sizes, where the page does), the element pages it with
+  the keys that page a page. Page Up and Page Down from anywhere in the
+  element (the head's filter, the foot's pagination, a header's sort
+  button, a row's link) scroll it by one page, its height under the stuck
+  header row, and Home and End to its start and end; a text field's or a
+  select's own use of Home and End, a select's or a textarea's of the Page
+  keys, the actions menu (GRID-56a), the open drawer (GRID-27a) and a part
+  that scrolls on its own (the panel's head, GRID-27) keep the browser's
+  handling. In grid mode and rows
+  mode a Page key moves the current cell or row by the rows that fit one
+  page (`page-step` rows when the attribute is set) and scrolls the rows
+  the distance the focus moved, so the current row keeps its place on
+  screen and the rows under it are the next page (the ARIA grid pattern's
+  Page Down); in rows mode it does so from a row's control too, as Up and
+  Down Arrow do, and Home, End and Control+Home/End move as before, but
+  for this: in the frame Control+Home, and a Page Up that lands on the
+  header row, also scroll the frame to its top, so the first rows are
+  under the header (the header is stuck to the frame's top, so focusing
+  it alone would leave the last rows on screen; through 3.0.0-alpha.13 it
+  did).
+  Outside the frame the page scrolls and the browser pages it; a Page key
+  then moves `page-step` rows (default 10) and the browser brings the
+  focused cell or row into view, as before. Through 3.0.0-alpha.10 the
+  Page keys moved ten rows at every size and the browser's paging, which
+  in the frame reached only a focused control inside the scroller, was
+  all there was from the head and the foot.
+- **GRID-95** A selection cell's `<label>` (GRID-58) is at least 24 by 24
+  CSS pixels, centred in the cell, so the target is the label and not the
+  bare checkbox (WCAG 2.5.8 without the spacing exception). So is a
+  row's detail toggle (GRID-59), without growing the row.
+- **GRID-96** When `src` answers an error (a status outside 2xx, a
+  network failure, a body that is not JSON), nothing fails silently
+  (WCAG 4.1.3): the table keeps the view it shows, and the query,
+  `aria-sort`, the URL, the size select and the group-by and facet
+  controls go back to that view; the status region (GRID-65) announces
+  "Couldn't load the sorted view. Try again." ("the filtered view", "the
+  grouped view", "page 3", else "the view"; "the table" when a first view
+  fetched at hydration (GRID-62a) fails, in which case the server's rows
+  stay and the element is still ready); and a visible `<p class="a11y-table__error">` is drawn
+  after the status region with the sentence and a "Try again" button that
+  runs the same change again. The message leaves with the next view that
+  loads; if its button had focus, focus goes back to where it was when
+  the failure was drawn (the header's button, the filter box, the current
+  cell).
 
 ## 11. Conformance
 

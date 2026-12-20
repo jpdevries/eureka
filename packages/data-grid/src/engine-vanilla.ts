@@ -30,6 +30,24 @@ export function sortComparator(column: Column, sort: Sort, locale: string): (a: 
   return (a, b) => { const n = compareCells(a, b, column, locale); return n === 0 ? 0 : isUnknown(a) || isUnknown(b) ? n : n * sign; };
 }
 
+/** A temporal cell as an epoch, NaN for nothing or a value no `Date` reads. */
+export const temporalEpoch = (v: Cell | undefined): number => (isUnknown(v) ? NaN : new Date(String(v)).getTime());
+/**
+ * The rows in one column's order, as a new array. A date or datetime column sorts on epochs computed once per row
+ * (`epoch`, which the engine memoises), never a `Date` parsed per comparison; the rest go through the comparator.
+ * Unknown values, and dates nothing reads, stay last in either direction; ties keep their order.
+ */
+export function sortRows(rows: readonly Row[], column: Column, sort: Sort, locale: string, epoch: (row: Row) => number = (r) => temporalEpoch(r.cells[column.id])): Row[] {
+  if (column.type === 'date' || column.type === 'datetime') {
+    const sign = sort.dir === 'descending' ? -1 : 1;
+    const keyed = rows.map((r) => [epoch(r), r] as const);
+    keyed.sort(([a], [b]) => { const an = Number.isNaN(a), bn = Number.isNaN(b); return an || bn ? (an && bn ? 0 : an ? 1 : -1) : (a - b) * sign; });
+    return keyed.map(([, r]) => r);
+  }
+  const cmp = sortComparator(column, sort, locale);
+  return [...rows].sort((a, b) => cmp(a.cells[column.id], b.cells[column.id]));
+}
+
 /** Does a cell pass a column filter: the exact value for a `values` facet, `min..max` for a `range` facet. */
 export function matchesColumnFilter(value: Cell | undefined, column: Column, filter: string): boolean {
   if (column.facet !== 'range') return String(value ?? '') === filter;
@@ -97,12 +115,14 @@ export class VanillaEngine implements Engine {
   #flat: { rows: Row[]; keys: string[] } = { rows: [], keys: [] };
   #facetKey = '';
   #facets: Record<string, Facet> = {};
+  /** Each temporal column's epochs by row, computed on the first sort and kept until the data changes. */
+  #epochs = new Map<string, WeakMap<Row, number>>();
 
   constructor(locale = 'en-US') { this.#locale = locale; }
 
   setData(rows: readonly Row[], columns: readonly Column[]): void {
     this.#rows = [...rows]; this.#columns = columns.map(normalizeColumn); this.#searchable = this.#columns.filter((c) => !isRedacted(c));
-    this.#haystacks.clear(); this.#invalidate();
+    this.#haystacks.clear(); this.#epochs.clear(); this.#invalidate();
   }
 
   update(rowId: string, columnId: string, value: Cell): void {
@@ -110,7 +130,15 @@ export class VanillaEngine implements Engine {
     const row = this.#rows.find((r) => r.id === rowId);
     if (!row) return;
     row.cells[columnId] = value;
-    this.#haystacks.delete(rowId); this.#invalidate();
+    this.#haystacks.delete(rowId); this.#epochs.get(columnId)?.delete(row); this.#invalidate();
+  }
+
+  /** The memoised epoch of a temporal column's cell, for `sortRows`. */
+  #epochOf(column: Column): (row: Row) => number {
+    let m = this.#epochs.get(column.id);
+    if (!m) { m = new WeakMap(); this.#epochs.set(column.id, m); }
+    const memo = m;
+    return (r) => { let t = memo.get(r); if (t === undefined) { t = temporalEpoch(r.cells[column.id]); memo.set(r, t); } return t; };
   }
 
   #invalidate(): void { this.#sortKey = this.#filterKey = this.#coreFilterKey = this.#groupKey = this.#flatKey = this.#facetKey = '\u0000'; }
@@ -156,8 +184,7 @@ export class VanillaEngine implements Engine {
     if (sort && column) {
       // a column may sort by another's values (a kana reading for kanji), in that column's own language
       const key = sortKeyColumn(column, this.#columns);
-      const cmp = sortComparator(key, sort, collation(key, this.#locale));
-      out = [...this.#rows].sort((a, b) => cmp(a.cells[key.id], b.cells[key.id]));
+      out = sortRows(this.#rows, key, sort, collation(key, this.#locale), this.#epochOf(key));
     }
     this.#sortKey = key; this.#sorted = out; this.#filterKey = '\u0001'; // a new order invalidates the filtered slice
     return out;
@@ -225,8 +252,9 @@ export class VanillaEngine implements Engine {
           const v = bucket[0]!.cells[gc.id]; cells[gc.id] = isUnknown(v) ? null : v!; // the group's own key, and its ancestors'
           for (const kc of companions(gc, this.#columns)) { const kv = bucket[0]!.cells[kc.id]; cells[kc.id] = isUnknown(kv) ? null : kv!; } // its sort key and ruby reading, so groups order and read like their rows
         }
-        groups.push({ key: k, columnId: column.id, value: isUnknown(value) ? null : value, depth, leaves: bucket, children, cells });
-        if (last && cmp) bucket.sort((a, b) => cmp(a.cells[keyCol!.id], b.cells[keyCol!.id]));
+        // the leaves of a last-level group in the sort's order (on a precomputed epoch for a temporal column, as the flat path)
+        const leaves = last && keyCol && q.sort ? sortRows(bucket, keyCol, q.sort, collation(keyCol, this.#locale), this.#epochOf(keyCol)) : bucket;
+        groups.push({ key: k, columnId: column.id, value: isUnknown(value) ? null : value, depth, leaves, children, cells });
       }
       if (cmp) {
         const byKey = sortLevel !== -1 && sortLevel <= depth;

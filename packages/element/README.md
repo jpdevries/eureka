@@ -1,9 +1,9 @@
-# @mrktps/eureka
+# @markuptips/eureka
 
 `<eureka-browser>`: the Eureka media browser as a framework-free custom
 element in light DOM. It is the reference implementation of the spec at
-Levels 1 and 2, built on [`@mrktps/eureka-core`](../core) (state, API client,
-worker engine) and [`@mrktps/eureka-html`](../html) (markup from state).
+Levels 1 and 2, built on [`@markuptips/eureka-core`](../core) (state, API client,
+worker engine) and [`@markuptips/eureka-html`](../html) (markup from state).
 
 [Try it live](https://jpdevries.github.io/eureka/): the element against an
 in-browser stand-in for the API.
@@ -11,7 +11,7 @@ in-browser stand-in for the API.
 ## How it works
 
 - **Enhances the server's form.** Wrap the Level 0 `<form>` that
-  `@mrktps/eureka-html` or the reference server rendered in `<eureka-browser>`
+  `@markuptips/eureka-html` or the reference server rendered in `<eureka-browser>`
   and load the bundle. On connect the element reads the embedded state
   (`<script type="application/json" id="{p}state">`), builds the store and
   replaces the form with the enhanced markup. Without JavaScript the form
@@ -58,7 +58,7 @@ focused item goes in the fragment. Back and Forward walk between
 folders (spec 07 STATE-53). Only one instance per page can do this.
 
 Anything else, including functions, goes through the `config` property
-(the `PartialConfig` of `@mrktps/eureka-core`) or a
+(the `PartialConfig` of `@markuptips/eureka-core`) or a
 `<script type="application/json" data-eureka-config>` child:
 
 ```js

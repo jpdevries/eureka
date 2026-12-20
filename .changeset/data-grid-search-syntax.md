@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Search syntax in the filter box, GitHub-issues style and shared by both engines, the URL's `q` and the no-JS page:

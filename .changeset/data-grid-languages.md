@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": patch
+"@markuptips/eureka-data-grid": patch
 ---
 
 Language-aware columns in `<a11y-table>`: a column's `data-lang` is written as `lang` on its cells (and a row may

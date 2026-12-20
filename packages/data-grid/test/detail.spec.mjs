@@ -89,7 +89,7 @@ test.describe('enhanced', () => {
   });
 
   test('windowed and grouped: the detail row is drawn with its row', async ({ page }) => {
-    await page.goto('/grid/?detail=1&n=2000&size=all&windowing=1&frame=1&d=r5&d=r1900');
+    await page.goto('/grid/?detail=1&n=2000&size=all&windowing=1&frame=1&step=10&d=r5&d=r1900'); // page-step set: in the frame a page is otherwise the rows that fit (GRID-94a)
     await ready(page);
     await expect(detailRow(page, 'r5')).toBeVisible();
     await expect(detailRow(page, 'r1900')).toHaveCount(0); // not drawn yet

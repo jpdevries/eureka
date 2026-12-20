@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 A selection column (spec 12 GRID-58): `renderTable({ select: { name, form?, context?, selected? } })` puts a

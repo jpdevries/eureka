@@ -1,10 +1,10 @@
 ---
-"@mrktps/eureka-core": patch
-"@mrktps/eureka-css": patch
-"@mrktps/eureka-html": patch
-"@mrktps/eureka": patch
-"@mrktps/eureka-react": patch
-"@mrktps/eureka-server": patch
+"@markuptips/eureka-core": patch
+"@markuptips/eureka-css": patch
+"@markuptips/eureka-html": patch
+"@markuptips/eureka": patch
+"@markuptips/eureka-react": patch
+"@markuptips/eureka-server": patch
 ---
 
 First published alpha of Eureka 3: the framework-free core, the HTML

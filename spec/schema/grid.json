@@ -25,6 +25,7 @@
         "hidden": { "type": "boolean" },
         "ruby": { "type": "string" },
         "timeZone": { "type": "string", "description": "An IANA zone; `datetime` columns. UTC when absent." },
+        "format": { "type": "object", "description": "`date` and `datetime` columns: `Intl.DateTimeFormat` options for the visible text (`{ \"dateStyle\": \"medium\" }` for a date alone); the full form stays with the cell (GRID-51a)." },
         "context": { "type": "string", "description": "`actions` columns: the column whose text names the row in each action's accessible name." }
       },
       "additionalProperties": false
@@ -35,6 +36,9 @@
       "properties": {
         "label": { "type": "string", "minLength": 1 },
         "action": { "type": "string", "minLength": 1, "description": "The form's URL." },
+        "keys": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Shortcuts that run the action while focus is in its row, as chords such as Alt+Shift+P (GRID-56c)." },
+        "primary": { "type": "boolean", "description": "The row's primary action: Enter on the row in grid mode and a double click run it (GRID-56c)." },
+        "dangerous": { "type": "boolean", "description": "A destructive action: its control carries the class dangerous (GRID-55)." },
         "method": { "enum": ["get", "post"] },
         "fields": { "type": "object", "additionalProperties": { "type": "string" } }
       },
@@ -98,7 +102,8 @@
         "page": { "type": "integer", "minimum": 1 },
         "pageSize": { "type": "integer", "minimum": 0 },
         "newTabs": { "type": "boolean", "description": "Links of link columns without their own newTab open in their own tab (GRID-57)." },
-        "details": { "type": "array", "items": { "type": "string" }, "description": "Rows whose detail row is shown (GRID-59)." }
+        "details": { "type": "array", "items": { "type": "string" }, "description": "Rows whose detail row is shown (GRID-59)." },
+        "panel": { "type": "boolean", "description": "The filter panel is open; the URL carries panel=0 while it is collapsed (GRID-27)." }
       },
       "additionalProperties": false
     },

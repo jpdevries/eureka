@@ -1,8 +1,8 @@
 {
-  "name": "@mrktps/eureka-demo",
+  "name": "@markuptips/eureka-demo",
   "version": "3.0.0-alpha.0",
   "private": true,
-  "description": "The Eureka demo site: server-rendered and enhanced pages, the client-only element, the React adapter and an embed example, served by @mrktps/eureka-server over generated sample media",
+  "description": "The Eureka demo site: server-rendered and enhanced pages, the client-only element, the React adapter and an embed example, served by @markuptips/eureka-server over generated sample media",
   "license": "BSD-3-Clause",
   "type": "module",
   "scripts": {
@@ -12,12 +12,12 @@
     "build:static": "node scripts/build-static.mjs"
   },
   "dependencies": {
-    "@mrktps/eureka-core": "3.0.0-alpha.4",
-    "@mrktps/eureka-css": "3.0.0-alpha.4",
-    "@mrktps/eureka": "3.0.0-alpha.4",
-    "@mrktps/eureka-html": "3.0.0-alpha.4",
-    "@mrktps/eureka-react": "3.0.0-alpha.4",
-    "@mrktps/eureka-server": "3.0.0-alpha.4",
+    "@markuptips/eureka-core": "3.0.0-alpha.18",
+    "@markuptips/eureka-css": "3.0.0-alpha.18",
+    "@markuptips/eureka": "3.0.0-alpha.18",
+    "@markuptips/eureka-html": "3.0.0-alpha.18",
+    "@markuptips/eureka-react": "3.0.0-alpha.18",
+    "@markuptips/eureka-server": "3.0.0-alpha.18",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

@@ -51,13 +51,18 @@ export const CELL_COLUMNS: readonly Column[] = [
   { id: 'when', label: 'Last order', type: 'datetime', sortable: true, aggregate: 'max', facet: 'range', timeZone: 'America/Los_Angeles' },
   { id: 'act', label: 'Actions', type: 'actions', sortable: false, context: 'order' }
 ];
-const ACTIONS_BY_STATUS: Record<string, Array<[string, string]>> = { active: [['Pause', 'pause']], paused: [['Resume', 'resume'], ['Close', 'close']], closed: [['Reopen', 'reopen']] };
+/** The demo's actions by status: a label, a verb, and the shortcut, primary and dangerous flags (GRID-56c). */
+const ACTIONS_BY_STATUS: Record<string, Array<[string, string, Partial<Action>]>> = {
+  active: [['Pause', 'pause', { keys: ['Alt+Shift+P'], primary: true }]],
+  paused: [['Resume', 'resume', { keys: ['Alt+Shift+P'], primary: true }], ['Close', 'close', { keys: ['Alt+Shift+X'], dangerous: true }]],
+  closed: [['Reopen', 'reopen', { keys: ['Alt+Shift+O'], primary: true }]]
+};
 export function withCells(rows: readonly Row[], target: { action: string; method?: 'get' | 'post' } = { action: '/actions/', method: 'post' }): Row[] {
   const rnd = prng(7);
   return rows.map((r, i) => {
     const order = `EXC-${String(i + 1).padStart(4, '0')}`;
     const when = new Date(Date.UTC(2026, 0, 1) + Math.floor(rnd() * 300 * 86400000)).toISOString();
-    const actions: Action[] = (ACTIONS_BY_STATUS[String(r.cells.status)] ?? []).map(([label, verb]) => ({ label, action: target.action, method: target.method ?? 'post', fields: { id: r.id, do: verb } }));
+    const actions: Action[] = (ACTIONS_BY_STATUS[String(r.cells.status)] ?? []).map(([label, verb, more]) => ({ label, action: target.action, method: target.method ?? 'post', fields: { id: r.id, do: verb }, ...more }));
     return { ...r, cells: { ...r.cells, order, when, act: null }, links: { ...r.links, order: `/orders/${order.toLowerCase()}/` }, actions: { ...r.actions, act: actions } };
   });
 }
@@ -114,6 +119,7 @@ export function normalizeColumn(column: Column): Column {
   else if (c.type === 'link' && c.editable) c = { ...c, editable: false };
   else if (c.type === 'datetime' && !c.timeZone) c = { ...c, timeZone: 'UTC' };
   if (c.hidden) { const { facet: _f, ...rest } = c; c = { ...rest, editable: false, groupable: false }; }
+  if (c.format && !isTemporal(c)) { const { format: _fm, ...rest } = c; c = rest; } // only a date has a date format
   return c;
 }
 /** A temporal column: `date` or `datetime`. */
@@ -225,10 +231,27 @@ function matchesRange(value: Cell, column: Column, text: string): boolean {
 
 export const PAGE_SIZES = [25, 50, 100, 250, 0] as const;
 export const DEFAULT_PAGE_SIZE = 50;
+/**
+ * The page-size select's options: the host's `sizes` (0 for every row on one page; the default list without), in
+ * ascending order with "All" last, and always the current size, so the select says what is shown and the no-JS form
+ * round-trips a size the list lacks.
+ */
+export function pageSizeOptions(sizes: readonly number[] | undefined, current: number): number[] {
+  const set = new Set<number>();
+  for (const s of sizes?.length ? sizes : PAGE_SIZES) if (Number.isInteger(s) && s >= 0) set.add(s);
+  set.add(current);
+  return [...set].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
+}
+/** A `page-sizes` attribute (`10,20,50,all`) as numbers; nothing for an attribute that names none. */
+export function parsePageSizes(attr: string | null | undefined): number[] | undefined {
+  if (!attr) return undefined;
+  const out = attr.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).map((s) => (s === 'all' ? 0 : /^\d+$/.test(s) ? Number(s) : NaN)).filter((n) => Number.isInteger(n) && n >= 0);
+  return out.length ? out : undefined;
+}
 
 export const MAX_GROUP_DEPTH = 3;
 /** Is this search param part of the query protocol (as opposed to a host's own knob)? */
-const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets', 'tabs', 'd'];
+const PARAM_KEYS = ['sort', 'dir', 'q', 'page', 'size', 'g', 'x', 'facets', 'tabs', 'd', 'panel'];
 /**
  * Is `key` one of this grid's query parameters. A named grid (`<a11y-table name="orders">`) prefixes every parameter
  * with its name (`orders.sort`, `orders.f.status`), so two grids on one page keep separate state in one URL.
@@ -311,7 +334,7 @@ export function parseQuery(params: URLSearchParams, columns: readonly Column[], 
   const tabs = params.getAll('tabs').at(-1); // a form sends a hidden 0 then the checkbox's 1: the last one counts
   const newTabs = tabs === '1' ? true : tabs === '0' ? false : defaults.newTabs ?? false;
   const details = [...new Set(params.getAll('d').filter(Boolean))];
-  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize, newTabs, details: details.length ? details : defaults.details ?? [] };
+  return { sort, filter: (params.get('q') ?? defaults.filter ?? '').trim(), filters: { ...defaults.filters, ...filters }, groupBy: groupBy.length ? groupBy : defaults.groupBy ?? [], expanded, facets: defaults.facets ?? false, page, pageSize, newTabs, details: details.length ? details : defaults.details ?? [], panel: params.get('panel') !== '0' };
 }
 
 /** Write a query to search params, leaving out defaults (the host's, for `tabs`) so the clean URL stays clean. Other params are kept. */
@@ -328,7 +351,21 @@ export function queryParams(q: Query, base: URLSearchParams = new URLSearchParam
   if (q.pageSize !== DEFAULT_PAGE_SIZE) set('size', q.pageSize === 0 ? 'all' : String(q.pageSize));
   if (q.newTabs !== (defaults.newTabs ?? false)) set('tabs', q.newTabs ? '1' : '0');
   for (const d of q.details ?? []) append('d', d); // a hand-built query may lack it
+  if (q.panel === false) set('panel', '0'); // open is the default and goes unsaid
   return p;
+}
+
+/**
+ * The request for a query against a `src` endpoint: the query's parameters over the endpoint's own, a repeated one
+ * (`g`, `x`, `d`) with every value, a parameter the endpoint carries itself (the demo's `n`) kept unless the query names it.
+ */
+export function srcUrl(src: string, q: Query, base: string | URL): URL {
+  const url = new URL(src, base);
+  const params = queryParams(q);
+  for (const k of new Set(params.keys())) url.searchParams.delete(k); // `set` would keep one value of a repeated parameter
+  for (const [k, v] of params) url.searchParams.append(k, v);
+  if (q.facets) url.searchParams.set('facets', '1');
+  return url;
 }
 
 export function nextDir(current: Sort | null, columnId: string): SortDir {
@@ -378,10 +415,18 @@ export function toWallTime(value: Cell, zone = 'UTC'): string {
 
 const numberFormats = new Map<string, Intl.NumberFormat>();
 const dateFormats = new Map<string, Intl.DateTimeFormat>();
+/** A formatter per locale, zone and options; one is built the first time a combination is seen, never per cell. */
+function dateFormat(locale: string, zone: string, kind: 'date' | 'datetime', options: Intl.DateTimeFormatOptions, format: Intl.DateTimeFormatOptions | undefined): Intl.DateTimeFormat | null {
+  const key = `${locale}|${zone}|${kind}|${format ? JSON.stringify(format) : ''}`; // a date and a datetime differ in their defaults, so the kind is part of the key
+  let f = dateFormats.get(key);
+  if (!f) { try { f = new Intl.DateTimeFormat(locale, { ...(format ?? options), timeZone: zone }); } catch { return null; } dateFormats.set(key, f); } // bad options: the value's own text
+  return f;
+}
 /**
  * The display text of a cell. Numbers and dates are formatted for the locale, a datetime in its column's zone with
- * the zone's short name ("Mar 1, 2026, 11:30 PM PST"); the raw value travels in `data-value`. A redacted column has
- * no value to format: its text is `row.display`. An actions column has no text.
+ * the zone's short name ("Mar 1, 2026, 11:30 PM PST"), or as the column's `format` says ("Mar 1, 2026" from
+ * `{ dateStyle: 'medium' }`, GRID-51a); the raw value travels in `data-value`. A redacted column has no value to
+ * format: its text is `row.display`. An actions column has no text.
  */
 export function formatCell(column: Column, value: Cell, locale = 'en-US'): string {
   if (value === null || value === undefined || value === '' || isRedacted(column) || isActions(column)) return '';
@@ -391,17 +436,20 @@ export function formatCell(column: Column, value: Cell, locale = 'en-US'): strin
   }
   if (column.type === 'date') {
     const d = new Date(String(value)); if (Number.isNaN(d.getTime())) return String(value);
-    let f = dateFormats.get(locale); if (!f) { f = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }); dateFormats.set(locale, f); }
-    return f.format(d);
+    return dateFormat(locale, 'UTC', 'date', { dateStyle: 'medium' }, column.format)?.format(d) ?? String(value);
   }
   if (column.type === 'datetime') {
     const d = new Date(String(value)); if (Number.isNaN(d.getTime())) return String(value);
     const zone = column.timeZone && isTimeZone(column.timeZone) ? column.timeZone : 'UTC';
-    const key = `${locale}|${zone}`;
-    let f = dateFormats.get(key); if (!f) { f = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'short' }); dateFormats.set(key, f); }
-    return f.format(d);
+    return dateFormat(locale, zone, 'datetime', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }, column.format)?.format(d) ?? String(value);
   }
   return String(value);
+}
+/** The full form of a cell's text: what `formatCell` gives without the column's `format` (the same text for every other column). */
+export function formatCellFull(column: Column, value: Cell, locale = 'en-US'): string {
+  if (!column.format) return formatCell(column, value, locale);
+  const { format: _f, ...rest } = column;
+  return formatCell(rest, value, locale);
 }
 
 /** Parse what a user typed into a cell back into the column's value type. A datetime typed without an offset is read in the column's zone. */

@@ -1,6 +1,6 @@
 // Eureka static demo: a service worker that answers the Eureka REST API (spec/api/openapi.yaml) in the browser, so the
 // client-only element runs on a static host such as GitHub Pages. The starting library is a build-time snapshot of
-// @mrktps/eureka-server over the generated sample media (scripts/build-static.mjs writes demo-data.json and files/).
+// @markuptips/eureka-server over the generated sample media (scripts/build-static.mjs writes demo-data.json and files/).
 // Changes (upload, rename, delete, new folder) persist in this browser's Cache Storage until Reset or a new build.
 // Classic script, no dependencies: module service workers are not yet everywhere.
 const VERSION = '__VERSION__'; // replaced at build time; a new build starts from a fresh library

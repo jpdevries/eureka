@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": patch
+"@markuptips/eureka-data-grid": patch
 ---
 
 The search hint's examples come from the grid's own columns (a values facet's first value, a number column's range, a

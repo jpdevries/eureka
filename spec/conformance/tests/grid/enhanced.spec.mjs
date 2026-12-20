@@ -1,6 +1,6 @@
 // Spec 12, Level 1: the same page with the element enhancing it. Needs <a11y-table> around the Level 0 markup on
 // GRID_URL; a page without the element skips the suite.
-import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, counts, ready, afterView, axeCheck } from './helpers.mjs';
+import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, counts, ready, afterView, axeCheck, panelToggle } from './helpers.mjs';
 const drawnText = (c) => drawn(c) && c.type === 'text';
 
 test.beforeEach(async ({ page }) => {
@@ -45,6 +45,27 @@ test('GRID-63,64,65 sort links are buttons; a sort updates the URL, aria-sort an
   await expect(table(page).locator(`thead th[data-column="${sortable.id}"]`)).toHaveAttribute('aria-sort', p[param('dir', name)]);
   await expect(status).toHaveText(new RegExp(`Sorted by ${sortable.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, ${p[param('dir', name)]}`));
   expect(await counts(page)).not.toEqual([]);
+});
+
+test('GRID-27 the filter panel, where the head is one: a button toggle hides the head in place, writes panel=0, announces, and the state is remembered', async ({ page }) => {
+  const t = await panelToggle(page);
+  test.skip(!t, 'no filter panel on this page');
+  const name = await gridName(page);
+  expect(await t.evaluate((el) => el.tagName)).toBe('BUTTON');
+  const id = await t.getAttribute('aria-controls');
+  const status = grid(page).locator('.a11y-table__status[role="status"]');
+  expect(await status.evaluate((s) => s.closest('.a11y-table__head') === null)).toBe(true); // never inside the head that hides
+  await t.click();
+  await expect(page.locator(`#${id}`)).toBeHidden();
+  await expect(t).toHaveAttribute('aria-expanded', 'false');
+  expect((await params(page))[param('panel', name)]).toBe('0');
+  await expect(status).toHaveText('Filters hidden.');
+  await page.goto(GRID_URL); await ready(page);
+  await expect(page.locator(`#${id}`)).toBeHidden(); // remembered
+  await grid(page).locator('.a11y-table__paneltoggle').click();
+  await expect(page.locator(`#${id}`)).toBeVisible();
+  await expect(status).toHaveText('Filters shown.');
+  expect((await params(page))[param('panel', name)]).toBeUndefined();
 });
 
 test('GRID-63,64,65 the filter applies as typed, the count sentence and the status follow, and a nonsense filter empties the table', async ({ page }) => {
@@ -141,8 +162,10 @@ test('GRID-53,55,56 links and action forms survive a redraw; submitting dispatch
   const sortable = cols.find(canSort);
   if (sortable) { await afterView(page, () => table(page).locator(`thead th[data-column="${sortable.id}"] button`).click()); await afterView(page, () => table(page).locator(`thead th[data-column="${sortable.id}"] button`).click()); }
   for (const c of links) await expect(table(page).locator(`tbody td[data-column="${c.id}"] a[href]`).first()).toBeVisible();
+  const rowsMode = await page.locator('a11y-table').first().evaluate((el) => el.hasAttribute('rows') && !el.hasAttribute('interactive'));
   for (const c of actions) {
     const form = table(page).locator(`tbody td[data-column="${c.id}"] form.a11y-table__action`).first();
+    if (rowsMode) await form.locator('xpath=ancestor::tr[1]').focus(); // rows mode draws the actions line while the row has focus or the pointer (GRID-56d)
     await expect(form).toBeVisible();
     await page.evaluate(() => { window.__actions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__actions.push(e.detail); e.preventDefault(); }); });
     const url = page.url();
@@ -152,6 +175,138 @@ test('GRID-53,55,56 links and action forms survive a redraw; submitting dispatch
     expect(events[0]).toMatchObject({ rowId: expect.any(String), columnId: c.id, label: expect.any(String), action: expect.any(String), method: expect.stringMatching(/^(get|post)$/), fields: expect.any(Object) });
     expect(page.url()).toBe(url); // cancelled: no navigation
   }
+});
+
+test('GRID-56a,56b,56c row actions, where the page has them: a toolbar per row with one tab stop in table mode, a menu button, one popover menu that returns focus, shortcuts declared on the controls', async ({ page }) => {
+  const cols = await columns(page);
+  const actions = cols.filter((c) => c.type === 'actions');
+  test.skip(!actions.length, 'no actions column on this page');
+  const rows = await page.locator('a11y-table').first().evaluate((el) => el.hasAttribute('rows') && !el.hasAttribute('interactive')); // rows mode (GRID-56d) is a role="grid" too
+  const grid = !rows && (await table(page).getAttribute('role')) !== null;
+  const name = await gridName(page);
+  const td = table(page).locator(`tbody td[data-column="${actions[0].id}"]`).filter({ has: page.locator('form.a11y-table__action') }).first();
+  test.skip((await td.count()) === 0, 'no row with actions on this page');
+  if (rows) await td.locator('xpath=ancestor::tr[1]').focus(); // rows mode: the actions line is drawn while the row has focus
+  const bar = td.getByRole('toolbar');
+  await expect(bar).toHaveAttribute('aria-label', /^Actions for /);
+  const forms = bar.locator('form.a11y-table__action');
+  expect(await forms.count()).toBeGreaterThan(0);
+  const mb = bar.locator('button.a11y-table__menubutton');
+  await expect(mb).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(mb).toHaveAttribute('aria-expanded', 'false');
+  await expect(mb).toHaveAccessibleName(/^Actions for /);
+  const controls = bar.locator('button, a[href]');
+  const stops = await controls.evaluateAll((els) => els.filter((e) => e.tabIndex === 0).length);
+  if (rows) expect(stops).toBeLessThanOrEqual(1); // rows mode: the current row's one roving control may be in its toolbar (GRID-56d)
+  else expect(stops).toBe(grid ? 0 : 1); // one tab stop per toolbar in table mode; none in grid mode (GRID-71)
+  for (const f of await forms.all()) {
+    const keys = await f.getAttribute('data-keys');
+    if (keys) { await expect(f.locator('button')).toHaveAttribute('aria-keyshortcuts', keys.trim().split(/\s+/).join(' ')); await expect(f.locator('button kbd')).toHaveAttribute('aria-hidden', 'true'); }
+  }
+  // the menu button opens one menu for the grid, Escape closes it and focus comes back to the button
+  await td.hover();
+  await mb.click();
+  const menu = page.locator(`#${name ? `${name}-` : 'a11y-table-'}menu`);
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveAttribute('role', 'menu');
+  await expect(menu).toHaveAttribute('popover', 'manual');
+  await expect(menu).toHaveAttribute('aria-label', /^Actions for /);
+  await expect(mb).toHaveAttribute('aria-expanded', 'true');
+  const items = menu.getByRole('menuitem');
+  expect(await items.count()).toBe(await forms.count());
+  await expect(items.first()).toBeFocused();
+  await expect(items.first()).toHaveAttribute('tabindex', '-1');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(mb).toBeFocused();
+  await expect(mb).toHaveAttribute('aria-expanded', 'false');
+  // a menu item runs the action through its form: the event fires, cancelled here
+  await page.evaluate(() => { window.__menuActions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__menuActions.push(e.detail.label); e.preventDefault(); }); });
+  await td.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await items.first().click();
+  await expect(menu).toBeHidden();
+  expect(await page.evaluate(() => window.__menuActions)).toHaveLength(1);
+});
+
+test('GRID-56d rows mode, where the element has `rows`: the table a grid with a usage note, the rows one tab stop with one roving control, Up and Down between rows, Right into the controls and Left back, Enter for the primary action', async ({ page }) => {
+  const el = page.locator('a11y-table').first();
+  test.skip(!(await el.evaluate((e) => e.hasAttribute('rows') && !e.hasAttribute('interactive'))), 'the element is not in rows mode');
+  await expect(table(page)).toHaveAttribute('role', 'grid');
+  const help = page.locator('#' + await table(page).getAttribute('aria-describedby'));
+  await expect(help).toContainText(/up and down arrow keys/);
+  const body = table(page).locator('tbody');
+  const current = body.locator(':scope > tr[tabindex="0"]');
+  await expect(current).toHaveCount(1);
+  expect(await body.locator('[tabindex="0"]').count()).toBeLessThanOrEqual(2); // the row and at most one control in it
+  await expect(current).toHaveAttribute('role', 'row');
+  await expect(current).toHaveAttribute('aria-label', /./);
+  expect(await body.locator(':scope > tr:not([tabindex="0"]):not(.a11y-table__spacer)').evaluateAll((trs) => trs.every((tr) => tr.tabIndex === -1))).toBe(true);
+  await current.focus();
+  const id = await current.getAttribute('data-id');
+  await page.keyboard.press('ArrowDown');
+  const second = await page.evaluate(() => document.activeElement.closest('tr')?.dataset.id);
+  expect(second).not.toBe(id);
+  await expect(body.locator(':scope > tr[tabindex="0"]')).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
+  const inRow = await page.evaluate(() => { const a = document.activeElement; return a.tagName !== 'TR' && a.closest('tr')?.dataset.id; });
+  if (inRow) {
+    expect(inRow).toBe(second);
+    await page.keyboard.press('ArrowLeft');
+    expect(await page.evaluate(() => document.activeElement.tagName)).toBe('TR');
+  }
+  const primary = body.locator('tr[data-id] form.a11y-table__action[data-primary]').first();
+  if (await primary.count()) {
+    const tr = primary.locator('xpath=ancestor::tr[1]');
+    await page.evaluate(() => { window.__rowActions = []; document.querySelector('a11y-table').addEventListener('a11y-table-action', (e) => { window.__rowActions.push(e.detail.rowId); e.preventDefault(); }); });
+    await tr.focus();
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.__rowActions)).toEqual([await tr.getAttribute('data-id')]);
+  } else {
+    // no primary action: Enter on a row with one link follows it (captured here)
+    const linked = body.locator('tr[data-id]').filter({ has: page.locator('td:not(.a11y-table__actions) a[href]') }).first();
+    if (await linked.count() && (await linked.locator('td:not(.a11y-table__actions) a[href]').count()) === 1) {
+      await page.evaluate(() => { window.__followed = []; document.addEventListener('click', (e) => { const a = e.target.closest('a[href]'); if (a) { window.__followed.push(a.getAttribute('href')); e.preventDefault(); } }, true); });
+      await linked.focus();
+      await page.keyboard.press('Enter');
+      expect(await page.evaluate(() => window.__followed)).toHaveLength(1);
+      expect(await page.evaluate(() => document.activeElement.tagName)).toBe('TR');
+    }
+  }
+});
+
+test('GRID-96 where the element has `src`: a sort the source fails keeps the view, aria-sort and the URL, announces "Couldn\'t load the sorted view. Try again.", draws a Try again button, and the retry loads it', async ({ page }) => {
+  const src = await grid(page).evaluate((el) => el.getAttribute('src'));
+  test.skip(!src, 'rows are not fetched on this page');
+  const cols = await columns(page);
+  const name = await gridName(page);
+  const sortable = cols.find(canSort);
+  test.skip(!sortable, 'no sortable column on this page');
+  const path = new URL(src, page.url()).pathname;
+  let fail = true;
+  await page.route((u) => u.pathname === path, (route) => (fail && route.request().url().includes(`${param('sort', name)}=`) ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.continue()));
+  const th = table(page).locator(`thead th[data-column="${sortable.id}"]`);
+  const button = th.locator('button');
+  const status = grid(page).locator('.a11y-table__status[role="status"]');
+  const before = page.url();
+  const sortBefore = await th.getAttribute('aria-sort');
+  const firstBefore = await table(page).locator('tbody tr').first().getAttribute('data-id');
+  await button.click();
+  await expect(status).toHaveText("Couldn't load the sorted view. Try again.");
+  const error = grid(page).locator('.a11y-table__error');
+  await expect(error).toBeVisible();
+  const retry = error.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  expect(page.url()).toBe(before);
+  expect(await th.getAttribute('aria-sort')).toBe(sortBefore);
+  expect(await table(page).locator('tbody tr').first().getAttribute('data-id')).toBe(firstBefore);
+  fail = false;
+  await afterView(page, () => retry.click());
+  await expect(error).toHaveCount(0);
+  const p = await params(page);
+  expect(p[param('sort', name)]).toBe(sortable.id);
+  await expect(th).toHaveAttribute('aria-sort', p[param('dir', name)]);
+  await expect(status).toHaveText(/^Sorted by /);
 });
 
 test('GRID-68 updateRow repaints a row in place and tells the engine; refresh runs the query again', async ({ page }) => {

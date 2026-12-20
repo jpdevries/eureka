@@ -1,6 +1,6 @@
 // Spec 12, Level 0: the server-rendered grid with JavaScript disabled. Everything here is read from the page's own
 // header, so it holds for any data; a requirement about a feature the page lacks is skipped and says so.
-import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, caption, counts, selection, disclosable } from './helpers.mjs';
+import { test, expect, GRID_URL, grid, table, columns, canSort, drawn, gridName, param, params, caption, counts, selection, disclosable, panelToggle } from './helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await page.goto(GRID_URL); });
 
@@ -20,6 +20,29 @@ test('GRID-10,11,14 a table with a caption and a count sentence, typed headers, 
   const first = table(page).locator('tbody tr:not([data-group])').first();
   expect(await first.locator('td[data-column]').evaluateAll((tds) => tds.map((td) => td.dataset.column))).toEqual(cols.filter(drawn).map((c) => c.id));
   expect(await table(page).locator('thead th:not([data-column]):not([data-select])').count(), 'every header is a column or the selection column').toBe(0);
+});
+
+test('GRID-27 the filter panel, where the head is one: a link toggle named Filters, the URL carries panel=0, the head hides, the search landmark is inside it', async ({ page }) => {
+  const t = await panelToggle(page);
+  test.skip(!t, 'no filter panel on this page');
+  const name = await gridName(page);
+  expect(await t.evaluate((el) => el.tagName)).toBe('A');
+  await expect(t).toHaveAttribute('rel', /nofollow/);
+  await expect(t).toHaveAttribute('aria-expanded', 'true');
+  await expect(t).toHaveAccessibleName('Filters');
+  const id = await t.getAttribute('aria-controls');
+  expect(id).toBe(`${name ? `${name}-` : 'a11y-table-'}panel`);
+  const head = page.locator(`#${id}`);
+  await expect(head).toHaveClass(/a11y-table__head/);
+  await expect(head.getByRole('search')).toBeVisible();
+  expect(await grid(page).getByRole('complementary').count()).toBe(0); // no landmark of its own
+  await t.click();
+  expect(new URL(page.url()).searchParams.get(param('panel', name))).toBe('0');
+  await expect(page.locator(`#${id}`)).toBeHidden();
+  await expect(grid(page).locator('.a11y-table__paneltoggle')).toHaveAttribute('aria-expanded', 'false');
+  await grid(page).locator('.a11y-table__paneltoggle').click();
+  expect(new URL(page.url()).searchParams.has(param('panel', name))).toBe(false);
+  await expect(page.locator(`#${id}`)).toBeVisible();
 });
 
 test('GRID-59 detail rows, where a row has one: a link toggle named for the row, the URL carries d, the detail row follows the row and spans the table', async ({ page }) => {

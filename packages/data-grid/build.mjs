@@ -25,5 +25,5 @@ for (const f of Object.keys(result.metafile.outputs)) {
   console.log(`wrote ${f} (${buf.length} bytes, ${sizes[name].gzip} gzip)`);
 }
 fs.writeFileSync(path.join(out, 'sizes.json'), JSON.stringify(sizes, null, 2) + '\n');
-// the stylesheet ships beside the bundle, so `@mrktps/eureka-data-grid/a11y-table.css` resolves inside dist like the rest
+// the stylesheet ships beside the bundle, so `@markuptips/eureka-data-grid/a11y-table.css` resolves inside dist like the rest
 fs.copyFileSync(path.join(here, 'src/a11y-table.css'), path.join(out, 'a11y-table.css'));

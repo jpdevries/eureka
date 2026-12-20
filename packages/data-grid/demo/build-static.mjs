@@ -25,7 +25,8 @@ const PAGES = [
   ['japanese', 'grid', 'ja=1', 'Japanese names'],
   ['cells', 'grid', 'cells=1', 'Link, date-time and action cells'],
   ['select', 'grid', 'select=1&cells=1', 'A selection column'],
-  ['detail', 'grid', 'detail=1&cells=1', 'Detail rows']
+  ['detail', 'grid', 'detail=1&cells=1', 'Detail rows'],
+  ['panel', 'grid', 'layout=panel&cells=1&frame=1&size=250', 'Filters in a side panel']
 ];
 
 export function buildStatic(out = path.join(pkg, 'dist-static')) {
@@ -87,7 +88,7 @@ function landing() {
 <body>
 <main>
 <h1><code>&lt;a11y-table&gt;</code>: the Eureka data grid</h1>
-<p>An accessible, progressively enhanced data grid from <a href="https://www.npmjs.com/package/@mrktps/eureka-data-grid"><code>@mrktps/eureka-data-grid</code></a>. A server renders a plain <code>&lt;table&gt;</code> with links and forms; the element enhances it in place. On this static host the pages below carry 1,000 generated rows inline; the no-JS baseline and the server-side paging mode need the package's demo server (<code>npm start</code> in <code>packages/data-grid</code>).</p>
+<p>An accessible, progressively enhanced data grid from <a href="https://www.npmjs.com/package/@markuptips/eureka-data-grid"><code>@markuptips/eureka-data-grid</code></a>. A server renders a plain <code>&lt;table&gt;</code> with links and forms; the element enhances it in place. On this static host the pages below carry 1,000 generated rows inline; the no-JS baseline and the server-side paging mode need the package's demo server (<code>npm start</code> in <code>packages/data-grid</code>).</p>
 <ul>
 <li><a href="table/">Table mode</a>: sort, filter, facets, grouping and paging without a round trip, announced through a live region. Try <a href="table/?g=country&amp;g=status&amp;sort=amount&amp;dir=descending">grouped by country, then status, by amount total</a> or <a href="table/?f.status=active&amp;f.amount=100..5000">active customers with an amount from 100 to 5,000</a>.</li>
 <li><a href="grid/">Grid mode</a>: a WAI-ARIA grid with one tab stop, arrow keys between cells, Enter or F2 to edit, Space to select. Grouped, it is a <a href="grid/?g=country&amp;g=status&amp;sort=amount&amp;dir=descending">treegrid</a>: Right Arrow opens a group, Left Arrow closes it or climbs to it.</li>
@@ -97,6 +98,7 @@ function landing() {
 <li><a href="cells/">Link, date-time and action cells</a>: an order number that links to its order, the last order shown in Los Angeles time as a <code>&lt;time&gt;</code> and filtered by a date-time range, and each row's actions as small forms that work without script. In grid mode, Enter on an actions cell reaches its buttons and the arrow keys move between them.</li>
 <li><a href="select/">A selection column</a>: a checkbox in every row that belongs to the “Archive selected” form after the table, so a bulk action submits the chosen rows without script; enhanced, Space checks the row and a row selected then filtered out is still submitted.</li>
 <li><a href="detail/">Detail rows</a>: a toggle in each row's first cell shows a few more fields and a short history under the row; in grid mode Down Arrow moves into them. Without script the toggle is a link and the URL names the shown rows.</li>
+<li><a href="panel/">Filters in a side panel</a>: the head beside the table in the frame, collapsible with a toggle; the state travels in the URL without script and is remembered with it.</li>
 <li><a href="two/">Two grids on one page</a>: each with a <code>name</code>, so control ids and query parameters stay apart in one URL.</li>
 <li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/jpdevries/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
 </ul>

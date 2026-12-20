@@ -3,12 +3,14 @@
    -stripe, -focus, -selected), the font and line height (-font, -line-height), the cell padding
    (-cell-padding-block, -cell-padding-inline), the corner radius of the control boxes and the edit field (-radius) and
    the focus ring (-focus-width, -focus-offset). The defaults below follow the host's color-scheme via light-dark(). */
-:where(a11y-table, .a11y-table, .a11y-table--frame) {
+:where(a11y-table, .a11y-table, .a11y-table--frame, .a11y-table--panel) {
   --_a11y-border: var(--a11y-table-border, light-dark(#c8c8c8, #555));
   --_a11y-head: var(--a11y-table-head, light-dark(#f3f3f3, #2a2a2a));
   --_a11y-stripe: var(--a11y-table-stripe, light-dark(#fafafa, #1e1e1e));
   --_a11y-focus: var(--a11y-table-focus, light-dark(#0b57d0, #8ab4f8));
   --_a11y-selected: var(--a11y-table-selected, light-dark(#e3ecfb, #2b3a55));
+  --_a11y-danger: var(--a11y-table-danger, light-dark(#b3261e, #f2b8b5));
+  --_a11y-bg: var(--a11y-table-bg, light-dark(#fff, #1b1b1b));
   --_a11y-pad-b: var(--a11y-table-cell-padding-block, .35rem);
   --_a11y-pad-i: var(--a11y-table-cell-padding-inline, .6rem);
   --_a11y-radius: var(--a11y-table-radius, 0);
@@ -20,6 +22,8 @@
 .a11y-table__filter, .a11y-table__size, .a11y-table__pagination { margin-block: .75rem; display: inline-flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .a11y-table__pagination { margin-inline-end: 1.5rem; }
 .a11y-table__status { margin-block: .5rem; min-height: 1.4em; font-size: .9rem; }
+.a11y-table__error { margin-block: 0 .5rem; font-size: .9rem; color: var(--_a11y-danger); }
+.a11y-table__error button { margin-inline-start: .25rem; }
 .a11y-table__hint { margin: 0; flex-basis: 100%; font-size: .85rem; opacity: .85; }
 .a11y-table__table { border-collapse: collapse; width: 100%; }
 .a11y-table__table caption { text-align: start; font-weight: 600; padding-block: .5rem; }
@@ -29,10 +33,39 @@
 .a11y-table__table tbody tr:nth-child(even of :not(.a11y-table__detail, .a11y-table__spacer)) { background: var(--_a11y-stripe); }
 .a11y-table__table td[data-value] { text-align: end; font-variant-numeric: tabular-nums; }
 .a11y-table__table td[data-value] time { white-space: nowrap; }
+/* a formatted date (GRID-51a): the full form is hidden text after the short one and the <time>'s title; the focused
+   cell in grid mode shows it in place, so a keyboard user reaches what a pointer gets from the tooltip */
+:is([role="grid"], [role="treegrid"]) td:focus .a11y-table__full { position: static !important; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; }
 /* an actions cell: each action is a small inline form, so a POST works without script */
 .a11y-table__actions { white-space: nowrap; }
 .a11y-table__action { display: inline; }
 .a11y-table__action + .a11y-table__action { margin-inline-start: .35rem; }
+/* enhanced (GRID-56a): the forms sit in a toolbar with a menu button after them. The toolbar is shown on the row the
+   pointer or focus is on and on the grid's current row; it fades rather than leaves, so Tab still reaches it, the
+   column keeps its width, and nothing is obscured (WCAG 1.4.13: it stays while the pointer or focus is on the row). */
+.a11y-table__toolbar { display: inline-flex; align-items: center; gap: .35rem; opacity: 0; transition: opacity .12s; }
+@media (prefers-reduced-motion: reduce) { .a11y-table__toolbar { transition: none; } }
+.a11y-table__toolbar .a11y-table__action + .a11y-table__action { margin-inline-start: 0; }
+.a11y-table__toolbar:focus-within, tr:hover > td > .a11y-table__toolbar, tr:has(> [tabindex="0"]) > td > .a11y-table__toolbar { opacity: 1; }
+/* actions="focus" (GRID-56e): on a device whose pointer hovers and is fine, hovering a row shows nothing; focus and
+   the grid's current row still do, and the faded toolbar takes no clicks, so nothing invisible can be pressed. A
+   touch screen keeps the hover trigger, since a tap is how it reaches the toolbar. */
+@media (hover: hover) and (pointer: fine) {
+  a11y-table[actions="focus"] .a11y-table__toolbar { pointer-events: none; }
+  a11y-table[actions="focus"] tr:hover > td > .a11y-table__toolbar { opacity: 0; }
+  a11y-table[actions="focus"] :is(.a11y-table__toolbar:focus-within, tr:has(> [tabindex="0"]) > td > .a11y-table__toolbar) { opacity: 1; pointer-events: auto; }
+}
+.a11y-table__action button:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
+.a11y-table__menubutton { all: unset; cursor: pointer; font: inherit; line-height: 1; display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; border-radius: var(--_a11y-radius); }
+.a11y-table__menubutton:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
+/* the shortcut hint (GRID-56c): decorative, the control's name stays the verb */
+.a11y-table__kbd { font: inherit; font-size: .75em; margin-inline-start: .4em; }
+.a11y-table__table button.dangerous, .a11y-table__menu .dangerous { color: var(--_a11y-danger); }
+/* the row actions menu (GRID-56b): one manual popover, placed by the element */
+.a11y-table__menu { position: fixed; inset: auto; margin: 0; padding: .25rem; min-inline-size: 10rem; border: 1px solid var(--_a11y-border); border-radius: var(--_a11y-radius); background: var(--_a11y-head); color: inherit; font-family: var(--a11y-table-font, inherit); line-height: var(--a11y-table-line-height, 1.4); box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+.a11y-table__menu [role="menuitem"] { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; inline-size: 100%; padding: .35rem .75rem; cursor: pointer; border-radius: var(--_a11y-radius); }
+.a11y-table__menu [role="menuitem"]:hover { background: var(--_a11y-selected); }
+.a11y-table__menu [role="menuitem"]:focus-visible { background: var(--_a11y-selected); outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: calc(-1 * var(--_a11y-focus-width)); }
 .a11y-table__table th button { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
 /* a spacer stands in for rows the window has not drawn (GRID-69): it is only height */
 .a11y-table__spacer { visibility: hidden; }
@@ -55,14 +88,14 @@
 .a11y-table__table tr[data-depth="2"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 2.8rem); }
 .a11y-table__table tr[data-depth="3"] > :is(:first-child, .a11y-table__select + *):not(.a11y-table__select) { padding-inline-start: calc(var(--_a11y-pad-i) + 4.2rem); }
 /* detail rows (GRID-59): the toggle sits first in the row's first data cell; the detail row spans the table */
-.a11y-table__disclose { all: unset; cursor: pointer; display: inline-block; inline-size: 1.1em; vertical-align: baseline; }
+.a11y-table__disclose { all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; vertical-align: middle; } /* a 24px target (2.5.8, GRID-95) */
 .a11y-table__disclose::before { content: "▸" / ""; display: inline-block; transition: rotate .12s; } /* decorative: the hidden text is the name */
 .a11y-table__disclose[aria-expanded="true"]::before { rotate: 90deg; }
 .a11y-table__disclose:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
 .a11y-table__detail > td { background: var(--_a11y-stripe); padding-block: calc(var(--_a11y-pad-b) * 2); }
 /* the selection column (GRID-58): a checkbox per row that belongs to the host's form; the label's hidden text names the row */
 .a11y-table__table .a11y-table__select { inline-size: 1%; text-align: center; white-space: nowrap; }
-.a11y-table__select label { display: inline-block; cursor: pointer; }
+.a11y-table__select label { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; vertical-align: middle; cursor: pointer; } /* the target is the label, at least 24px square (2.5.8), not the bare box */
 .a11y-table__select input { margin: 0; vertical-align: middle; }
 .a11y-table__table th button:focus-visible, .a11y-table__table th a:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
 .a11y-table__table th[aria-sort="ascending"] button::after, .a11y-table__table th[aria-sort="ascending"] a::after { content: " ▲"; }
@@ -72,6 +105,45 @@
 :is([role="grid"], [role="treegrid"]) tr[aria-selected="true"] { background: var(--_a11y-selected) !important; }
 :is([role="grid"], [role="treegrid"]) td.a11y-table__editing { padding: 0; }
 :is([role="grid"], [role="treegrid"]) td.a11y-table__editing input { box-sizing: border-box; width: 100%; height: 100%; font: inherit; padding: var(--_a11y-pad-b) var(--_a11y-pad-i); border: var(--_a11y-focus-width) solid var(--_a11y-focus); border-radius: var(--_a11y-radius); }
+/* Rows mode (GRID-56d): the rows one tab stop, each row a grid whose columns are the table's (subgrid) and whose last
+   line is the actions cell, spanning the row, drawn only while the pointer or focus is on the row (the line is
+   persistent while they are, never on a timer: WCAG 1.4.13); the Actions header is visually hidden and stays in the
+   table. Level 0 keeps the table display (WebKit takes the table roles from rows whose display changes; the element's
+   explicit roles put them back), and so does a browser without subgrid: the keys work the same over a plain table. */
+a11y-table[rows][data-ready] tbody > tr:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: calc(-1 * var(--_a11y-focus-width)); }
+a11y-table[rows][data-ready]:not([interactive]) tbody > tr[aria-selected="true"] { background: var(--_a11y-selected) !important; }
+@supports (grid-template-columns: subgrid) {
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table { display: grid; grid-template-columns: var(--a11y-table-rows-columns, repeat(var(--_a11y-cols, 1), auto)); border-collapse: separate; border-spacing: 0; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > :is(caption, thead, tbody, tfoot) { grid-column: 1 / -1; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > :is(thead, tbody, tfoot), a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table tr { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table tr > :is(td, th):not(.a11y-table__actions) { grid-row: 1; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table :is(th, td) { border-width: 0 1px 1px 0; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table tr > :is(th, td):first-child { border-inline-start-width: 1px; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > thead th { border-block-start-width: 1px; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > thead th[data-type="actions"] { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; padding: 0; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr > td.a11y-table__actions { grid-column: 1 / -1; grid-row: 2; display: none; border-inline-start-width: 1px; white-space: normal; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr:is(:hover, :focus, :focus-within, [data-menu="open"]) > td.a11y-table__actions { display: block; } /* and while the row's menu is open, since focus is then in the menu */
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr > td.a11y-table__actions .a11y-table__toolbar { opacity: 1; pointer-events: auto; }
+  /* actions="focus" (GRID-56e): with a fine pointer that hovers, the line is drawn while the row holds keyboard focus
+     (the element's data-focus="keyboard", which a move within the row keeps: a rule on :focus alone lets go between
+     the blur and the next focus, and Chromium then finds the next control hidden and drops focus on the body) and
+     while the menu the keyboard or the menu button opened is open (it returns focus to that button); a hover or a
+     click on the row draws nothing, and a right-clicked menu is the pointer's route to the actions */
+  @media (hover: hover) and (pointer: fine) {
+    a11y-table[rows][data-ready][actions="focus"]:not([interactive]) .a11y-table__table > tbody > tr > td.a11y-table__actions { display: none; }
+    a11y-table[rows][data-ready][actions="focus"]:not([interactive]) .a11y-table__table > tbody > tr:is([data-focus="keyboard"], :has(:focus), [data-menu="open"]:not([data-menu-from="pointer"])) > td.a11y-table__actions { display: block; }
+  }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr:is(.a11y-table__detail, .a11y-table__spacer) > td { grid-column: 1 / -1; }
+  a11y-table[rows][data-ready]:not([interactive]) .a11y-table__table > tbody > tr.a11y-table__spacer { display: block; }
+  /* in the frame the header row group sticks as one (a sticky cell would be held inside its row's box) */
+  a11y-table[rows][data-ready][frame]:not([interactive]) > .a11y-table__scroll thead { position: sticky; inset-block-start: 0; z-index: 1; }
+  a11y-table[rows][data-ready][frame]:not([interactive]) > .a11y-table__scroll thead th { position: static; }
+}
+/* The three parts are the containing blocks of the visually hidden text inside them (action context, "Select {row}",
+   a range's hidden label), so that text adds to the part's overflow and never to the page's: without this, in the
+   frame, the 50th row's hidden text sat thousands of pixels down the initial containing block and the page grew a
+   scrollbar that scrolled nothing. */
+.a11y-table__head, .a11y-table__scroll, .a11y-table__foot { position: relative; }
 /* The frame: Eureka's "holy grail" (spec 04 LAY-10..12). The host gives the element a bounded block size (a flex column
    page, a fixed-height panel); the head (filter, status) and the foot (pagination, page size) stay on screen and the
    table scrolls between them with its header row stuck to the top. The table itself is untouched, so column alignment
@@ -86,6 +158,58 @@
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll .a11y-table__table :is(th, td):first-child { border-inline-start-width: 1px; }
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__scroll thead th { position: sticky; inset-block-start: 0; z-index: 1; border-block-start-width: 1px; }
 :is(a11y-table[frame], .a11y-table--frame) > .a11y-table__foot { border-block-start: 1px solid var(--_a11y-border); padding-block-start: .25rem; }
+/* The filter panel (GRID-27): the head beside the table in a start-side column, its toggle above it, the table in
+   the main column from the top (the toggle's row is the table's first row, so no empty strip sits above the table),
+   the status region under the table and the foot under that. Collapsed, the head is hidden and the toggle keeps the
+   column and its place: the bar sits at the start of its area, so a toggle in a cell that spans the column's height
+   does not move when it is activated. The controls inside stack one per line. In the frame the head scrolls on its own
+   when it is the taller. */
+:is(a11y-table[panel], .a11y-table--panel) { display: grid; grid-template-columns: fit-content(22rem) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; column-gap: 1.25rem; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__panelbar { grid-area: 1 / 1; align-self: start; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__head { grid-area: 2 / 1 / 5 / 2; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__scroll { grid-area: 1 / 2 / 3 / 3; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__status { grid-area: 3 / 2; margin-block: .35rem 0; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__error { grid-area: 3 / 2; align-self: end; margin-block: 0; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__foot { grid-area: 4 / 2; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__head :is(.a11y-table__filter, .a11y-table__groupby, .a11y-table__facets) { display: flex; flex-direction: column; align-items: stretch; margin-block-start: 0; }
+:is(a11y-table[panel], .a11y-table--panel) > .a11y-table__head .a11y-table__facet { display: flex; flex-wrap: wrap; }
+:is(a11y-table[panel][frame], .a11y-table--panel.a11y-table--frame) > .a11y-table__head { overflow: auto; min-block-size: 0; }
+.a11y-table__panelbar { margin: 0; padding-block: .5rem; }
+.a11y-table__paneltoggle { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+button.a11y-table__paneltoggle { all: unset; cursor: pointer; font: inherit; font-weight: 600; }
+.a11y-table__paneltoggle::before { content: "▸" / ""; display: inline-block; inline-size: 1.1em; transition: rotate .12s; }
+.a11y-table__paneltoggle[aria-expanded="true"]::before { rotate: 90deg; }
+.a11y-table__paneltoggle:focus-visible { outline: var(--_a11y-focus-width) solid var(--_a11y-focus); outline-offset: var(--_a11y-focus-offset); }
+/* an icon toggle: the icon is decorative and the hidden label is the name; a 24px target, no marker, and the open
+   state shown by a filled background instead of the marker's turn */
+.a11y-table__paneltoggle.a11y-table__paneltoggle--icon { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; min-block-size: 24px; padding: .2rem; border-radius: var(--_a11y-radius); }
+.a11y-table__paneltoggle.a11y-table__paneltoggle--icon::before { content: none; }
+.a11y-table__paneltoggle--icon[aria-expanded="true"] { background: var(--_a11y-selected); }
+.a11y-table__panelicon { display: inline-flex; }
+.a11y-table__panelicon svg { inline-size: 1.25em; block-size: 1.25em; }
+.a11y-table__panelicon svg:not([fill]) { fill: currentColor; } /* an icon that names its own paint (fill="none" with a stroke, say) keeps it */
+@media (forced-colors: active) { .a11y-table__paneltoggle--icon[aria-expanded="true"] { outline: var(--_a11y-focus-width) solid; } }
+/* The drawer (GRID-27a): `panel="drawer"`, enhanced, below the frame's release point (the reflow query below). Open, the
+   head is a modal dialog fixed to the start edge over a scrim, with the bar the element adds (the heading that names it,
+   Close) first; closed it is hidden, as the stacked panel is while collapsed. It slides in unless motion is reduced and
+   keeps a visible edge in forced colours. Without script the panel stacks above the table, as `panel` does. */
+a11y-table[data-drawer] > .a11y-table__head { position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 100; inline-size: min(22rem, calc(100% - 3rem)); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: .75rem 1rem; background: var(--_a11y-bg); border-inline-end: 1px solid var(--_a11y-border); box-shadow: 0 0 24px rgb(0 0 0 / .3); transition: translate .2s ease-out; }
+@starting-style { a11y-table[data-drawer="open"] > .a11y-table__head { translate: -100% 0; } }
+a11y-table[data-drawer] > .a11y-table__scrim { position: fixed; inset: 0; z-index: 99; background: rgb(0 0 0 / .4); }
+.a11y-table__drawerbar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-block-end: .5rem; }
+.a11y-table__drawerbar[hidden] { display: none; }
+.a11y-table__drawertitle { margin: 0; font-size: 1.1rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { a11y-table[data-drawer] > .a11y-table__head { transition: none; } }
+@media (forced-colors: active) { a11y-table[data-drawer] > .a11y-table__head { border-inline-end: 2px solid CanvasText; } }
+/* Reflow (WCAG 1.4.10): below 48em wide or 34em tall (320 CSS px at 400% zoom of a 1280 window) the frame releases
+   unless it says so (`frame="always"`, `.a11y-table--frame-always`): the page scrolls again, the head stacks above the
+   table, the header row no longer sticks, and only the table keeps its horizontal scroll. Windowing follows the page. */
+@media (max-width: 48em), (max-height: 34em) {
+  :is(a11y-table[frame]:not([frame="always"]), .a11y-table--frame:not(.a11y-table--frame-always)) { display: block; flex: none; }
+  :is(a11y-table[panel], .a11y-table--panel) { display: block; } /* the panel stacks above the table */
+  :is(a11y-table[frame]:not([frame="always"]), .a11y-table--frame:not(.a11y-table--frame-always)) > .a11y-table__scroll { overflow: visible; overflow-x: auto; scrollbar-gutter: auto; }
+  :is(a11y-table[frame]:not([frame="always"]), .a11y-table--frame:not(.a11y-table--frame-always)) > .a11y-table__scroll thead th { position: static; }
+}
 /* demo page in the frame layout: fixed header, main fills the rest */
 
 /* the content-visibility experiment (spec: measure, confirm the accessibility tree is unaffected) */

@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": patch
+"@markuptips/eureka-data-grid": patch
 ---
 
 Three fixes for hosts embedding `<a11y-table>` in their own pages. The stylesheet now styles the grid only: no

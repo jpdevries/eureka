@@ -2,7 +2,7 @@
 
 Spike run 2026-12-06 on one machine (Apple Silicon, Chromium 156 headless through Playwright 1.64.1), round two
 (grouping, aggregates, facets) on 2026-12-07. Branch `spike/data-grid`, package `packages/data-grid`, since
-2026-12-13 published as `@mrktps/eureka-data-grid` (the user documentation is the [README](README.md)). Everything
+2026-12-13 published as `@markuptips/eureka-data-grid` (the user documentation is the [README](README.md)). Everything
 below was measured here; nothing is a screen reader result (see [MANUAL-TESTING.md](MANUAL-TESTING.md)).
 Sections 1 to 7 are round one as written; section 8 is the second round and revisits the verdict; section 9 adds
 redacted columns (2026-12-12).

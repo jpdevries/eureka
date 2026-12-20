@@ -1,6 +1,6 @@
 # Releasing Eureka 3
 
-The `@mrktps/eureka*` packages version together (a Changesets `fixed` group) and
+The `@markuptips/eureka*` packages version together (a Changesets `fixed` group) and
 publish from `main` (the default branch; `v3` was the working branch until
 2026-11-28 and `release-2.0` keeps Eureka 2, tagged `v0.0.129`). Node 22, npm workspaces.
 
@@ -38,8 +38,8 @@ Two workflows, so a push never publishes by itself:
   npm yet (with provenance, tagged `alpha` while in pre mode) and pushes
   the git tags.
 
-Setup once: the `mrktps` npm org (the `@mrktps` scope was unclaimed on
-2026-11-02); an npm
+Setup once: the `markuptips` npm org (the packages were `@mrktps/*` until
+2026-12-20 and moved to `@markuptips/*` before anything reached npm); an npm
 granular access token with publish rights on it, stored as the
 `NPM_TOKEN` secret in a GitHub environment named `npm` (the publish job
 uses that environment, so required reviewers can be added there);
@@ -66,16 +66,16 @@ npx changeset             # a major changeset for the 3.0.0 release notes
 npm run version-packages  # 3.0.0-alpha.N -> 3.0.0
 ```
 
-Then `npm dist-tag add @mrktps/eureka@3.0.0 latest` is not needed:
+Then `npm dist-tag add @markuptips/eureka@3.0.0 latest` is not needed:
 `changeset publish` tags non-prerelease versions `latest` and prerelease
 versions `alpha`.
 
 ## What ships
 
 Each package's `files` list: built `dist/`, the TypeScript `src/`, and
-for `@mrktps/eureka-core` the `i18n/` catalogs, for `@mrktps/eureka-css` the `assets/`
-icon sprite, for `@mrktps/eureka` the `demo/` page, for
-`@mrktps/eureka-data-grid` the `demo/` server and static builder. `dist/` is gitignored
+for `@markuptips/eureka-core` the `i18n/` catalogs, for `@markuptips/eureka-css` the `assets/`
+icon sprite, for `@markuptips/eureka` the `demo/` page, for
+`@markuptips/eureka-data-grid` the `demo/` server and static builder. `dist/` is gitignored
 and produced by `npm run build`, so publishing always runs the build first.
 `npm pack --dry-run -w packages/element` shows the exact file list.
 

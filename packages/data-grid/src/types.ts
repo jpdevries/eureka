@@ -31,6 +31,13 @@ export interface Column {
   ruby?: string;
   /** A `datetime` column's IANA time zone (`America/Los_Angeles`); cells are shown, filtered and edited in it. Default UTC. */
   timeZone?: string;
+  /**
+   * A `date` or `datetime` column's visible text as `Intl.DateTimeFormat` options (`{ dateStyle: 'medium' }` gives
+   * "Dec 12, 2026" in a dense queue). The zone stays the column's. The full form, the text without `format`, stays
+   * with the cell: visually hidden after the short text, as the `<time>`'s `title`, and shown on the focused cell in
+   * grid mode. Written to the header as `data-format` (JSON).
+   */
+  format?: Intl.DateTimeFormatOptions;
   /** An `actions` column: the column whose text names the row inside each action's accessible name ("Resolve EXC-0004"). Default: the first drawn column. */
   context?: string;
   /**
@@ -57,7 +64,18 @@ export interface Selection {
   selected?: readonly string[];
 }
 /** One action in an `actions` cell: a small form. `action` is its URL; `fields` travel as hidden inputs. POST works without script. */
-export interface Action { label: string; action: string; method?: 'get' | 'post'; fields?: Record<string, string> }
+export interface Action {
+  label: string;
+  action: string;
+  method?: 'get' | 'post';
+  fields?: Record<string, string>;
+  /** Keyboard shortcuts that run the action while focus is in its row, as chords ("Alt+Shift+P"; GRID-56c). */
+  keys?: string[];
+  /** The row's primary action: Enter on the row in grid mode and a double click run it (GRID-56c). */
+  primary?: boolean;
+  /** A destructive action: its control carries the class `dangerous` and the danger colour. */
+  dangerous?: boolean;
+}
 
 /** A group row's identity: the group key path, the column grouped on and its value. */
 export interface GroupInfo { key: string; columnId: string; value: Cell; count: number; expanded: boolean }
@@ -107,6 +125,8 @@ export interface Query {
   newTabs: boolean;
   /** The rows whose detail row is shown (`d` repeated, GRID-59). */
   details: string[];
+  /** The filter panel is open (GRID-27); the URL carries `panel=0` while it is collapsed. */
+  panel: boolean;
 }
 /** The host's defaults for what the URL does not say. */
 export interface QueryDefaults { newTabs?: boolean }

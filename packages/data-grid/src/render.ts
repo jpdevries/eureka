@@ -1,6 +1,6 @@
 // Pure functions from data to markup. The server renders the whole no-JS page with them; the element renders rows and
 // header cells with the same functions, so there is one definition of the table's HTML.
-import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, PAGE_SIZES, cellLang, detailId, formatCell, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, paramName, parseRange, queryParams, toWallTime, toggleDetail, toggleExpanded } from './data.js';
+import { DEFAULT_PAGE_SIZE, MAX_GROUP_DEPTH, cellLang, detailId, formatCell, formatCellFull, idPrefix, isActions, isRedacted, isTemporal, linkTarget, nextDir, normalizeColumn, opensOwnTab, pageSizeOptions, paramName, parseRange, queryParams, toWallTime, toggleDetail, toggleExpanded } from './data.js';
 import type { Action, Column, Facet, Query, QueryDefaults, Row, Selection, View } from './types.js';
 
 /**
@@ -22,6 +22,8 @@ export interface Disclose {
 export const firstDrawn = (columns: readonly Column[]): Column | undefined => columns.find((c) => !(c.hidden && !isRedacted(c)));
 /** The text inside a link that opens its own tab, visually hidden, so the link's name says what it does. */
 export const OWN_TAB_TEXT = ' (opens in its own tab)';
+/** The same for a `newTab: 'blank'` column, whose links open a fresh tab every time. */
+export const NEW_TAB_TEXT = ' (opens in a new tab)';
 
 export function esc(s: unknown): string {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -96,13 +98,20 @@ export function countText(view: View, query: Query, count: number): string {
 
 const labels = (ids: readonly string[], columns: readonly Column[]): string => ids.map((id) => columns.find((c) => c.id === id)?.label ?? id).join(', then ');
 
-/** What the live region says after a change (table mode) and what the caption summary shows. */
-export function statusText(view: View, query: Query, columns: readonly Column[], count: number): string {
+/** The rows on screen of a continuous scroll (GRID-69a), 1-based and inclusive: "Rows 4,001 to 4,040 of 300,000". */
+export const rowsText = (inView: readonly [number, number], visible: number): string => `Rows ${num(inView[0])} to ${num(inView[1])} of ${num(visible)}`;
+
+/**
+ * What the live region says after a change (table mode) and what the caption summary shows. With `inView`, the rows
+ * on screen of a continuous scroll over a `src` dataset take the place of the page (GRID-69a).
+ */
+export function statusText(view: View, query: Query, columns: readonly Column[], count: number, inView?: readonly [number, number]): string {
   const parts: string[] = [];
   if (query.sort) { const c = columns.find((x) => x.id === query.sort!.id); if (c) parts.push(`Sorted by ${c.label}, ${query.sort.dir}.`); }
   if (query.groupBy.length) parts.push(`Grouped by ${labels(query.groupBy, columns)}: ${num(view.groupKeys?.filter((k) => !k.includes('>')).length ?? 0)} groups.`);
   parts.push(countText(view, query, count) + '.');
-  if (view.pageCount > 1) parts.push(`Page ${num(view.page)} of ${num(view.pageCount)}.`);
+  if (inView) parts.push(rowsText(inView, view.visible) + '.');
+  else if (view.pageCount > 1) parts.push(`Page ${num(view.page)} of ${num(view.pageCount)}.`);
   return parts.join(' ');
 }
 
@@ -119,7 +128,7 @@ export function renderHeaderCell(column: Column, query: Query, href: (patch: Par
   }
   const meta = `${column.sortable ? ' data-sortable' : ''}${column.editable ? ' data-editable' : ''}${column.groupable ? ' data-groupable' : ''}${column.aggregate ? ` data-aggregate="${column.aggregate}"` : ''}${column.facet ? ` data-facet="${column.facet}"` : ''}`
     + `${column.lang ? ` data-lang="${esc(column.lang)}"` : ''}${column.sortBy ? ` data-sort-by="${esc(column.sortBy)}"` : ''}${column.ruby ? ` data-ruby="${esc(column.ruby)}"` : ''}${column.hidden ? ' data-hidden hidden' : ''}`
-    + `${column.type === 'datetime' ? ` data-time-zone="${esc(column.timeZone)}"` : ''}${isActions(column) && column.context ? ` data-context="${esc(column.context)}"` : ''}${column.type === 'link' && column.newTab !== undefined ? ` data-new-tab="${column.newTab}"` : ''}`;
+    + `${column.type === 'datetime' ? ` data-time-zone="${esc(column.timeZone)}"` : ''}${column.format && isTemporal(column) ? ` data-format="${esc(JSON.stringify(column.format))}"` : ''}${isActions(column) && column.context ? ` data-context="${esc(column.context)}"` : ''}${column.type === 'link' && column.newTab !== undefined ? ` data-new-tab="${column.newTab}"` : ''}`;
   return `<th scope="col" data-column="${esc(column.id)}" data-type="${column.type}"${meta}${ariaSort}>${content}</th>`;
 }
 
@@ -164,26 +173,33 @@ export function renderDisclose(row: Row, columns: readonly Column[], locale = 'e
 export function renderDetailRow(row: Row, o: CellOptions): string {
   return `<tr class="a11y-table__detail" id="${esc(detailId(row.id, o.name))}" data-detail-of="${esc(row.id)}"${row.tree ? ` data-depth="${row.tree.depth}"` : ''}><td colspan="${o.disclose?.span ?? 1}">${row.detail ?? ''}</td></tr>`;
 }
-/** One action as a small form: hidden fields and a submit button named "Label row" ("Resolve EXC-0004") through visually hidden text. */
-const renderAction = (a: Action, context: string): string =>
-  `<form method="${a.method === 'get' ? 'get' : 'post'}" action="${esc(a.action)}" class="a11y-table__action">${Object.entries(a.fields ?? {}).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}<button type="submit">${esc(a.label)}${context ? `<span class="visually-hidden"> ${esc(context)}</span>` : ''}</button></form>`;
+/**
+ * One action as a small form: hidden fields and a submit button named "Label row" ("Resolve EXC-0004") through visually
+ * hidden text. The form says what the element needs to enhance it (GRID-55): `data-keys` (its chords, space-separated),
+ * `data-primary`, and the class `dangerous` on the button.
+ */
+export const renderAction = (a: Action, context: string): string =>
+  `<form method="${a.method === 'get' ? 'get' : 'post'}" action="${esc(a.action)}" class="a11y-table__action"${a.keys?.length ? ` data-keys="${esc(a.keys.join(' '))}"` : ''}${a.primary ? ' data-primary' : ''}>${Object.entries(a.fields ?? {}).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')}<button type="submit"${a.dangerous ? ' class="dangerous"' : ''}>${esc(a.label)}${context ? `<span class="visually-hidden"> ${esc(context)}</span>` : ''}</button></form>`;
 
 /**
  * The content of a body cell: the formatted value, wrapped in `<ruby>` with the ruby column's text as `<rt>` when the
  * column has one and the row a reading. The `<rt>` carries its own `lang` when it differs from the cell's. A date or
- * datetime is a `<time>` with the machine value; a link column's text is a link to `row.links[column]`; an actions
- * column is its forms.
+ * datetime is a `<time>` with the machine value; with a column `format` (GRID-51a) the short text is followed by the
+ * full form, visually hidden and in parentheses, and the `<time>` carries it as `title`. A link column's text is a
+ * link to `row.links[column]`; an actions column is its forms.
  */
 export function cellContent(row: Row, column: Column, locale = 'en-US', columns: readonly Column[] = [], o: CellOptions = {}): string {
   if (isRedacted(column)) return esc(row.display?.[column.id] ?? '');
   if (isActions(column)) { const context = rowContext(row, column, columns, locale); return (row.actions?.[column.id] ?? []).map((a) => renderAction(a, context)).join(' '); }
   const value = row.cells[column.id] ?? null;
   let text = esc(formatCell(column, value, locale));
-  if (text && isTemporal(column)) text = `<time datetime="${esc(value)}">${text}</time>`;
-  else if (text && column.type === 'link') {
+  if (text && isTemporal(column)) {
+    const full = column.format ? esc(formatCellFull(column, value, locale)) : '';
+    text = full && full !== text ? `<time datetime="${esc(value)}" title="${full}">${text}<span class="visually-hidden a11y-table__full"> (${full})</span></time>` : `<time datetime="${esc(value)}">${text}</time>`;
+  } else if (text && column.type === 'link') {
     const href = row.links?.[column.id];
     // its own tab: a target unique to the row, and the link says so
-    if (href) text = opensOwnTab(column, !!o.newTabs) ? `<a href="${esc(href)}" target="${esc(linkTarget(column, href))}">${text}<span class="visually-hidden">${OWN_TAB_TEXT}</span></a>` : `<a href="${esc(href)}">${text}</a>`;
+    if (href) text = opensOwnTab(column, !!o.newTabs) ? `<a href="${esc(href)}" target="${esc(linkTarget(column, href))}">${text}<span class="visually-hidden">${column.newTab === 'blank' ? NEW_TAB_TEXT : OWN_TAB_TEXT}</span></a>` : `<a href="${esc(href)}">${text}</a>`;
   }
   const rubyColumn = column.ruby ? columns.find((c) => c.id === column.ruby && !isRedacted(c)) : undefined;
   const reading = rubyColumn ? formatCell(rubyColumn, row.cells[rubyColumn.id] ?? null, locale) : '';
@@ -347,6 +363,26 @@ export interface FilterFormOptions {
   defaults?: QueryDefaults;
   /** The hint under the filter: your own sentence, `false` for none, or (default) the syntax with examples from the columns. */
   hint?: string | false;
+  /**
+   * The filter box's `placeholder`: a literal query that works as typed (no "e.g."), `false` for none, or (default)
+   * the first of the hint's examples from the columns (`status:active`); none without columns. An options object
+   * joins more of the examples (`{ examples: 2 }`: `status:active amount:12..988`), see `searchPlaceholder`.
+   */
+  placeholder?: string | false | PlaceholderOptions;
+}
+/** How the default placeholder is built from the hint's examples. */
+export interface PlaceholderOptions {
+  /** How many examples to join, in the hint's order (default 1). */
+  examples?: number;
+  /** The longest the joined text may grow (default 32); an example that would pass it is left out. The first is always taken. */
+  maxLength?: number;
+}
+/** The default placeholder: the first `examples` of the hint's examples (see `searchExamples`) joined with a space, as a query that works as typed, while the text stays within `maxLength`. The first example is always taken, so there is a placeholder whenever there is an example. */
+export function searchPlaceholder(examples: readonly string[], o: PlaceholderOptions = {}): string {
+  const n = Math.max(1, Math.floor(o.examples ?? 1)), max = o.maxLength ?? 32;
+  let out = '';
+  for (const ex of examples.slice(0, n)) { const next = out ? `${out} ${ex}` : ex; if (out && next.length > max) break; out = next; }
+  return out;
 }
 
 /** Does the grid offer the own-tab checkbox: when some link column follows the setting rather than fixing its own. */
@@ -357,25 +393,80 @@ export function renderTabsControl(query: Query, name?: string): string {
   return `<p class="a11y-table__tabs"><input type="hidden" name="${field}" value="0"><input type="checkbox" id="${id}" name="${field}" value="1"${query.newTabs ? ' checked' : ''}> <label for="${id}">Open links in their own tab</label></p>`;
 }
 
+/** What the panel toggle shows (GRID-27): its label (default "Filters") and, for a host whose design draws panel toggles as icon buttons, an icon. */
+export interface PanelToggleOptions {
+  /** The toggle's accessible name and, without an icon, its text. */
+  label?: string;
+  /** SVG markup (anything starting with `<`), or the id of a symbol in a sprite on the page (`<use href="#{id}">`). With an icon the label is visually hidden and the marker is dropped. */
+  icon?: string;
+}
+/** The toggle's content: the label as text after the marker, or the icon (hidden from assistive technology) with the label as its hidden name. */
+function panelToggleContent(o: PanelToggleOptions): string {
+  const label = esc(o.label ?? 'Filters');
+  if (!o.icon) return label;
+  const icon = o.icon.trimStart().startsWith('<') ? o.icon : `<svg><use href="#${esc(o.icon)}"></use></svg>`;
+  return `<span class="a11y-table__panelicon" aria-hidden="true">${icon}</span><span class="visually-hidden">${label}</span>`;
+}
+/**
+ * The filter panel's toggle (GRID-27): "Filters" (or `label`, as text or as the name of an `icon`) with `aria-expanded`
+ * and `aria-controls` naming the head. At Level 0 a link to the URL with `panel` toggled; enhanced, the element makes it
+ * a button with the same content.
+ */
+export function renderPanelToggle(query: Query, href: (patch: Partial<Query>) => string, name?: string, control: 'link' | 'button' = 'link', o: PanelToggleOptions = {}): string {
+  const attrs = `class="a11y-table__paneltoggle${o.icon ? ' a11y-table__paneltoggle--icon' : ''}" aria-expanded="${query.panel !== false}" aria-controls="${idPrefix(name)}panel"`;
+  const content = panelToggleContent(o);
+  return control === 'link'
+    ? `<a href="${esc(href({ panel: query.panel === false }))}" rel="nofollow" ${attrs}>${content}</a>`
+    : `<button type="button" data-panel ${attrs}>${content}</button>`;
+}
+/**
+ * The head as a collapsible filter panel beside the table (GRID-27): the toggle in its own bar, then the
+ * `.a11y-table__head` with the id the toggle names, `hidden` while the URL says `panel=0`. Put `inner` (the filter
+ * form) in it and set `panel` on the element (or `a11y-table--panel` on the wrapper) for the side-by-side layout.
+ * `label` and `icon` are the toggle's (GRID-27).
+ */
+export function renderPanel(query: Query, inner: string, o: { href: (patch: Partial<Query>) => string; name?: string } & PanelToggleOptions): string {
+  return `<p class="a11y-table__panelbar">${renderPanelToggle(query, o.href, o.name, 'link', o)}</p>\n<div class="a11y-table__head" id="${idPrefix(o.name)}panel"${query.panel === false ? ' hidden' : ''}>${inner}</div>`;
+}
+
 /** The filter: a GET form. Submitting it goes back to page 1; sort, size and expansion travel as hidden fields. */
+/**
+ * The first view as JSON for the element to hydrate from without a fetch (GRID-62a): `<script type="application/json"
+ * data-view>` after the table, with the view's counts and facets and, with `rows`, its rows (already redacted, GRID-42):
+ * needed for a grouped first view, for hidden columns and for whatever else the table's cells cannot carry. `count` is
+ * the size of the whole table, as a `src` answer may carry it.
+ */
+export function renderViewBlock(view: View, o: { rows?: boolean; count?: number } = {}): string {
+  const { rows, ...rest } = view;
+  const body = { ...rest, ...(o.rows ? { rows } : {}), ...(o.count !== undefined ? { count: o.count } : {}) };
+  return `<script type="application/json" data-view>${JSON.stringify(body).replace(/</g, '\\u003c')}</script>`;
+}
+
 export function renderFilterForm(query: Query, action: string, keep: URLSearchParams = new URLSearchParams(), o: FilterFormOptions = {}): string {
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
   const facets = o.facets !== false;
   const tabs = o.columns && offersOwnTab(o.columns);
-  const hint = o.hint === false ? '' : o.hint ?? (o.columns ? searchHintText(searchExamples(o.columns, o.view?.facets, o.view?.rows)) : SEARCH_HINT);
+  const examples = o.columns ? searchExamples(o.columns, o.view?.facets, o.view?.rows) : null;
+  const hint = o.hint === false ? '' : o.hint ?? (examples ? searchHintText(examples) : SEARCH_HINT);
+  const placeholder = o.placeholder === false ? '' : typeof o.placeholder === 'string' ? o.placeholder : examples ? searchPlaceholder(examples, o.placeholder) : '';
   const controls = o.columns ? (tabs ? renderTabsControl(query, o.name) : '') + renderGroupControls(query, o.columns, 'link', o.href, o.name) + (facets ? renderFacetControls(query, o.columns, o.view?.facets, o.locale, o.name) : '') : '';
   const except = o.columns ? ['q', 'page', 'g', ...(facets ? ['f.*'] : []), ...(tabs ? ['tabs'] : [])] : ['q', 'page'];
   const id = idPrefix(o.name);
   const label = o.name ? ` aria-label="${esc(o.name)} filter"` : ''; // two named grids are two search landmarks, each named
-  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"${hint ? ` aria-describedby="${id}filter-hint"` : ''}> <button type="submit">Filter</button></p>${hint ? `<p class="a11y-table__hint" id="${id}filter-hint">${esc(hint)}</p>` : ''}${controls}</form>`;
+  return `<form method="get" action="${esc(action)}" class="a11y-table__filter" role="search"${label}>${extra}${hidden(query, except, o.name, o.defaults)}<p class="a11y-table__search"><label for="${id}filter">Filter rows</label> <input type="search" id="${id}filter" name="${paramName('q', o.name)}" value="${esc(query.filter)}" autocomplete="off"${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}${hint ? ` aria-describedby="${id}filter-hint"` : ''}> <button type="submit">Filter</button></p>${hint ? `<p class="a11y-table__hint" id="${id}filter-hint">${esc(hint)}</p>` : ''}${controls}</form>`;
 }
 
-export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults): string {
+export interface PaginationOptions {
+  /** The "Rows per page" options (0 for every row on one page), default 25, 50, 100, 250 and All; the current size is always among them. */
+  pageSizes?: readonly number[];
+}
+
+export function renderPagination(view: View, query: Query, href: (patch: Partial<Query>) => string, action: string, keep: URLSearchParams = new URLSearchParams(), name?: string, defaults?: QueryDefaults, o: PaginationOptions = {}): string {
   const id = idPrefix(name);
   const prev = view.page > 1 ? `<a href="${esc(href({ page: view.page - 1 }))}" rel="prev nofollow" data-page="${view.page - 1}">Previous page</a>` : `<span aria-disabled="true">Previous page</span>`;
   const next = view.page < view.pageCount ? `<a href="${esc(href({ page: view.page + 1 }))}" rel="next nofollow" data-page="${view.page + 1}">Next page</a>` : `<span aria-disabled="true">Next page</span>`;
   const extra = [...keep.entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
-  const options = PAGE_SIZES.map((s) => `<option value="${s === 0 ? 'all' : s}"${s === query.pageSize ? ' selected' : ''}>${s === 0 ? 'All' : s}</option>`).join('');
+  const options = pageSizeOptions(o.pageSizes, query.pageSize).map((s) => `<option value="${s === 0 ? 'all' : s}"${s === query.pageSize ? ' selected' : ''}>${s === 0 ? 'All' : num(s)}</option>`).join('');
   const size = `<form method="get" action="${esc(action)}" class="a11y-table__size">${extra}${hidden(query, ['size', 'page'], name, defaults)}<label for="${id}size">Rows per page</label> <select id="${id}size" name="${paramName('size', name)}">${options}</select> <button type="submit">Show</button></form>`;
   return `<nav class="a11y-table__pagination" aria-label="${name ? `${esc(name)} pagination` : 'Pagination'}">${prev} <span class="a11y-table__page">Page ${num(view.page)} of ${num(view.pageCount)}</span> ${next}</nav>${size}`;
 }

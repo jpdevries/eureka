@@ -1,4 +1,4 @@
-// <eureka-browser>: light-DOM custom element over @mrktps/eureka-core and @mrktps/eureka-html.
+// <eureka-browser>: light-DOM custom element over @markuptips/eureka-core and @markuptips/eureka-html.
 // It enhances the server-rendered Level 0 form (hydrating from the embedded
 // state) or renders itself from the API when there is none, and from then on
 // re-renders the instance markup from state through a keyed morph, so focus,
@@ -6,12 +6,12 @@
 import {
   ancestors, basename, buildDisplayRecord, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
   type AltAcceptDetail, type AltErrorDetail, type AltStatusDetail, type AltSuggestionDetail, type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
-} from '@mrktps/eureka-core';
-import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@mrktps/eureka-html';
+} from '@markuptips/eureka-core';
+import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@markuptips/eureka-html';
 import { AltSuggestions } from './alt.js';
 import { ATTRIBUTES, buildConfig } from './config.js';
 import { fragmentFrom, morphChildren } from './morph.js';
-import { ListingWindower, type Anchor } from './window.js';
+import { ListingWindower, scrollerOf, type Anchor } from './window.js';
 
 interface Hydrated {
   location?: 'requested' | 'default';
@@ -689,6 +689,7 @@ export class EurekaBrowser extends HTMLElement {
       if (first) { e.preventDefault(); first.focus(); }
       return;
     }
+    if (!row && !toolbar && this.#pageListing(e, target)) return; // the Page keys, Home and End outside the rows page the listing body (05 KEY-B1b)
     const inTextField = target.matches(TEXT_FIELD);
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
     const m = this.#keymap.match(e, { inRow: !!row, inTextField, isMac });
@@ -739,6 +740,8 @@ export class EurekaBrowser extends HTMLElement {
       case 'itemLeft': handled = tiles && !!row && target === row && this.#focusRow(this.#tileNeighbour(row, rows, 'left')); break;
       case 'firstRow': handled = this.#focusEdge(rows, 'first'); break;
       case 'lastRow': handled = this.#focusEdge(rows, 'last'); break;
+      case 'pageDown': handled = this.#pageRows(row, rows, index, 1); break; // 05 KEY-B1b
+      case 'pageUp': handled = this.#pageRows(row, rows, index, -1); break;
       default: { const host = hostIdOf(m.binding.action); handled = host !== null && !!row && (target === row || !!toolbar) && this.#runHostAction(host, row.dataset.path); } // 05 KEY-A1a
     }
     if (handled) { e.preventDefault(); e.stopPropagation(); }
@@ -804,6 +807,70 @@ export class EurekaBrowser extends HTMLElement {
     row.scrollIntoView({ block: 'nearest' });
     this.#revealFocused = true;
     this.#queueRender();
+    return true;
+  }
+
+  /**
+   * Page Down and Page Up on a row (05 KEY-B1b): focus moves by one page of the listing's scroller, the lines of the focused
+   * row's pitch that fit it times the items on its line (one in table and list), and the listing scrolls the distance the
+   * focus moved, so the focused item keeps its place on screen and what was under it is the next page. At the first or last
+   * item nothing moves. In a windowed listing the target's block is rendered first (10 PERF-12c).
+   */
+  #pageRows(row: HTMLTableRowElement | null, rows: HTMLTableRowElement[], index: number, dir: 1 | -1): boolean {
+    if (!row || index < 0) return false;
+    const items = selectVisibleItems(this.#store.getState());
+    const at = items.findIndex((i) => i.path === row.dataset.path);
+    if (at < 0) return false;
+    const a = row.getBoundingClientRect();
+    const top = (r: HTMLTableRowElement) => r.getBoundingClientRect().top;
+    const slack = 1; // sub-pixel layout
+    let first = index, last = index; // the focused row's line, among the drawn rows
+    while (first > 0 && Math.abs(top(rows[first - 1]!) - a.top) <= slack) first--;
+    while (last < rows.length - 1 && Math.abs(top(rows[last + 1]!) - a.top) <= slack) last++;
+    const neighbour = rows[last + 1] ?? rows[first - 1];
+    const pitch = Math.max(1, neighbour ? Math.abs(top(neighbour) - a.top) : a.height); // one line, the gap between lines included
+    const scroller = scrollerOf(row);
+    const page = scroller ? scroller.clientHeight : window.innerHeight;
+    const to = Math.max(0, Math.min(items.length - 1, at + dir * Math.max(1, Math.floor(page / pitch)) * (last - first + 1)));
+    if (to === at) return true;
+    const path = items[to]!.path;
+    const settle = (next: HTMLTableRowElement) => {
+      next.focus({ preventScroll: true });
+      const delta = next.getBoundingClientRect().top - a.top;
+      if (scroller) scroller.scrollTop += delta; else window.scrollBy(0, delta);
+      next.scrollIntoView({ block: 'nearest' }); // a row that was off screen before the move is at least brought on
+      this.#revealFocused = true;
+      this.#queueRender();
+    };
+    const next = this.#rowFor(path);
+    if (next) { settle(next); return true; }
+    this.#winReveal = path; // outside the window: its block is rendered first (10 PERF-12c)
+    this.#store.dispatch({ type: 'selection/focus', path });
+    this.#focusNext = () => { const r = this.#rowFor(path); if (r) { this.#winReveal = null; settle(r); } return null; };
+    this.#queueRender();
+    return true;
+  }
+
+  /**
+   * Page Up, Page Down, Home and End from the rest of the instance (the toolbar, the filter, the heading) page the listing body
+   * while it scrolls on its own (05 KEY-B1b; 04 LAY-12): in the wide frame the page does not scroll, so these are the keys that
+   * page the listing from outside it. Left to the browser: a text field's or a select's own use of Home and End and a select's
+   * of the Page keys, a part that scrolls on its own (the tree), and every key while the page or a host's box around the
+   * instance is what scrolls the listing.
+   */
+  #pageListing(e: KeyboardEvent, target: HTMLElement): boolean {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+    const paging = e.key === 'PageUp' || e.key === 'PageDown';
+    if (!paging && e.key !== 'Home' && e.key !== 'End') return false;
+    const body = this.querySelector<HTMLElement>('.eureka__table > tbody');
+    const s = body && scrollerOf(body);
+    if (!s || !this.contains(s)) return false;
+    if (target.matches(paging ? 'select, textarea, [contenteditable=""], [contenteditable="true"]' : TEXT_FIELD)) return false;
+    for (let el: HTMLElement | null = target; el && el !== this; el = el.parentElement) if (el !== s && /(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight) return false;
+    e.preventDefault();
+    if (e.key === 'Home') s.scrollTop = 0;
+    else if (e.key === 'End') s.scrollTop = s.scrollHeight;
+    else s.scrollBy({ top: (e.key === 'PageDown' ? 1 : -1) * s.clientHeight });
     return true;
   }
 

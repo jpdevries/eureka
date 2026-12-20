@@ -1,5 +1,5 @@
 // The listing table (02 §6) with its header and empty states.
-import { selectVisibleFiles, selectVisibleItems, isFile, type FileEntry, type FolderEntry, type SortBy, selectCan } from '@mrktps/eureka-core';
+import { selectVisibleFiles, selectVisibleItems, isFile, type FileEntry, type FolderEntry, type SortBy, selectCan } from '@markuptips/eureka-core';
 import { attr, classes, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';

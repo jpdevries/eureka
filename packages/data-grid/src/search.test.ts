@@ -3,12 +3,12 @@ import { describe, it, expect } from 'vitest';
 import { ACCOUNT_COLUMN, CELL_COLUMNS, COLUMNS, generateRows, haystackOf, matchesSearch, matchesSearchField, parseSearch, redactRows, searchColumn, tokenize, withAccounts, withCells } from './data.js';
 import { VanillaEngine } from './engine-vanilla.js';
 import { TanStackEngine } from './engine-tanstack.js';
-import { SEARCH_HINT, renderFilterForm, searchExamples, searchHintText } from './render.js';
+import { SEARCH_HINT, renderFilterForm, searchExamples, searchHintText, searchPlaceholder } from './render.js';
 import type { Column, Query } from './types.js';
 
 const columns: Column[] = [...CELL_COLUMNS, ...COLUMNS, ACCOUNT_COLUMN];
 const col = (id: string) => columns.find((c) => c.id === id)!;
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], ...p } as Query);
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], panel: true, ...p } as Query);
 
 describe('tokens and keys', () => {
   it('splits on whitespace outside quotes and drops the quotes', () => {
@@ -104,5 +104,31 @@ describe('the hint', () => {
     expect(mine).toContain('<p class="a11y-table__hint" id="a11y-table-filter-hint">Try name:ada</p>');
     const none = renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', hint: false });
     expect(none).not.toContain('a11y-table__hint'); expect(none).not.toContain('aria-describedby');
+  });
+  it('the placeholder is the first example, a literal query; it can be set or left out; none without columns', () => {
+    const facets = { status: { kind: 'values' as const, values: [['active', 1]] as Array<[string, number]> } };
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('name'), col('status')], view: { ...view, facets }, href: () => '#' })).toContain('autocomplete="off" placeholder="status:active" aria-describedby=');
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('name'), col('status')], view: { ...view, facets }, href: () => '#', hint: false })).toContain('autocomplete="off" placeholder="status:active">'); // independent of the hint
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('city')], view: { ...view, facets: { city: { kind: 'values', values: [['New York', 3]] } } }, href: () => '#' })).toContain('placeholder="city:&quot;New York&quot;"');
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', placeholder: 'name:ada' })).toContain('placeholder="name:ada"');
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('name')], view, href: () => '#', placeholder: false })).not.toContain('placeholder=');
+    expect(renderFilterForm(Q({}), '/p', undefined, { columns: [col('account')], view, href: () => '#' })).not.toContain('placeholder='); // no example, no placeholder
+    expect(renderFilterForm(Q({}), '/p', undefined, { name: 'orders' })).not.toContain('placeholder='); // no columns: the demo's examples name columns this grid may lack
+  });
+  it('a placeholder of several examples: joined in the hint\'s order while they fit, the first always', () => {
+    const ex = ['status:paused', 'amount:12..988', 'joined:2019'];
+    expect(searchPlaceholder(ex)).toBe('status:paused');
+    expect(searchPlaceholder(ex, { examples: 2 })).toBe('status:paused amount:12..988');
+    expect(searchPlaceholder(ex, { examples: 3 })).toBe('status:paused amount:12..988'); // 40 characters with the third: over the default 32
+    expect(searchPlaceholder(ex, { examples: 3, maxLength: 60 })).toBe('status:paused amount:12..988 joined:2019');
+    expect(searchPlaceholder(ex, { examples: 2, maxLength: 24 })).toBe('status:paused'); // the second would pass 24
+    expect(searchPlaceholder(['city:"New York"'], { examples: 2, maxLength: 4 })).toBe('city:"New York"'); // the first is always taken
+    expect(searchPlaceholder([], { examples: 2 })).toBe('');
+    const facets = { status: { kind: 'values' as const, values: [['active', 1]] as Array<[string, number]> }, amount: { kind: 'range' as const, min: 12.5, max: 987.1 } };
+    const form = (placeholder: Parameters<typeof renderFilterForm>[3]['placeholder']) => renderFilterForm(Q({}), '/p', undefined, { columns: [col('name'), col('status'), col('amount')], view: { ...view, facets }, href: () => '#', placeholder });
+    expect(form({ examples: 2 })).toContain('placeholder="status:active amount:12..988"');
+    expect(form({ examples: 2, maxLength: 20 })).toContain('placeholder="status:active"');
+    expect(form({})).toContain('placeholder="status:active"'); // an empty object: the default
+    expect(renderFilterForm(Q({}), '/p', undefined, { name: 'orders', placeholder: { examples: 2 } })).not.toContain('placeholder='); // still none without columns
   });
 });

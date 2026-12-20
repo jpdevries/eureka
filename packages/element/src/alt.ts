@@ -1,8 +1,8 @@
 // Alt text suggestions in the element (01 CON-12b, 02 HTML-68b/HTML-93, 07 STATE-50b). This part ships in the element
 // bundle and stays small: it loads eureka-alt.js (10 PERF-29) when the browser is idle, keeps the view the renderer
 // reads, and reports to the host. Drafts are only ever suggestions: nothing is saved until a person presses Save.
-import type { AltAvailability, AltErrorDetail, AltErrorKind, AltStatusDetail, AltSuggestionDetail, AltTextOptions, Config, FileEntry, SourceId } from '@mrktps/eureka-core';
-import type { AltDraft, AltView } from '@mrktps/eureka-html';
+import type { AltAvailability, AltErrorDetail, AltErrorKind, AltStatusDetail, AltSuggestionDetail, AltTextOptions, Config, FileEntry, SourceId } from '@markuptips/eureka-core';
+import type { AltDraft, AltView } from '@markuptips/eureka-html';
 import type { AltEngine, startAlt } from './alt-entry.js';
 
 export interface AltHost {

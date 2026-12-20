@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": patch
+"@markuptips/eureka-data-grid": patch
 ---
 
 More theming tokens, so matching a design system's table needs no selector overrides: `--a11y-table-cell-padding-block`

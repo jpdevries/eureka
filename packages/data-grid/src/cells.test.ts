@@ -1,7 +1,7 @@
 // Typed cells: a datetime in its column's zone, a link whose text is the value, and actions as forms. The render
 // functions, the parser and both engines treat them alike.
 import { describe, it, expect } from 'vitest';
-import { CELL_COLUMNS, COLUMNS, formatCell, generateRows, isTimeZone, normalizeColumn, parseCell, toInstant, toWallTime, withCells, zoneOffset } from './data.js';
+import { CELL_COLUMNS, COLUMNS, formatCell, formatCellFull, generateRows, isTimeZone, normalizeColumn, parseCell, toInstant, toWallTime, withCells, zoneOffset } from './data.js';
 import { VanillaEngine, matchesColumnFilter } from './engine-vanilla.js';
 import { TanStackEngine } from './engine-tanstack.js';
 import { renderCell, renderFacetControls, renderHeaderCell, renderRow, rowContext } from './render.js';
@@ -11,7 +11,7 @@ const LA = 'America/Los_Angeles';
 const when: Column = { id: 'when', label: 'When', type: 'datetime', sortable: true, facet: 'range', timeZone: LA };
 const order: Column = { id: 'order', label: 'Order', type: 'link', sortable: true, editable: true };
 const act: Column = { id: 'act', label: 'Actions', type: 'actions', sortable: true, editable: true, groupable: true, aggregate: 'count', facet: 'values', context: 'order' };
-const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], ...p });
+const Q = (p: Partial<Query>): Query => ({ sort: null, filter: '', filters: {}, groupBy: [], expanded: [], facets: false, page: 1, pageSize: 0, newTabs: false, details: [], panel: true, ...p });
 const row: Row = { id: 'r1', cells: { order: 'EXC-0004', when: '2026-03-02T07:30:00.000Z', act: null, name: 'Ada' }, links: { order: '/orders/exc-0004/' }, actions: { act: [{ label: 'Resolve', action: '/act', method: 'post', fields: { id: 'r1', do: 'resolve' } }, { label: 'Open', action: '/orders/exc-0004/', method: 'get' }] } };
 
 describe('time zones through Intl', () => {
@@ -43,6 +43,24 @@ describe('a datetime column', () => {
     expect(formatCell(normalizeColumn({ ...when, timeZone: undefined }), '2026-03-02T07:30:00.000Z')).toBe('Mar 2, 2026, 7:30 AM UTC');
     expect(formatCell({ ...when, timeZone: 'Not/AZone' }, '2026-03-02T07:30:00.000Z')).toBe('Mar 2, 2026, 7:30 AM UTC');
     expect(formatCell(when, 'garbage')).toBe('garbage'); expect(formatCell(when, null)).toBe('');
+  });
+  it('shows a column `format` as the visible text and keeps the full form in the cell (GRID-51a)', () => {
+    const short: Column = { ...when, format: { dateStyle: 'medium' } };
+    const v = '2026-03-02T07:30:00.000Z';
+    expect(formatCell(short, v)).toBe('Mar 1, 2026'); // the zone's day, not the viewer's
+    expect(formatCellFull(short, v)).toBe('Mar 1, 2026, 11:30 PM PST');
+    expect(formatCellFull(when, v)).toBe(formatCell(when, v));
+    expect(formatCell({ ...short, format: { weekday: 'long' } }, v, 'fr-FR')).toBe('dimanche');
+    expect(formatCell({ ...short, format: { dateStyle: 'nope' } as Intl.DateTimeFormatOptions }, v)).toBe(v); // bad options: the value's own text
+    expect(formatCell({ id: 'd', label: 'D', type: 'date', sortable: true, format: { month: 'short', year: 'numeric' } }, '2026-03-02')).toBe('Mar 2026');
+    expect(normalizeColumn({ ...order, format: { dateStyle: 'short' } }).format).toBeUndefined(); // only a date has a date format
+    const th = renderHeaderCell(short, { filters: {}, groupBy: [], expanded: [], page: 1, pageSize: 25, details: [], newTabs: false, panel: true } as Query, () => '#');
+    expect(th).toContain(' data-format="{&quot;dateStyle&quot;:&quot;medium&quot;}"');
+    expect(th).toContain(' data-time-zone="America/Los_Angeles"');
+    const row: Row = { id: 'r1', cells: { when: v } };
+    expect(renderCell(row, short)).toBe(`<td data-column="when" data-value="${v}"><time datetime="${v}" title="Mar 1, 2026, 11:30 PM PST">Mar 1, 2026<span class="visually-hidden a11y-table__full"> (Mar 1, 2026, 11:30 PM PST)</span></time></td>`);
+    expect(renderCell(row, when)).toBe(`<td data-column="when" data-value="${v}"><time datetime="${v}">Mar 1, 2026, 11:30 PM PST</time></td>`); // no format: as before
+    expect(renderCell(row, { ...short, format: { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' } })).not.toContain('a11y-table__full'); // a format that says the same adds nothing
   });
   it('parses an edit as wall-clock time in the zone, or as the instant it names', () => {
     expect(parseCell(when, '2026-03-01T23:30')).toBe('2026-03-02T07:30:00.000Z');

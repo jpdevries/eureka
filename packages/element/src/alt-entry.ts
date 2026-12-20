@@ -1,7 +1,7 @@
 // eureka-alt.js: alt text suggestions as their own chunk (10 PERF-29, 01 CON-12b). Loaded only when the host turned
 // the feature on. It holds the backends, image preparation, the queue and the cache; the element keeps the UI.
 // A separately built chunk has its own copy of core, which is fine: nothing here shares module state with the element.
-import { ALT_SYSTEM_PROMPT, altCacheKey, normalizeAltText, altUserPrompt, asAvailability, basename, chooseAltBackend, cleanupDraft, createAltQueue, createMemoryCache, fillSystemPrompt, parentPath, type AltAvailability, type AltErrorKind, type AltPriority, type AltTextBackend, type AltTextCache, type AltTextContext, type AltTextDescribe, type AltTextImage, type AltTextOptions, type FileEntry, type SourceId } from '@mrktps/eureka-core';
+import { ALT_SYSTEM_PROMPT, altCacheKey, normalizeAltText, altUserPrompt, asAvailability, basename, chooseAltBackend, cleanupDraft, createAltQueue, createMemoryCache, fillSystemPrompt, parentPath, type AltAvailability, type AltErrorKind, type AltPriority, type AltTextBackend, type AltTextCache, type AltTextContext, type AltTextDescribe, type AltTextImage, type AltTextOptions, type FileEntry, type SourceId } from '@markuptips/eureka-core';
 
 /** A failure with a kind the element can report (07 STATE-50b `eureka-alt-error`). */
 export class AltError extends Error {

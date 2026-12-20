@@ -9,13 +9,13 @@
   "commit": false,
   "fixed": [
     [
-      "@mrktps/eureka",
-      "@mrktps/eureka-core",
-      "@mrktps/eureka-html",
-      "@mrktps/eureka-css",
-      "@mrktps/eureka-react",
-      "@mrktps/eureka-server",
-      "@mrktps/eureka-data-grid"
+      "@markuptips/eureka",
+      "@markuptips/eureka-core",
+      "@markuptips/eureka-html",
+      "@markuptips/eureka-css",
+      "@markuptips/eureka-react",
+      "@markuptips/eureka-server",
+      "@markuptips/eureka-data-grid"
     ]
   ],
   "linked": [],
@@ -23,8 +23,8 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
-    "@mrktps/eureka-demo",
-    "@mrktps/eureka-spec-conformance"
+    "@markuptips/eureka-demo",
+    "@markuptips/eureka-spec-conformance"
   ],
   "privatePackages": {
     "version": false,

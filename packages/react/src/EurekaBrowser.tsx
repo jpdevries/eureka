@@ -1,5 +1,5 @@
 import { createElement, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
-import type { AltAcceptDetail, HostAction, PartialConfig } from '@mrktps/eureka-core';
+import type { AltAcceptDetail, HostAction, PartialConfig } from '@markuptips/eureka-core';
 import { defineEurekaBrowser, type EurekaBrowserElement } from './define.js';
 import type { EurekaBrowserAttributes, EurekaBrowserProps } from './types.js';
 

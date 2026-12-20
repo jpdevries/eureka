@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // Alt text suggestions in the real element (01 CON-12b, 02 HTML-68b/HTML-93, 07 STATE-50b), with a mock backend.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { AltAvailability, AltTextBackend, PartialConfig } from '@mrktps/eureka-core';
+import type { AltAvailability, AltTextBackend, PartialConfig } from '@markuptips/eureka-core';
 import { define, type EurekaBrowser } from '../src/index.js';
 
 const entries = [

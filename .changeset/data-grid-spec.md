@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": patch
+"@markuptips/eureka-data-grid": patch
 ---
 
 The grid has a specification: `spec/12-data-grid.md` states the HTML contract, the URL protocol, the JSON shapes

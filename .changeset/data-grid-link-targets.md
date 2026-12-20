@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Links in their own tab. A `link` column's links can open in a tab of their own (`target="_/orders/exc-0012/"`: the href

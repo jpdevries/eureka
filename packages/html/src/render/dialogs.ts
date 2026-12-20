@@ -1,5 +1,5 @@
 // Dialogs (02 HTML-91/92, 06 A11Y-70): native <dialog>, rendered only when open.
-import { basename, cssSafe, defaultKeymap, folderPaths, formatFileSize, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@mrktps/eureka-core';
+import { basename, cssSafe, defaultKeymap, folderPaths, formatFileSize, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@markuptips/eureka-core';
 import { attr, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden } from './icon.js';
@@ -163,7 +163,7 @@ function folderRadio(ctx: Ctx, cd: string, name: string, depth: number, paths: r
   return html`<div class="eureka__folder-picker__item" style="--depth: ${depth}"><input type="radio" id="${id}" name="eureka__move-folder" value="${cd}" aria-label="${cd === '/' ? name : cd}"${attr('checked', dest !== '' && dest === cd)}${attr('disabled', transferProblem(paths, cd) !== null)}><label for="${id}">${name}</label></div>`;
 }
 
-const KEY_NAMES: Record<string, string> = { ' ': 'key.space', Enter: 'key.enter', Escape: 'key.escape', Backspace: 'key.backspace', Delete: 'key.delete', Home: 'key.home', End: 'key.end', ArrowUp: 'key.arrowUp', ArrowDown: 'key.arrowDown', ArrowLeft: 'key.arrowLeft', ArrowRight: 'key.arrowRight' };
+const KEY_NAMES: Record<string, string> = { ' ': 'key.space', Enter: 'key.enter', Escape: 'key.escape', Backspace: 'key.backspace', Delete: 'key.delete', Home: 'key.home', End: 'key.end', PageUp: 'key.pageUp', PageDown: 'key.pageDown', ArrowUp: 'key.arrowUp', ArrowDown: 'key.arrowDown', ArrowLeft: 'key.arrowLeft', ArrowRight: 'key.arrowRight' };
 
 /** A chord as <kbd> elements with platform key names ("Alt+Shift+S" → Alt Shift S; Option on a Mac). */
 export function chordLabel(chord: string, t: Translator, mac = false): Raw {

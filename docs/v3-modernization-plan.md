@@ -417,7 +417,7 @@ Taken on 2026-11-01:
 
 ### Phase 5 progress
 
-- `packages/react`: `@mrktps/eureka-react`, the typed React 19 wrapper.
+- `packages/react`: `@markuptips/eureka-react`, the typed React 19 wrapper.
   `<EurekaBrowser>` renders the element, maps its attributes from
   camelCased props, sets `config` as a property, binds the five events to
   handler props (always calling the latest handler), accepts a
@@ -436,17 +436,17 @@ Taken on 2026-11-01:
   any `<dialog>`, which silenced the keyboard when a host puts the whole
   browser in a modal (the embed pattern); the guard is now scoped to the
   element's own dialogs, with a test.
-- `apps/demo`: the demo site, served by `@mrktps/eureka-server` over sample
+- `apps/demo`: the demo site, served by `@markuptips/eureka-server` over sample
   media generated on first start (`scripts/seed-media.mjs`: SVG photos in
   six aspect ratios, logos, a Markdown, JSON, PDF and WAV file, two
   sources). Pages: a landing page, `/browser/` (server-rendered form
   enhanced by the bundle; works with JavaScript off, verified by GET
   `?path=` and the POST navigate and choose protocol), `/client.html`
-  (the element alone), `/react.html` (`@mrktps/eureka-react` with a host panel on
+  (the element alone), `/react.html` (`@markuptips/eureka-react` with a host panel on
   `useEurekaState`, the methods, and props that restart the instance) and
   `/embed.html` (the browser inside a host `<dialog>` inserting Markdown
   into an editor). `npm run demo`; `.claude/launch.json` has a `demo`
-  entry. The `@mrktps/eureka-css` and `@mrktps/eureka` package exports now
+  entry. The `@markuptips/eureka-css` and `@markuptips/eureka` package exports now
   expose `package.json`, which the server's asset helpers resolve.
 - Static demo (2026-11-28): `apps/demo/scripts/build-static.mjs` snapshots the
   server over freshly seeded media and `apps/demo/static/sw.js` answers the API
@@ -511,9 +511,9 @@ Taken on 2026-11-01:
   wants English compiled in (I18N-04, I18N-11), so the catalog stays.
   Decision needed on PERF-25: raise it to the measured 34 kB, or spend
   effort on the renderers (the largest share).
-- Release prep: every `@mrktps/eureka*` package carries `publishConfig`
+- Release prep: every `@markuptips/eureka*` package carries `publishConfig`
   (public, provenance), repository, homepage, bugs, keywords, engines,
-  its LICENSE and README in `files`; `@mrktps/eureka-server` gained an
+  its LICENSE and README in `files`; `@markuptips/eureka-server` gained an
   exports map. Changesets is set up as one `fixed` group in alpha
   pre-release mode with the first changeset applied: all packages are
   `3.0.0-alpha.1` with `CHANGELOG.md` files. GitHub Actions: `ci.yml`
@@ -868,8 +868,8 @@ Taken on 2026-11-01:
   header for their dimensions).
   Fixture `assets/docs/scans/scan.tif`; renderer and conformance tests.
 - Package names: the `@eureka` npm scope belongs to an existing npm user,
-  so the packages are `@mrktps/eureka` (the element, what most people
-  install) and `@mrktps/eureka-core`, `-html`, `-css`, `-react`,
+  so the packages are `@markuptips/eureka` (the element, what most people
+  install) and `@markuptips/eureka-core`, `-html`, `-css`, `-react`,
   `-server`, under the markup.tips org, whose scope was free. The
   repository links point at `mrktps/eureka`, where the repository is
   moving; GitHub redirects the old address after the transfer.
@@ -1008,7 +1008,7 @@ What still misses at 4×, and what would bring it in:
 
 ### Data grid joins the release (2026-12-13)
 
-`packages/data-grid` is `@mrktps/eureka-data-grid`, the seventh public
+`packages/data-grid` is `@markuptips/eureka-data-grid`, the seventh public
 package and a member of the fixed `3.0.0-alpha` version group. It began
 as a spike (PR #160) comparing an engine written here with one on
 `@tanstack/table-core` 9 behind a single `Engine` seam, with 429

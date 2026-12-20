@@ -1,4 +1,104 @@
-# @mrktps/eureka-html
+# @markuptips/eureka-html
+
+## 3.0.0-alpha.18
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.18
+
+## 3.0.0-alpha.17
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.17
+
+## 3.0.0-alpha.16
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.16
+
+## 3.0.0-alpha.15
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.15
+
+## 3.0.0-alpha.14
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.14
+
+## 3.0.0-alpha.13
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.13
+
+## 3.0.0-alpha.12
+
+### Patch Changes
+
+- [#203](https://github.com/jpdevries/eureka/pull/203) [`1900511`](https://github.com/jpdevries/eureka/commit/1900511a27032fed575371520eb274bf034f3ecc) Thanks [@jpdevries](https://github.com/jpdevries)! - Page Up, Page Down, Home and End page a listing that scrolls on its own instead of the page. data-grid: in the frame the four keys scroll the table from anywhere in the element (the filter, the pagination, a sort button, a row's link), and in grid mode and rows mode a Page key moves the current row by the rows that fit one page of the scroller, the rows scrolling with the focus (`page-step` still wins when set; GRID-94a). element: Page Down and Page Up on a row move a page of items (KEY-25a, KEY-26a, KEY-B1b) and from the rest of the instance the four keys page the listing body in the wide frame; the shortcuts reference lists the two bindings (their labels and key names in core's catalog, html's chord labels)
+
+- Updated dependencies [[`1900511`](https://github.com/jpdevries/eureka/commit/1900511a27032fed575371520eb274bf034f3ecc)]:
+  - @markuptips/eureka-core@3.0.0-alpha.12
+
+## 3.0.0-alpha.11
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.11
+
+## 3.0.0-alpha.10
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.10
+
+## 3.0.0-alpha.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.9
+
+## 3.0.0-alpha.8
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.8
+
+## 3.0.0-alpha.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.7
+
+## 3.0.0-alpha.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.6
+
+## 3.0.0-alpha.5
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.5
 
 ## 3.0.0-alpha.4
 
@@ -10,7 +110,7 @@
   at the same status instead of JSON (03 NOJS-35). Image dimensions no longer go through `image-size`'s ICNS, JPEG XL or
   HEIF parsers, which crafted bytes can keep looping (GHSA-w3rx-r6r6-pgpr, GHSA-5p2g-fcmc-qvqq).
 - Updated dependencies [[`cbd6793`](https://github.com/jpdevries/eureka/commit/cbd679311a02c1f0162e28ee747205ac13eb801c)]:
-  - @mrktps/eureka-core@3.0.0-alpha.4
+  - @markuptips/eureka-core@3.0.0-alpha.4
 
 ## 3.0.0-alpha.3
 
@@ -22,14 +122,14 @@
   The handler reads a `application/x-www-form-urlencoded` POST on the page route as it reads the multipart form, so a
   test client or a host form without files is recognised.
 - Updated dependencies []:
-  - @mrktps/eureka-core@3.0.0-alpha.3
+  - @markuptips/eureka-core@3.0.0-alpha.3
 
 ## 3.0.0-alpha.2
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka-core@3.0.0-alpha.2
+  - @markuptips/eureka-core@3.0.0-alpha.2
 
 ## 3.0.0-alpha.1
 
@@ -46,4 +146,4 @@
   built-in shortcuts reference, message catalogs as files, and a React 19
   adapter. See `docs/migrating-from-v2.md`.
 - Updated dependencies []:
-  - @mrktps/eureka-core@3.0.0-alpha.1
+  - @markuptips/eureka-core@3.0.0-alpha.1

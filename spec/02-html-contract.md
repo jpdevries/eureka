@@ -332,7 +332,7 @@ DOM order is the reading order and the tab order.
   context they are shown in. Level 0 renders the plain `<img>`.
 - **HTML-66c** Text files (`.txt`, `.md`, `.json`, `.css`, `.js`, `.ts`,
   `.html`, `.xml`, `.yaml`, `.sh`, `.py` and the rest of the list in
-  `@mrktps/eureka-core`'s `isTextLike`) preview as a rendered page of
+  `@markuptips/eureka-core`'s `isTextLike`) preview as a rendered page of
   their first lines. The API supplies it: a text entry's
   `absolutePreviewURL`, when it differs from `absoluteURL`, is an image
   (the reference server renders an SVG at `/sources/{name}/__thumb/{path}`
@@ -367,7 +367,7 @@ DOM order is the reading order and the tab order.
   only `<object>` left in a row is the animated SVG of HTML-66b.
 - **HTML-66e** An image no browser can decode (`tif`, `tiff`, `heic`,
   `heif`, `jxl`, `jp2`; the formats a browser shows are the ones
-  `@mrktps/eureka-core`'s `browserDecodes` accepts) is never an `<img>` of the original. A row
+  `@markuptips/eureka-core`'s `browserDecodes` accepts) is never an `<img>` of the original. A row
   without `renditions` whose `absolutePreviewURL` is the file itself
   renders `p.eureka__media-skeleton` in the item's own proportions
   (`--eureka-media-ratio` from `dimensions`, 4:3 when unknown) holding the

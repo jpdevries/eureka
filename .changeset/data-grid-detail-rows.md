@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Detail rows (spec 12 GRID-59): a row with a `detail` (markup your server rendered) gets a toggle in its first data

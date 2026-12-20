@@ -295,3 +295,40 @@ test('KEY-A2 shortcuts do not fire while typing in the filter', async ({ page })
   await expect(page.getByLabel('Sort by')).toHaveValue('filename');
   await expect(filterBox(page)).toHaveValue('n');
 });
+
+test('KEY-B1b Page Down and Page Up move a page of items and scroll the listing with them; from the filter the keys page the listing body', async ({ page }) => {
+  v3only('paging keys (KEY-25a, KEY-26a)');
+  test.setTimeout(60000);
+  await page.locator('eureka-browser').evaluate((el) => { el.setAttribute('no-welcome', ''); el.setAttribute('no-storage', ''); });
+  await page.getByLabel('Browse Directory').selectOption('0||large');
+  await expect(rowNamed(page, 'item-0000.jpg')).toBeVisible({ timeout: 30000 });
+  const body = page.locator('.eureka__table > tbody');
+  const top = () => body.evaluate((el) => el.scrollTop);
+  expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true); // the listing body scrolls, not the page
+  const first = await focusRow(page, 'item-0000.jpg');
+  const before = (await first.boundingBox()).y;
+  const perPage = await body.evaluate((el) => { const r = el.querySelectorAll('tr[data-path]'); return Math.floor(el.clientHeight / (r[1].getBoundingClientRect().top - r[0].getBoundingClientRect().top)); });
+  await page.keyboard.press(chord('pageDown'));
+  const focused = page.locator('tr[data-path]:focus');
+  await expect(focused).not.toHaveAttribute('data-path', 'large/item-0000.jpg');
+  expect(Number((await focused.getAttribute('data-path')).match(/item-(\d+)/)[1])).toBe(perPage); // one page of rows on
+  expect(Math.abs((await focused.boundingBox()).y - before)).toBeLessThan(2); // and the focused row kept its place: the listing scrolled with it
+  expect(await top()).toBeGreaterThan(0);
+  await page.keyboard.press(chord('pageUp'));
+  await expect(rowNamed(page, 'item-0000.jpg')).toBeFocused();
+  expect(await top()).toBe(0);
+  // from the rest of the instance the keys page the body itself, focus staying put; a text field keeps its own Home
+  await page.keyboard.press(chord('focusFilter'));
+  await page.keyboard.press('PageDown');
+  expect(await top()).toBeGreaterThan(0);
+  await expect(filterBox(page)).toBeFocused();
+  const paged = await top();
+  await page.keyboard.press('Home');
+  expect(await top()).toBe(paged);
+  await page.getByRole('heading', { name: 'Browse Media Content' }).click();
+  await page.keyboard.press('Home');
+  expect(await top()).toBe(0);
+  await page.keyboard.press('End');
+  expect(await top()).toBeGreaterThan(paged);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});

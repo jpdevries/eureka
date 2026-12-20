@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Three cell types. `datetime` is an instant shown in the column's IANA `timeZone` with the zone's short name, as
