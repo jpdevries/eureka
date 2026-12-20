@@ -1,5 +1,15 @@
 # @markuptips/eureka-server
 
+## 3.0.0-alpha.28
+
+### Patch Changes
+
+- Updated dependencies [[`d181e80`](https://github.com/markuptips/eureka/commit/d181e809edbe4de0095da47f2396021f3522a9f1), [`d181e80`](https://github.com/markuptips/eureka/commit/d181e809edbe4de0095da47f2396021f3522a9f1)]:
+  - @markuptips/eureka-core@3.0.0-alpha.28
+  - @markuptips/eureka-html@3.0.0-alpha.28
+  - @markuptips/eureka-css@3.0.0-alpha.28
+  - @markuptips/eureka@3.0.0-alpha.28
+
 ## 3.0.0-alpha.27
 
 ### Patch Changes
