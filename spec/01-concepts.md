@@ -107,7 +107,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `callbacks.close()` | optional | Cancel button |
 | `handlers.createFile(sourceId, cd)` | optional | Returns `{href, target, onClick?}` for a "Create File" affordance |
 | `actions` | `[]` | Host-defined actions on rows and the choose bar (CON-12a); Level 1+ only |
-| `cards` | `{}` | PROPOSED, not built: host-defined cards, a map from an entry's `card` name to a custom element tag (CON-12b); Level 1+ only |
+| `cards` | `{}` | Host-defined cards: a map from an entry's `card` name to the tag of a custom element the host defines (CON-12b); Level 1+ only |
 | `api` | REST client | Optional adapter replacing the REST calls (07 §7); supersedes v2 "decorated actions" |
 
 - **CON-04** A source MAY declare `capabilities` (`upload`,
@@ -179,7 +179,7 @@ defaults live in `schema/config.json`; the table is the human index.
   action: activating one needs script on the host page anyway, and a
   form post would need a server-side registry this spec does not
   define (03).
-- **CON-12b (proposed, not built) Host-defined cards (Level 1+ only).**
+- **CON-12b Host-defined cards (Level 1+ only).**
   A tile shows a picture of its entry (02 HTML-66). A picture cannot be
   turned over, cannot take the page's fonts and colours, and its words
   can be neither selected nor read except through `alt`. A card is the
@@ -194,8 +194,10 @@ defaults live in `schema/config.json`; the table is the human index.
     can carry it) or the element's `cards` property, which wins and
     takes effect on the next render without restarting the instance
     (as `actions` does, CON-12a). A name that does not match
-    `^[A-Za-z][A-Za-z0-9.-]*$` or a tag that is not a valid custom
-    element name is dropped with a console warning, never thrown.
+    `^[A-Za-z][A-Za-z0-9.-]*$` or a tag that is not a custom element
+    name in ASCII (`^[a-z][a-z0-9._]*-[a-z0-9._-]*$`, and none of the
+    hyphenated names HTML reserves) is dropped with a console warning,
+    never thrown.
   - Eureka puts the element in the tile, hands it the entry and
     otherwise leaves it alone (02 HTML-66i, 07 STATE-50b).
   An entry whose `card` is absent or not in the map shows its picture,

@@ -96,6 +96,7 @@ describe('an AT Protocol repository as a read-only media source over a fake PDS 
     expect(self).toMatchObject({
       path: `${PROFILE}/self.json`, directory: PROFILE, filename: 'self.json', absoluteURL: `/sources/at/${PROFILE}/self.json`, absolutePreviewURL: `/sources/at/__thumb/${PROFILE}/self.json?v=${(self as { atproto: { cid: string } }).atproto.cid.slice(-16)}`, // versioned by the record's cid (MS-04d)
       editedOn: Date.parse('2023-12-01T00:00:00Z'), createdOn: Date.parse('2023-12-01T00:00:00Z'), fileSize: Buffer.byteLength(json), title: 'Alice',
+      card: PROFILE, // 11 MS-04f: a record names its collection, so a host can draw the lexicon as a card
       atproto: { did: pds.did, uri: profileUri, collection: PROFILE, rkey: 'self' }
     });
     expect(self.atproto.cid).toMatch(/^bafyrei/);
@@ -143,6 +144,7 @@ describe('an AT Protocol repository as a read-only media source over a fake PDS 
       path: `blobs/${CID.png}.png`, directory: 'blobs', absoluteURL: `/sources/at/blobs/${CID.png}.png`, absolutePreviewURL: `/sources/at/blobs/${CID.png}.png`,
       fileSize: 3, dimensions: [4, 3], alt: 'A turtle on a log', editedOn: T1, createdOn: T1, atproto: { did: pds.did, cid: CID.png, mimeType: 'image/png', refs: [firstUri] }
     });
+    expect(find(blobs.body, `${CID.avatar}.jpg`)).not.toHaveProperty('card'); // a blob is a file, not a record
     expect(find(blobs.body, `${CID.avatar}.jpg`)).toMatchObject({ fileSize: 6, editedOn: Date.parse('2023-12-01T00:00:00Z'), atproto: { mimeType: 'image/jpeg', refs: [profileUri] } });
     expect(find(blobs.body, `${CID.avatar}.jpg`).dimensions).toBeUndefined();
     expect(find(blobs.body, `${CID.mp4}.mp4`)).toMatchObject({ dimensions: [16, 9], atproto: { mimeType: 'video/mp4' } });

@@ -469,23 +469,28 @@ DOM order is the reading order and the tab order.
   rest); whether a chosen `embed` item hands `eureka-choose` the watch
   URL or the embed URL (both, on the entry); and the keyboard model
   inside the frame, which the provider owns.
-- **HTML-66i (proposed, not built) Cards.** In thumb, grid and masonry
+- **HTML-66i Cards.** In thumb, grid and masonry
   modes, at Level 1+, the media cell of an entry whose `card` the host
   mapped (01 CON-12b) holds the host's element around the picture the
   cell would have held:
   `<{tag} class="eureka__card" data-card="{card}" data-path="{path}"
   style="--eureka-media-ratio: {w} / {h}">{the picture of HTML-66 to
-  HTML-66e}</{tag}>`. Table and list keep the picture alone: their rows
-  are too small for a card.
+  HTML-66e}</{tag}>` (no `style` when the entry has no `dimensions`).
+  Table and list keep the picture alone: their rows are too small for
+  a card.
   - The picture is the fallback. Until the tag is defined, and for good
-    when the host's script never arrives, an undefined element is an
-    inline box around the picture and the tile looks as it does without
-    a card. Once defined, the picture is the element's to use (slotted
-    as the card's face, moved, or removed).
+    when the host's script never arrives, the picture fills the
+    element's box (`.eureka__card:not(:defined)`) and the tile looks as
+    it does without a card. Once defined, the picture is the element's
+    to use (slotted as a face of the card, moved, or removed).
   - Eureka writes the tag, the four attributes above and the first
     children, once. After that the subtree and every other attribute
     are the host's: a redraw neither removes what the card added nor
-    restores what it took out (07 STATE-50b).
+    restores what it took out (07 STATE-50b). It keeps only its own in
+    step: the class, `data-card`, `data-path` and the ratio. One
+    consequence: a text file with no preview from the API keeps its
+    icon inside a card, since the worker-drawn thumbnail of HTML-66c
+    would arrive as a change to the children.
   - The box is the picture's. `.eureka__card` is `display: block`, as
     wide as the tile, with `aspect-ratio: var(--eureka-media-ratio)`
     from the entry's `dimensions` (4 / 5 when unknown) and
@@ -497,21 +502,32 @@ DOM order is the reading order and the tab order.
     ending with `alt`, which says in a sentence what the card shows)
     and its place in the roving tabindex (HTML-63) are those of any
     row; click, double-click, the context menu and the keys do what
-    they do on a picture. A card MUST NOT stop the propagation of
-    those events.
+    they do on a picture: a click on a card focuses its row (and
+    selects it in single mode), a double-click chooses it. A card MUST
+    NOT stop the propagation of those events.
   - A card adds no tab stop: nothing inside it is in the tab order.
     With forty cards on screen, one focusable control each is forty
     stops before the next region. What a card can do is a host action
     (HTML-68a), reached from the path bar's toolbar, the row menu and
-    its shortcut; the action finds the card with `cardFor(path)` (07
-    STATE-52a). A card MAY also answer a click on itself (turn over),
-    provided the same is offered as an action.
+    its shortcut. Nothing new is needed to know which card: a row
+    action's `entries` are the row's entry, and its shortcut acts on
+    the focused row (07 STATE-50a), so `run` has the path and finds the
+    card with `cardFor(path)` (07 STATE-52a). A card MAY also answer a
+    click on itself, provided the same is offered as an action, but
+    SHOULD NOT: the click still focuses the row, and a double-click
+    reaches the card as two clicks before it chooses, so a card that
+    turns on a click turns twice and is chosen showing the face it
+    started on.
   - The card's text is real text: selectable, found by find in page,
     translated by the browser, and read by a screen reader moving
-    through the cell. A face that is turned away is hidden from
-    everyone (`visibility: hidden` or `hidden`), not only from sight.
-    Movement between faces is under `prefers-reduced-motion:
-    no-preference` only.
+    through the cell. Hiding the face that is turned away is the
+    card's job, and it hides it from everyone (`visibility: hidden` or
+    `hidden`), not only from sight. So is saying a thing once: the
+    row's description already ends with `alt` and the fallback picture
+    carries it too, so a card that draws the same words as text SHOULD
+    remove the picture or empty its `alt` once it has drawn; Eureka
+    does not put either back. Movement between faces is under
+    `prefers-reduced-motion: no-preference` only.
   - The colours and fonts are the host's: the element is in the host's
     page and inherits its custom properties and Eureka's (08), through
     a shadow root too. It MUST hold its contrast in both colour schemes
@@ -521,7 +537,8 @@ DOM order is the reading order and the tab order.
   written by anyone, so the entry stays data and the host escapes what
   it draws); a template language in the configuration; cards in table
   and list; a card for a folder; and a server-rendered card (see the
-  open questions). Open questions: whether the map's value should also
+  open questions). Open questions, each built the plain way for now
+  (all three tile modes, no wrapper at Level 0, double-click chooses): whether the map's value should also
   take `{ tag, modes }` so a host can keep thumb mode on pictures;
   whether the Level 0 page should wrap the picture in the tag when the
   server is given the same map, so a host that renders a card's light
@@ -814,6 +831,7 @@ Informative mapping used by the stylesheet. Hosts MAY style these.
 | `.eureka__th-media`, `.eureka__th-filename`, `.eureka__th-actions`, `.eureka__th-dimensions`, `.eureka__th-file-size`, `.eureka__th-edited-on`, `.eureka__choose` (th and td) | header cells |
 | `.eureka__td-media`, `.eureka__td-filename`, `.eureka__context-row`, `.eureka__dimensions`, `.eureka__file-size`, `.eureka__edited-on` | row cells |
 | `.eureka__media-skeleton`, `.eureka__media-skeleton__name` | an undecodable image's tile and its name (HTML-66e) |
+| `.eureka__card` | the host's card element in a tile (HTML-66i) |
 | `.eureka__pages` | the page count after the dimensions of a multi-page original (11 MS-76) |
 | `.eureka__loaded` | an image that has painted; the element sets it (04 LAY-51) |
 | `.eureka__media-link`, `.eureka__media-link__host`, `.eureka__media-favicon`, `.eureka__media-embed` | a web link's row: the link, its host, its favicon, its inline preview (HTML-66f, planned) |

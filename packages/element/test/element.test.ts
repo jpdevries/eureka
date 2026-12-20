@@ -5,7 +5,7 @@ import { define, type EurekaBrowser } from '../src/index.js';
 
 const entries = [
   { directory: '/', path: 'a.svg', filename: 'a.svg', absoluteURL: '/s/a.svg', editedOn: 1700000000000, fileSize: 1234, dimensions: [10, 20] },
-  { directory: '/', path: 'notes.txt', filename: 'notes.txt', absoluteURL: '/s/notes.txt', editedOn: 1700000100000, fileSize: 56 }
+  { directory: '/', path: 'notes.txt', filename: 'notes.txt', absoluteURL: '/s/notes.txt', editedOn: 1700000100000, fileSize: 56, card: 'note', words: ['one', 'two'] }
 ];
 const respond = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 beforeAll(() => {
@@ -191,5 +191,63 @@ describe('host actions (01 CON-12a, 07 STATE-50a, 05 KEY-A1a)', () => {
     document.body.append(el);
     await until(() => el.querySelectorAll('tr[data-path]').length === 2);
     expect(el.querySelectorAll('button[data-host-action="reveal"]').length).toBe(2);
+  });
+});
+
+describe('host-defined cards (01 CON-12b, 02 HTML-66i, 07 STATE-50b, STATE-52a)', () => {
+  it('puts the host\'s element in the tile, hands it the entry once the tag is defined, and leaves what it draws alone', async () => {
+    const el = mount();
+    el.cards = { note: 'note-card-a' };
+    await until(() => el.querySelectorAll('tr[data-path]').length === 2);
+    expect(el.querySelector('.eureka__card')).toBeNull(); // table mode keeps the picture
+    expect(el.cardFor('notes.txt')).toBeNull();
+    el.setView('grid');
+    await until(() => !!el.querySelector('note-card-a.eureka__card'));
+    const card = el.cardFor('notes.txt') as HTMLElement & { entry?: { path: string; words?: string[] } };
+    expect(card.dataset.card).toBe('note');
+    expect(card.parentElement!.classList.contains('eureka__td-media')).toBe(true);
+    expect(card.firstElementChild).not.toBeNull(); // the picture (here the file placeholder) is the fallback
+    expect(el.cardFor('a.svg')).toBeNull(); // names no card
+    expect(Object.prototype.hasOwnProperty.call(card, 'entry')).toBe(false); // nothing is set before the tag is defined
+
+    const handed: Array<{ path: string; words?: string[] }> = [];
+    class NoteCard extends HTMLElement {
+      #entry: { path: string; words?: string[] } | undefined;
+      get entry() { return this.#entry; }
+      set entry(v) { this.#entry = v; if (v) handed.push(v); this.innerHTML = `<p class="words">${(v?.words ?? []).join(', ')}</p>`; this.setAttribute('face', 'front'); }
+    }
+    customElements.define('note-card-a', NoteCard);
+    await until(() => handed.length === 1);
+    expect(handed[0]).toMatchObject({ path: 'notes.txt', words: ['one', 'two'] }); // extra fields reach the card
+
+    // a redraw (focus moves, the row's markup changes) keeps the card's node, its children and its own attribute
+    const row = el.querySelector<HTMLElement>('tr[data-path="notes.txt"]')!;
+    row.focus();
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(el.cardFor('notes.txt')).toBe(card);
+    expect(card.querySelector('.words')!.textContent).toBe('one, two');
+    expect(card.getAttribute('face')).toBe('front');
+    expect(handed).toHaveLength(1); // the same entry object is not handed twice
+
+    await el.refresh(); // a different object for the same path
+    await until(() => handed.length === 2);
+    expect(el.cardFor('notes.txt')).toBe(card);
+
+    el.cards = {}; // no mapping: the picture comes back
+    await until(() => !el.querySelector('.eureka__card'));
+    expect(el.querySelector('tr[data-path="notes.txt"] .eureka__td-media')!.firstElementChild).not.toBeNull();
+  });
+
+  it('reads cards from the configuration, drops a bad pair with a warning, and the property wins', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const el = mount();
+    el.config = { cards: { note: 'note-card-b', bad: 'div' }, mode: 'grid' };
+    await until(() => !!el.querySelector('note-card-b.eureka__card'));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/card "bad" needs the tag of a custom element/));
+    el.cards = { note: 'note-card-c' };
+    await until(() => !!el.querySelector('note-card-c.eureka__card'));
+    expect(el.querySelector('note-card-b')).toBeNull(); // another tag applies: the element is replaced
+    warn.mockRestore();
   });
 });

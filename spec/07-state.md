@@ -203,7 +203,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   §4 is dispatched, the selection and focus stay where they were, and
   a row menu that offered the action closes and returns focus to the row
   (02 HTML-71). Feedback (a toast, a status message) is the host's.
-- **STATE-50b (proposed, not built) Handing a card its entry.** For a
+- **STATE-50b Handing a card its entry.** For a
   card element (02 HTML-66i) the element sets the JavaScript property
   `entry` to the row's entry object as the API returned it, extra
   fields included (the object `eureka-choose` would hand over), once
@@ -213,12 +213,17 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   object for the same path, and at no other time. There is no attribute
   form and no event: the card is a child of the row, and its own
   `connectedCallback` and `disconnectedCallback` are the lifecycle. A
-  windowed listing (10 PERF-12a) connects a card when its row enters
-  the window and disconnects it when the row leaves, so what a card
-  wants remembered across that (which face is up) it keeps itself,
-  keyed by `data-path`. When the entry's `card` or the host's map
-  changes so that another tag, or none, applies, the element is
-  replaced. A card that throws is the host's failure: it is not caught,
+  One element has one entry for its whole life: `entry` is never set
+  to the entry of another path, and a card whose row comes to stand
+  for another path (the same filename in the next folder) is replaced
+  by a new element. A windowed listing (10 PERF-12a) does not reuse
+  cards either: a row that leaves the window takes its card out of the
+  document (`disconnectedCallback`), and when it returns it has a new
+  element with the picture inside, handed the entry afresh. So a card
+  that was turned over comes back as it started unless the host keeps
+  that by path (`data-path`, or `entry.path`). When the entry's `card`
+  or the host's map changes so that another tag, or none, applies, the
+  element is replaced. A card that throws is the host's failure: it is not caught,
   and the tile keeps whatever the card had drawn.
 - **STATE-51** The REST client is an interface with one method per
   operation (`listSources`, `listTree`, `listDirectory`, `upload`,
@@ -261,7 +266,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
   `refresh()` (in place, STATE-22), `choose()`, and a read-only `state`
   getter.
-- **STATE-52a (proposed, not built)** `cardFor(path)` returns the card
+- **STATE-52a** `cardFor(path)` returns the card
   element (02 HTML-66i) of the entry at `path` in the current listing,
   or `null` when the entry has no card, the mode shows none, or a
   windowed listing has not rendered its row. A host action's `run`

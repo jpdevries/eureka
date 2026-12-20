@@ -4,7 +4,7 @@
 // re-renders the instance markup from state through a keyed morph, so focus,
 // scroll position and media playback survive updates.
 import {
-  ancestors, basename, buildDisplayRecord, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
+  ancestors, basename, buildDisplayRecord, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeCards, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
   type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@markuptips/eureka-core';
 import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@markuptips/eureka-html';
@@ -39,6 +39,9 @@ export class EurekaBrowser extends HTMLElement {
   #userConfig: PartialConfig | undefined;
   #actionsProperty: HostAction[] | undefined; // the `actions` property, which wins over config.actions (01 CON-12a)
   #hostActions: HostAction[] = []; // validated host actions the instance renders and binds
+  #cardsProperty: Record<string, string> | undefined; // the `cards` property, which wins over config.cards (01 CON-12b)
+  #cards: Record<string, string> = {}; // validated: card name → custom element tag
+  #cardEntries = new WeakMap<Element, Entry>(); // the entry each card element was last handed (07 STATE-50b)
   #warned = new Set<string>();
   #config!: Config;
   #store!: Store;
@@ -105,6 +108,11 @@ export class EurekaBrowser extends HTMLElement {
       delete (this as unknown as { actions?: HostAction[] }).actions;
       this.#actionsProperty = v;
     }
+    if (Object.prototype.hasOwnProperty.call(this, 'cards')) {
+      const v = (this as unknown as { cards: Record<string, string> }).cards;
+      delete (this as unknown as { cards?: Record<string, string> }).cards;
+      this.#cardsProperty = v;
+    }
   }
 
   // ---- host API (07 STATE-52) ------------------------------------------------------
@@ -113,6 +121,14 @@ export class EurekaBrowser extends HTMLElement {
   /** Host-defined actions (01 CON-12a). Setting them re-renders and re-binds their shortcuts without restarting the instance. */
   get actions(): HostAction[] | undefined { return this.#actionsProperty; }
   set actions(v: HostAction[] | undefined) { this.#actionsProperty = v; if (this.#started) { this.#applyActions(); this.#render(); } }
+  /** Host-defined cards (01 CON-12b): an entry's `card` name → the tag of a custom element the host defines. Setting them re-renders without restarting the instance. */
+  get cards(): Record<string, string> | undefined { return this.#cardsProperty; }
+  set cards(v: Record<string, string> | undefined) { this.#cardsProperty = v; if (this.#started) { this.#applyCards(); this.#render(); } }
+  /** The card element of the entry at `path` in the current listing, or null: no card, a mode that shows none, or a row a windowed listing has not rendered (07 STATE-52a). */
+  cardFor(path: string): HTMLElement | null {
+    for (const el of this.querySelectorAll<HTMLElement>('.eureka__td-media > .eureka__card')) if (el.dataset.path === path) return el;
+    return null;
+  }
   /** Read-only snapshot of the store. */
   get state(): State | undefined { return this.#store?.getState(); }
   get store(): Store | undefined { return this.#store; }
@@ -184,6 +200,7 @@ export class EurekaBrowser extends HTMLElement {
     const embedded = this.#readEmbeddedCatalog(prefix, locale); // the server's catalog for its locale (09 I18N-12)
     this.#t = createTranslator(locale, embedded ?? {});
     this.#applyActions();
+    this.#applyCards();
 
     // A default server location yields to the visitor's persisted one; a requested location (POST navigate, ?path=) wins (07 STATE-40).
     let init: NonNullable<Parameters<typeof initialState>[0]['hydrated']> | undefined;
@@ -240,6 +257,32 @@ export class EurekaBrowser extends HTMLElement {
     for (const w of [...warnings, ...keyWarnings]) if (!this.#warned.has(w)) { this.#warned.add(w); console.warn(w); }
     this.#hostActions = actions;
     this.#keymap = createKeymap({ ...overrides, extra: bindings });
+  }
+
+  /** Validate the host's cards (01 CON-12b); warn once per problem. */
+  #applyCards(): void {
+    const { cards, warnings } = normalizeCards(this.#cardsProperty ?? this.#config.cards);
+    for (const w of warnings) if (!this.#warned.has(w)) { this.#warned.add(w); console.warn(w); }
+    this.#cards = cards;
+  }
+
+  /**
+   * Hand each card element its entry (07 STATE-50b): once its tag is defined, so the assignment reaches the class's
+   * setter, and again only when a refresh brought a different object for the same path.
+   */
+  #handCards(state: State): void {
+    const cards = this.querySelectorAll<HTMLElement>('.eureka__td-media > .eureka__card');
+    if (!cards.length) return;
+    const byPath = new Map<string, Entry>();
+    for (const e of state.listing.entries) byPath.set(e.path, e);
+    for (const el of cards) {
+      const entry = byPath.get(el.dataset.path ?? '');
+      if (!entry || this.#cardEntries.get(el) === entry) continue;
+      this.#cardEntries.set(el, entry);
+      const tag = el.localName;
+      const hand = () => { if (this.#cardEntries.get(el) === entry) (el as HTMLElement & { entry?: Entry }).entry = entry; };
+      if (customElements.get(tag)) hand(); else void customElements.whenDefined(tag).then(hand);
+    }
   }
 
   /**
@@ -311,10 +354,11 @@ export class EurekaBrowser extends HTMLElement {
     const state = this.#store.getState();
     const next = new Map<string, string>();
     const listingWindow = this.#planWindow(state);
-    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
+    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, cards: this.#cards, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
     this.#rowMarkup = next;
+    this.#handCards(state);
     this.#afterRender(state);
   }
 

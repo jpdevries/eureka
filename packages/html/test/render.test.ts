@@ -633,3 +633,35 @@ describe('display name and text alternative (02 HTML-64, HTML-66c, HTML-67a)', (
     expect(out).toContain('aria-label="Actions for 3kabc.json"');
   });
 });
+
+describe('host-defined cards (01 CON-12b, 02 HTML-66i)', () => {
+  const recipe = { filename: '3kabc.json', directory: 'assets/img', path: 'assets/img/3k"abc.json', absoluteURL: '/x/3kabc.json', absolutePreviewURL: '/sources/x/__thumb/assets/img/3kabc.json?v=1', editedOn: t0, fileSize: 2048, dimensions: [360, 480] as [number, number], title: 'One Pan Mexican Quinoa', alt: 'A recipe card.', card: 'exchange.recipe.recipe' };
+  const photo = { ...file('assets/img', 'schildpad.jpg', 37888, [336, 125], 1), card: 'photo' };
+  const page: PageInput = { ...input, entries: [recipe, photo, file('assets/img', 'plain.txt', 10)] };
+  const render = (mode: string, cards: Record<string, string> | undefined, level: 0 | 1 = 1) => {
+    const ctx = contextFromPage(page, level);
+    ctx.state = reduce(ctx.state, { type: 'view/setMode', mode } as Parameters<typeof reduce>[1]);
+    if (cards) ctx.cards = cards;
+    return instance(ctx).value;
+  };
+  const cards = { 'exchange.recipe.recipe': 'recipe-card' };
+  it('in thumb, grid and masonry a mapped entry\'s picture sits inside the host\'s element, with its name, path and proportions', () => {
+    for (const mode of ['thumb', 'grid', 'masonry']) {
+      const out = render(mode, cards);
+      expect(out).toContain('<recipe-card class="eureka__card" data-card="exchange.recipe.recipe" data-path="assets/img/3k&quot;abc.json" style="--eureka-media-ratio: 360 / 480"><img class="eureka__media-text" src="/sources/x/__thumb/assets/img/3kabc.json?v=1" alt="A recipe card." loading="lazy" decoding="async" width="320" height="400"></recipe-card>');
+      expect(out.match(/eureka__card/g)).toHaveLength(1); // the photo's card is not mapped and plain.txt names none
+      expect(out).toMatch(/aria-label="One Pan Mexican Quinoa displays at 360x480[^"]*\. A recipe card\."/); // the row is described as before
+    }
+  });
+  it('table and list keep the picture alone, as does Level 0 and an instance with no map', () => {
+    for (const out of [render('table', cards), render('list', cards), render('grid', undefined), render('grid', cards, 0)]) expect(out).not.toContain('eureka__card');
+  });
+  it('a card without dimensions sets no ratio (the stylesheet falls back to 4 / 5)', () => {
+    expect(render('grid', { photo: 'photo-card' })).toContain('<photo-card class="eureka__card" data-card="photo" data-path="assets/img/schildpad.jpg" style="--eureka-media-ratio: 336 / 125"><img src=');
+    const { dimensions: _d, ...bare } = recipe;
+    const ctx = contextFromPage({ ...input, entries: [bare] }, 1);
+    ctx.state = reduce(ctx.state, { type: 'view/setMode', mode: 'grid' } as Parameters<typeof reduce>[1]);
+    ctx.cards = cards;
+    expect(instance(ctx).value).toContain('<recipe-card class="eureka__card" data-card="exchange.recipe.recipe" data-path="assets/img/3k&quot;abc.json"><img');
+  });
+});

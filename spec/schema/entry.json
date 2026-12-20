@@ -189,7 +189,7 @@
       "type": "string",
       "pattern": "^[A-Za-z][A-Za-z0-9.-]*$",
       "maxLength": 317,
-      "description": "PROPOSED (11 MS-04f, 01 CON-12b), not implemented: the name of the kind of thing this entry is, which a host maps to a custom element that draws it as a card in place of the picture. Data, never markup. The AT Protocol source would set it to the record's collection NSID. No driver sets it yet."
+      "description": "The name of the kind of thing this entry is (11 MS-04f), which a host maps to a custom element that draws it as a card in place of the picture (01 CON-12b). Data, never markup. The AT Protocol source sets it to the record's collection NSID."
     },
     "embed": {
       "type": "object",

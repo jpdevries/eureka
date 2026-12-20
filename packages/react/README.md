@@ -45,6 +45,9 @@ component in an element with `class="eureka-root"` that gives it a height.
   the rows and the choose bar (spec 01 CON-12a, 07 STATE-50a). `actions` is
   set as the element's property, so a new array re-renders without a
   restart; `event.preventDefault()` in `onAction` skips the action's `run`.
+- **`cards`**: host-defined cards (spec 01 CON-12b): an entry's `card`
+  name to the tag of a custom element you define, set as the element's
+  property. Keep the object stable between renders.
 - **`markup`**: a server-rendered Level 0 form (the string
   `renderLevel0()` of `@markuptips/eureka-html` returns) to enhance, rendered through
   `dangerouslySetInnerHTML` so it hydrates. Keep it referentially stable:

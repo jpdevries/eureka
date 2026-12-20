@@ -171,6 +171,7 @@ export function createAtprotoSource(opts: AtprotoSourceOptions): MediaSource {
     return {
       directory: collection, path: rel, filename, absoluteURL: urlFor(rel), absolutePreviewURL: `${urlPrefix}/__thumb/${encodePathForURL(rel)}?v=${n.cid.slice(-16)}`, // the record's content id is its version (11 MS-04d)
       editedOn: n.time, fileSize: n.json.length, ...(n.time ? { createdOn: n.time } : {}), ...(title ? { title } : {}),
+      card: collection, // 11 MS-04f: a host draws a lexicon by naming it
       atproto: { did, cid: n.cid, uri: n.uri, collection, rkey: n.rkey }
     };
   }
