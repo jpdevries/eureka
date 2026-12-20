@@ -38,7 +38,7 @@ export function iconForExtension(ext: string): string {
     case '.txt': case '.rtf': case '.md': return 'file-text-o';
     case '.js': case '.mjs': case '.ts': case '.json': case '.html': case '.htm': case '.css': case '.scss': case '.xml': case '.yaml': case '.yml': return 'file-code-o';
     case '.mp3': case '.wav': case '.ogg': case '.flac': case '.m4a': case '.aac': return 'file-audio-o';
-    case '.webm': case '.wbm': case '.mp4': case '.mov': case '.ogv': case '.m4v': return 'file-video-o';
+    case '.webm': case '.wbm': case '.mp4': case '.mov': case '.ogv': case '.m4v': case '.youtube': return 'file-video-o'; // `.youtube`: a hosted video the source lists as a pseudo-file (11 MS-59)
     default: return 'file-o';
   }
 }

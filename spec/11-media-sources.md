@@ -406,6 +406,90 @@ and what a listing gives for free.
 Dropbox is the cheaper of the two (path-based, free dimensions, Range on
 download); Box is Drive's model with unique names. Neither is scheduled.
 
+### 4.2 YouTube channel (`createYouTubeSource`)
+
+A read-only catalogue rather than a drive: nothing in it has bytes of
+its own, as a Drive-native document has none (MS-52). The host that
+wants it is a picker for videos hosted elsewhere (a recipe's video, a
+channel's how-tos), where the choice is a URL and a title and the host
+renders the player itself. The driver speaks the YouTube Data API v3
+over `fetch` with an API key, no client library; the key is sent to
+`googleapis.com` only and never reaches the page.
+
+- **MS-57 Model.** `createYouTubeSource({ channelId, apiKey })` takes a
+  channel id (`UC…`) or a handle (`@name`, resolved through
+  `channels.list?forHandle=`). The root lists the channel's uploads
+  (its `relatedPlaylists.uploads` playlist) and its public playlists as
+  folders, one level deep: a playlist holds videos and no folders, so
+  the tree is the playlists with `children: []` and `listTree` of a
+  playlist is `[]`. Every video is a pseudo-file named
+  `{title}.youtube` (`extension` changes it): the title sanitised as a
+  filename, `/` shown as U+2215 as in Drive (MS-50), duplicates within
+  a directory suffixed ` (2)`, ` (3)` in listing order (MS-40). Private
+  and deleted videos appear in a playlist's items without details and
+  are not listed. `absoluteURL` is the watch page
+  (`https://www.youtube.com/watch?v={id}`), `fileSize` is 0,
+  `editedOn` and `createdOn` are the publish time. Every capability is
+  `false` (MS-09) and the handler refuses mutations before the driver
+  is asked; `open` serves the video as an Internet shortcut
+  (`[InternetShortcut]` `URL=`, the format of MS-84) and `zip` writes
+  one `{title}.url` per chosen video, stored uncompressed. Pictures:
+  `absolutePreviewURL` points at the preview route and `preview(p, {
+  width, format })` proxies the thumbnail from `i.ytimg.com`, choosing
+  the smallest of the 16:9 sizes YouTube publishes for the video
+  (`medium` 320×180, `maxres` 1280×720 when it exists) that is at least
+  `width` wide, else the largest; `high` and `standard` letterbox a 4:3
+  frame and are never offered. `renditions` lists those same sizes
+  with `width`, `height` and `type: image/jpeg`, and `dimensions` is
+  the largest of them, so the row reserves a 16:9 box (04 LAY-51).
+  `f=webp` fetches the `vi_webp` variant and falls back to the JPEG
+  when YouTube has none at that size; the ETag is
+  `"yt-{videoId}-{size}-{format}"`, since a video's picture changes
+  only when the video is replaced. A video YouTube has not pictured (a
+  live stream that has not started) lists without a preview and shows
+  the icon; `.youtube` maps to the video glyph.
+- **MS-58 Quota, paging and cache.** Every `list` call costs one unit of
+  the project's daily quota (10 000 by default) whatever the page size,
+  so the driver always asks for 50. A cold root listing costs
+  `channels.list` (1) + `playlists.list` (1 per 50 playlists) +
+  `playlistItems.list` (1 per 50 videos) + `videos.list` (1 per 50
+  video ids): a channel of 2 000 uploads is about 82 units, a playlist of
+  30 videos 2 units. Pages follow `nextPageToken` in sequence (the token
+  chain allows nothing else) up to `maxVideos` (default 5 000) per
+  directory, after which the rest of a longer playlist is not shown;
+  the `videos.list` batches of 50 go four at a time. Video details are
+  cached by id across directories, and a miss (a private or deleted id)
+  is cached too, so listing a playlist whose videos the root already
+  listed costs its `playlistItems` pages alone. Listings, the playlist
+  set and the channel are reused for `cacheTtl` (default fifteen
+  minutes; the Drive driver's thirty seconds would spend the day's
+  quota on a busy picker, and a channel changes rarely); with no
+  mutations there is nothing to invalidate but time. Within the TTL a
+  listing costs nothing, and an exhausted quota (`quotaExceeded`,
+  `rateLimitExceeded`, 429) surfaces as 503, so the client says the
+  source is unavailable rather than that the credentials are refused;
+  `keyInvalid` and 401/403 are 403, an unknown channel 404 (MS-08).
+  Thumbnails come from `i.ytimg.com` without the key and cost no quota.
+- **MS-59 What the entry carries.** Beyond the common fields, every
+  `.youtube` entry has `title` (the video's title as YouTube has it,
+  before any filename sanitising), `duration` in seconds from the ISO
+  8601 `contentDetails.duration` (0 for a live stream with no end; the
+  field MS-80 names for posters), and a `youtube` object: `videoId`,
+  `channelId`, `channelTitle`, `playlistId` when listed through a
+  playlist, `captions` (the uploader provided caption tracks; automatic
+  ones do not count), `embeddable` (the uploader allows playback off
+  youtube.com, which a host that embeds checks) and `embedUrl`, the
+  privacy-enhanced player page
+  (`https://www.youtube-nocookie.com/embed/{id}`) for a host's own
+  `<iframe>`, which sets no cookies until the viewer plays. The entry
+  schema allows additional properties, so the fields travel through the
+  API, the worker and `eureka-choose` unchanged; a host reads them from
+  the chosen items. Nothing in the row reads them yet: the row shows the
+  picture and the name, Expand opens the watch page in its own browsing
+  context, and a player appears only where a host puts one. A row that
+  plays the video in place after an explicit activation is the `embed`
+  media kind proposed in 02 (HTML-66h), not built.
+
 ## 5. WebDAV (`createWebDavSource`)
 
 One driver for every server that speaks RFC 4918: Nextcloud and ownCloud,
@@ -671,3 +755,8 @@ with spec, fixtures and a demo check; the rest follow.
   the 30 s cache and mutations are the only refresh.
 - Google Cloud Storage lacks `DeleteObjects`: fall back per key when the
   provider answers 400/501.
+- The `embed` media kind (02 HTML-66h, proposed): a row for hosted video
+  that plays in place after activation, with a PeerTube driver beside
+  the YouTube one (§4.2) to prove the kind is not YouTube-shaped. Until
+  then a hosted video is a `.youtube` pseudo-file whose picture is the
+  row and whose player is the host's.

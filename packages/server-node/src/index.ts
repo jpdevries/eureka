@@ -18,3 +18,5 @@ export { createMagickThumbnailer, readableCoders, MAGICK_EXTENSIONS, type Magick
 export { composeThumbnailers } from './thumbs/thumbnailer.js';
 export { createNamedThumbnailer, THUMBNAILER_NAMES, type ThumbnailerName } from './thumbs/named.js';
 export { transferItem, renameItem } from './transfer.js';
+export { createYouTubeSource, type YouTubeSourceOptions, type YouTubeEntry, type YouTubeEntryDetails } from './youtube-source.js';
+export { YouTubeClient, YouTubeError, parseDuration, type YouTubeClientOptions, type YouTubeVideo, type YouTubePlaylist, type YouTubeChannel, type ThumbnailSet } from './youtube/client.js';

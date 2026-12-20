@@ -86,6 +86,13 @@ await startServer({
   `--webdav-read-only`, credentials from `WEBDAV_USERNAME` +
   `WEBDAV_PASSWORD` (an app password) or `WEBDAV_TOKEN`. Tested against
   `test/fake-webdav.ts`.
+- `createYouTubeSource({ channelId, apiKey })` lists a YouTube channel read-only through the Data API v3 (spec 11
+  §4.2): its playlists as folders, its uploads at the root, each video a `.youtube` pseudo-file whose `absoluteURL` is
+  the watch page, with `title`, `duration` and a `youtube` object (`videoId`, `captions`, `embeddable`, `embedUrl`)
+  for a host that renders its own player. Thumbnails come from `i.ytimg.com` through the preview route with 16:9
+  renditions for `srcset`; the key stays on the server. One quota unit per 50 videos, listings cached fifteen
+  minutes. CLI: `--youtube-channel <UC…|@handle>` with `YOUTUBE_API_KEY`, `--youtube-name`, `--youtube-no-playlists`.
+  Tested against `test/fake-youtube.ts`.
 - All four sources take `accept: ['.csv', 'text/csv']` (extensions, types or families such as `image/*`) to take
   only those files on upload (11 MS-09a): it is listed with the source, written to the upload input's `accept` so
   the picker offers them, and enforced with 415 before anything of that request is stored. A Level 0 upload the
