@@ -1,5 +1,17 @@
 # @markuptips/eureka-server
 
+## 3.0.0-alpha.19
+
+### Patch Changes
+
+- [#220](https://github.com/jpdevries/eureka/pull/220) [`a361777`](https://github.com/jpdevries/eureka/commit/a361777dbfe0bf21862a9c6098cc173d22f14738) Thanks [@jpdevries](https://github.com/jpdevries)! - The packages are published under the `@markuptips` scope (`@markuptips/eureka`, `@markuptips/eureka-core`, `@markuptips/eureka-html`, `@markuptips/eureka-css`, `@markuptips/eureka-react`, `@markuptips/eureka-server`, `@markuptips/eureka-data-grid`), following the organisation's rename from mrktps. Nothing was published under `@mrktps`; imports, `package.json` dependencies and the install instructions change scope, nothing else.
+
+- Updated dependencies [[`a361777`](https://github.com/jpdevries/eureka/commit/a361777dbfe0bf21862a9c6098cc173d22f14738)]:
+  - @markuptips/eureka@3.0.0-alpha.19
+  - @markuptips/eureka-core@3.0.0-alpha.19
+  - @markuptips/eureka-html@3.0.0-alpha.19
+  - @markuptips/eureka-css@3.0.0-alpha.19
+
 ## 3.0.0-alpha.18
 
 ### Patch Changes
