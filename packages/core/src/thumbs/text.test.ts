@@ -3,7 +3,7 @@ import { isTextLike, languageFor, looksBinary, renderTextThumbnail, tokenizeLine
 
 describe('text thumbnails', () => {
   it('knows text-like files and their languages', () => {
-    expect(isTextLike('notes.txt')).toBe(true); expect(isTextLike('app.ts')).toBe(true); expect(isTextLike('photo.jpg')).toBe(false); expect(isTextLike('a.svg')).toBe(false);
+    expect(isTextLike('notes.txt')).toBe(true); expect(isTextLike('app.ts')).toBe(true); expect(isTextLike('photo.jpg')).toBe(false); expect(isTextLike('a.svg')).toBe(false); expect(isTextLike('dinner.cook')).toBe(true);
     expect(languageFor('x.mjs')).toBe('js'); expect(languageFor('README.md')).toBe('md'); expect(languageFor('weird.bin')).toBe('txt');
     expect(looksBinary(new Uint8Array([104, 105, 0, 1]))).toBe(true); expect(looksBinary(new TextEncoder().encode('plain text'))).toBe(false);
   });

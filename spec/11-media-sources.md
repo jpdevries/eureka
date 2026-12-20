@@ -490,6 +490,100 @@ over `fetch` with an API key, no client library; the key is sent to
   plays the video in place after an explicit activation is the `embed`
   media kind proposed in 02 (HTML-66h), not built.
 
+### 4.3 AT Protocol repository (`createAtprotoSource`)
+
+One repository on the AT Protocol network (a Bluesky account, or any
+account on any PDS) as a read-only source. The repo's own structure is
+the folder model: a collection is a folder of records, and the blobs
+the records carry sit under `blobs/`. Everything the driver reads is
+public, so there is no key, no login and nothing to leak; the driver
+speaks XRPC over `fetch`, no client library. The host that wants it is
+a picker over somebody's posts and pictures, where the choice is a
+record (its JSON, its `at://` URI) or a blob (an image, a video).
+
+Against the checklist of §4.1: addressing is by `at://{did}/{collection}/{rkey}`
+and by blob CID; path → item is direct (the path *is* the key); auth
+is none; listing is `com.atproto.repo.listRecords` per collection and
+`com.atproto.sync.listBlobs` for the blobs, both cursor-paged;
+dimensions come free from the records that reference a blob
+(`aspectRatio`), as Dropbox's `media_info` does; bytes are
+`com.atproto.sync.getBlob`, `Range` forwarded; rate limits are the PDS's
+(the reference implementation allows about 3 000 requests per five
+minutes per IP, answered 429).
+
+- **MS-90 Model and identity.** `createAtprotoSource({ identifier })`
+  takes a handle (`alice.bsky.social`, with or without `@`) or a DID
+  (`did:plc:…`, `did:web:…`). A handle is resolved the two ways the
+  protocol defines, a `_atproto.{handle}` DNS TXT record then
+  `https://{handle}/.well-known/atproto-did`; with `pds` given, the PDS's
+  own `com.atproto.identity.resolveHandle` is asked instead. The DID
+  document (`plc.directory` for `did:plc`, `/.well-known/did.json` for
+  `did:web`) names the PDS (`#atproto_pds`), unless `pds` says so.
+  `describeRepo` then lists the collections. All of that happens once,
+  on the first request, and is reused for `cacheTtl`. The root lists
+  one folder per collection, named by its NSID (`app.bsky.feed.post`),
+  plus `blobs` (`blobs: false` leaves it out); `collections` is an
+  allowlist of NSIDs or `prefix.*` patterns so a host shows only the
+  lexicons it understands (`["app.bsky.feed.post", "app.bsky.actor.*"]`).
+  The tree is those folders with `children: []`; nothing nests, a path
+  with two slashes is 404, an unknown collection is 404. Every
+  capability is `false` (MS-09) and the handler refuses mutations before
+  the driver is asked; the driver throws 403 anyway.
+- **MS-91 Entries.** A record lists as `{rkey}.json` in its collection:
+  a record key is `[A-Za-z0-9._:~-]`, so it is its own filename and no
+  renaming or deduplication is needed (unlike Drive, MS-40). The path
+  is the key and stays stable; the *display* is `title`, the first line
+  of the first human-readable string the record carries (`displayName`,
+  `name`, `title`, `text`, `description`, in that order, cut at 120
+  characters), absent when there is none (a like, a follow). `fileSize`
+  is the length of the record's JSON (two-space indented, trailing
+  newline), which is what `absoluteURL` serves and the zip writes;
+  `editedOn`/`createdOn` are the record's `createdAt`, else the time a
+  TID key encodes, else 0. `absolutePreviewURL` is the text-thumbnail
+  route (`__thumb`, 02 HTML-66c), which renders the JSON. A blob lists as
+  `blobs/{cid}.{ext}`, the extension from the MIME type the referencing
+  record declares (`image/jpeg` → `.jpg`, `video/mp4` → `.mp4`; `.bin`
+  when no listed record references it), `fileSize` from the reference's
+  `size`, `dimensions` from the parent object's `aspectRatio` when the
+  lexicon has one (Bluesky images and video; a ratio in lowest terms is
+  fine, the row only reserves proportions, 04 LAY-51), `alt` from its
+  `alt`, and times from the newest record that references it. By default
+  `absoluteURL` is `{urlPrefix}/blobs/{cid}.{ext}` and the handler
+  streams `getBlob` with `Range` forwarded (a PDS that ignores `Range`
+  gets its whole blob sent as 200, which browsers accept); with
+  `directBlobs: true` entries link straight to the PDS's `getBlob` URL
+  and the server never proxies bytes, as `publicBaseUrl` does for S3.
+  Previews of images are the blobs themselves; the `thumbnails` adapter
+  (§6) renders them like any other file.
+- **MS-92 Paging and cache.** `listRecords` is paged 100 at a time
+  (the method's maximum), newest first as the PDS orders them, following
+  the cursor in sequence up to `maxRecords` (default 5 000) per
+  collection; `listBlobs` 1 000 at a time up to `maxBlobs` (default
+  5 000). A collection's listing is cached `cacheTtl` (default five
+  minutes: a feed changes by the minute, but a picker refreshes its
+  listing on every navigation and a PDS answers 429 when pressed); the
+  blob index, which joins `listBlobs` with every blob reference in the
+  listed collections, is cached as long and reuses the collections'
+  cached listings, so listing `blobs/` after the collections costs the
+  `listBlobs` pages alone. A record past `maxRecords` is not listed but
+  still opens: `open` asks `getRecord` for a key the listing lacks. With
+  no mutations there is nothing to invalidate but time. Errors map as
+  MS-08 asks: `RepoNotFound`, `RecordNotFound`, `BlobNotFound` and an
+  unresolvable handle are 404; 429 and a taken-down, suspended or
+  deactivated repo are 503; 5xx is 502; within the TTL a cached listing
+  is served whatever the PDS says.
+- **MS-93 What the entry carries.** Every entry has an `atproto`
+  object: `did` and `cid` always; on a record `uri` (its `at://` URI),
+  `collection` and `rkey`; on a blob `mimeType` (as declared by the
+  record, `application/octet-stream` for an unreferenced one) and
+  `refs`, the `at://` URIs of the listed records that reference it. The
+  URI is there because it is the stable name a host stores and resolves
+  later, which the path is not once the host shows a different
+  allowlist; a host that embeds a post or fetches a blob by CID has what
+  it needs without parsing the path. As with YouTube (MS-59) the fields
+  travel through the API, the worker and `eureka-choose` unchanged.
+  Nothing in the row reads them.
+
 ## 5. WebDAV (`createWebDavSource`)
 
 One driver for every server that speaks RFC 4918: Nextcloud and ownCloud,
