@@ -1,5 +1,12 @@
 # @markuptips/eureka-html
 
+## 3.0.0-alpha.22
+
+### Patch Changes
+
+- Updated dependencies [[`704cd3d`](https://github.com/markuptips/eureka/commit/704cd3d8954e48aed3c90c38d40086d20011da53)]:
+  - @markuptips/eureka-core@3.0.0-alpha.22
+
 ## 3.0.0-alpha.21
 
 ### Patch Changes
