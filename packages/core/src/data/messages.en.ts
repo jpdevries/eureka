@@ -135,6 +135,7 @@ const data = {
   "item.pages": "{n, plural, one {# page} other {# pages}}",
   "item.descriptionPages": "{description}, {pages}",
   "item.descriptionCaption": "{description}. {caption}",
+  "item.descriptionAlt": "{description}. {alt}",
   "item.captionFor": "{kind, select, captions {Captions} descriptions {Audio descriptions} chapters {Chapters} other {Subtitles}} ({language}) for {video}",
   "item.captionForNoLanguage": "{kind, select, captions {Captions} descriptions {Audio descriptions} chapters {Chapters} other {Subtitles}} for {video}",
   "track.kind": "{kind, select, captions {Captions} descriptions {Audio descriptions} chapters {Chapters} other {Subtitles}}",

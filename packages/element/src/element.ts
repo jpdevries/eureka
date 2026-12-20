@@ -4,7 +4,7 @@
 // re-renders the instance markup from state through a keyed morph, so focus,
 // scroll position and media playback survive updates.
 import {
-  ancestors, basename, buildDisplayRecord, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
+  ancestors, basename, buildDisplayRecord, displayName, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
   type AltAcceptDetail, type AltErrorDetail, type AltStatusDetail, type AltSuggestionDetail, type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@markuptips/eureka-core';
 import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@markuptips/eureka-html';
@@ -181,7 +181,7 @@ export class EurekaBrowser extends HTMLElement {
     if (config.history && !this.#historyOn) console.warn('[eureka] another <eureka-browser> on this page already keeps its location in the URL; this one does not (07 STATE-53).');
     if (this.#historyOn) historyOwner = this;
     this.#urlWhere = null;
-    const stored = loadPersisted(this.#storage, prefix);
+    const stored = loadPersisted(this.#storage, prefix, { location: config.rememberLocation }); // 01 CON-11a
     const linked = this.#historyOn ? this.#locationFromUrl(stored.location?.source ?? config.mediaSource) : null;
     const persisted = linked ? { ...stored, location: linked } : stored; // a linked location wins over the persisted one (STATE-53, as STATE-40)
     const hydrated = this.#readHydration(prefix);
@@ -338,8 +338,10 @@ export class EurekaBrowser extends HTMLElement {
     } catch (err) { alt.setSaving(false, errorMessage(err)); return; }
     alt.accepted(path); alt.setSaving(false);
     this.#store.dispatch({ type: 'items/altChanged', path, alt: text });
+    const changed = this.#fileAt(path); // the row's description and the filter read the alt from its record (02 HTML-64)
+    if (changed) this.#store.dispatch({ type: 'listing/records', records: this.#recordsFor([changed], this.#store.getState().locale.tag) });
     this.#store.dispatch({ type: 'dialog/close' });
-    this.#announce(this.#t(decorative ? 'alt.savedDecorative' : 'alt.saved', { filename: entry.filename }));
+    this.#announce(this.#t(decorative ? 'alt.savedDecorative' : 'alt.saved', { filename: displayName(entry) }));
   }
 
   /** Without a host that saves, the text can still be taken away. Feedback goes to the dialog's own status line: the page outside a modal dialog is inert. */

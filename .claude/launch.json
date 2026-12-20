@@ -85,12 +85,12 @@
         "--atproto-collections",
         "app.bsky.feed.post,app.bsky.actor.profile",
         "--port",
-        "3106",
+        "3107",
         "--render",
         "--enhance"
       ],
-      "port": 3106,
-      "url": "http://localhost:3106"
+      "port": 3107,
+      "url": "http://localhost:3107"
     }
   ]
 }

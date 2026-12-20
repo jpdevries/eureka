@@ -60,6 +60,23 @@ export type NodeHandler = (req: IncomingMessage, res: ServerResponse) => Promise
 
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.map': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
+/**
+ * Text-thumbnail URLs carry a version (11 MS-04d), so a redrawn thumbnail has a new URL and the old one can be cached for good.
+ * The version is the entry's size and time, which is what the reference drivers key their thumbnails by; a source that
+ * knows better (a content id) puts its own query on the URL and is left alone. Anything that is not a list of entries
+ * passes through untouched.
+ */
+export function versionThumbnails<T>(body: T): T {
+  if (!Array.isArray(body)) return body;
+  return body.map((e: unknown) => {
+    const u = (e as Partial<Entry> | null)?.absolutePreviewURL;
+    if (typeof u !== 'string' || !u.includes('/__thumb/') || u.includes('?')) return e;
+    const entry = e as Entry;
+    const time = typeof entry.editedOn === 'number' ? entry.editedOn : Date.parse(entry.editedOn);
+    return { ...entry, absolutePreviewURL: `${u}?v=${Math.max(0, Math.round(entry.fileSize) || 0).toString(36)}-${Math.max(0, Number.isFinite(time) ? Math.round(time) : 0).toString(36)}` };
+  }) as T;
+}
+
 export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
   const basePath = '/' + (opts.basePath ?? '/').replace(/^\/+|\/+$/g, '');
   const apiRoot = (basePath === '/' ? '' : basePath) + '/' + (opts.mediaPath ?? 'media').replace(/^\/+|\/+$/g, '');
@@ -74,7 +91,7 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
   /** Every upload passes the source's `accept` list, or none is stored (415 names the first that does not). */
   const accepted = (source: MediaSource, files: Array<{ filename: string; contentType?: string }>) => { const bad = files.find((f) => !acceptsFile(source, f.filename, f.contentType)); if (bad) throw new PathError(`${bad.filename} is not a file type the ${source.name} source accepts (${source.accept!.join(', ')})`, 415); };
 
-  const json = (res: ServerResponse, body: unknown, status = 200) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...opts.responseHeaders }); res.end(JSON.stringify(body)); };
+  const json = (res: ServerResponse, body: unknown, status = 200) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...opts.responseHeaders }); res.end(JSON.stringify(versionThumbnails(body))); };
   const html = (res: ServerResponse, body: string, status = 200) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(body); };
   const fail = (res: ServerResponse, err: unknown) => {
     const e = err as { status?: number; message?: string };
@@ -143,7 +160,8 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
     if (!source || !opts.renderPage) return json(res, { error: 'not found' }, 404);
     const lang = requestLanguage(url.searchParams.get('ln'), req.headers['accept-language']);
     try {
-      const [entries, tree] = await Promise.all([source.listDirectory(state.path), treeAlong(source, normalizePath(state.path), treeDepth)]);
+      const [listed, tree] = await Promise.all([source.listDirectory(state.path), treeAlong(source, normalizePath(state.path), treeDepth)]);
+      const entries = versionThumbnails(listed);
       const body = await opts.renderPage({ sources: sourceList(), source, path: normalizePath(state.path), entries, tree, lang, basePath, locationRequested: state.requested ?? false, ...(state.uploaded ? { uploaded: state.uploaded } : {}), ...(state.gotoNotFound !== undefined ? { gotoNotFound: state.gotoNotFound } : {}), ...(state.error ? { error: state.error.message } : {}) });
       return html(res, body, state.error?.status ?? 200);
     } catch (err) { if (err instanceof PathError && err.status === 404) return page(req, res, url, { sourceId: state.sourceId, path: '/', requested: false }); return fail(res, err); }
@@ -166,7 +184,7 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
     }
     const chosen = first(fields.eureka__chosen_item);
     if (chosen) {
-      const entries = await source.listDirectory(uploadDir);
+      const entries = versionThumbnails(await source.listDirectory(uploadDir));
       const entry = entries.find((e) => e.filename === chosen);
       const ctx: ChooseContext = { source, path: uploadDir, filename: chosen, entry, lang: url.searchParams.get('ln') ?? 'en' };
       if (opts.onChoose) return opts.onChoose(ctx, req, res);
@@ -215,7 +233,10 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
           const thumb = s.thumbnail ? await s.thumbnail(url.pathname.slice((prefix + '__thumb/').length)) : null;
           if (!thumb) { json(res, { error: 'not found' }, 404); return true; }
           if (req.headers['if-none-match'] === thumb.etag) { res.writeHead(304, { etag: thumb.etag }); res.end(); return true; }
-          res.writeHead(200, { 'content-type': 'image/svg+xml', 'content-length': Buffer.byteLength(thumb.svg), etag: thumb.etag, 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff' });
+          // a URL that carries a version names one rendering for good; an unversioned one is revalidated within the hour;
+          // a source that says how long this rendering holds is believed over both (11 MS-04d)
+          const held = typeof thumb.maxAge === 'number' && Number.isFinite(thumb.maxAge) ? `private, max-age=${Math.max(0, Math.floor(thumb.maxAge))}` : url.searchParams.has('v') ? 'private, max-age=31536000, immutable' : 'private, max-age=3600';
+          res.writeHead(200, { 'content-type': 'image/svg+xml', 'content-length': Buffer.byteLength(thumb.svg), etag: thumb.etag, 'cache-control': held, 'x-content-type-options': 'nosniff' });
           res.end(thumb.svg); return true;
         }
         if (url.pathname.startsWith(prefix + '__preview/')) { // rendered previews from the backend (11 MS-04a)

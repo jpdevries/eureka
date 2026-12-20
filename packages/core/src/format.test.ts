@@ -72,3 +72,31 @@ describe('sort and filter', () => {
     expect(v.map((e) => e.filename)).toEqual(['file10.png', 'File2.png']);
   });
 });
+
+describe('display name and text alternative (02 HTML-64, HTML-67a)', () => {
+  const opts = { locale: 'en-US', timeZone: 'UTC' };
+  const date = 'Sunday, April 02, 2017 at Coordinated Universal Time';
+  it('describes an entry by its title, and ends with its alt', async () => {
+    const { displayName } = await import('./format.js');
+    const recipe: Entry = { ...file('3kabc.json', 2048), title: 'One Pan Mexican Quinoa', alt: 'By alice.example. 30 minutes, serves 4.' };
+    expect(displayName(recipe)).toBe('One Pan Mexican Quinoa');
+    expect(displayName(file('plain.txt', 1))).toBe('plain.txt');
+    expect(displayName({ foldername: 'recent', title: 'Recent', directory: '/', path: 'recent', absoluteURL: '', editedOn: 0, fileSize: 0 })).toBe('Recent');
+    const r = buildDisplayRecord(recipe, opts);
+    expect(r.description).toBe(`One Pan Mexican Quinoa weighs 2\u00a0KB, and was edited on ${date}. By alice.example. 30 minutes, serves 4.`);
+    // the filter finds it by its title, its filename and the words of its alt
+    for (const q of ['mexican quinoa', '3kabc.json', 'serves 4']) expect(r.haystack).toContain(q);
+  });
+  it('adds nothing for a blank alt or one that only repeats the name, and an image keeps its dimensions clause', () => {
+    const plain = buildDisplayRecord(file('schildpad.jpg', 37888, [336, 125]), opts).description;
+    expect(buildDisplayRecord({ ...file('schildpad.jpg', 37888, [336, 125]), alt: '  ' }, opts).description).toBe(plain);
+    expect(buildDisplayRecord({ ...file('schildpad.jpg', 37888, [336, 125]), alt: 'schildpad.jpg' }, opts).description).toBe(plain);
+    expect(buildDisplayRecord({ ...file('schildpad.jpg', 37888, [336, 125]), alt: 'A turtle on a rock' }, opts).description).toBe(`${plain}. A turtle on a rock`);
+  });
+  it('sorts by the name shown and filters by it without a record', () => {
+    const entries: Entry[] = [{ ...file('1.json', 1), title: 'Zucchini bread' }, { ...file('2.json', 1), title: 'Apple pie' }, file('3.json', 1)];
+    expect(sortEntries(entries, { by: 'filename', dir: 'ascending' }, 'en').map((e) => e.filename)).toEqual(['3.json', '2.json', '1.json']);
+    expect(filterEntries(entries, 'apple').map((e) => e.filename)).toEqual(['2.json']);
+    expect(filterEntries(entries, '1.json').map((e) => e.filename)).toEqual(['1.json']);
+  });
+});

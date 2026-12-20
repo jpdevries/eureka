@@ -1,5 +1,5 @@
 // Dialogs (02 HTML-91/92, 06 A11Y-70): native <dialog>, rendered only when open.
-import { basename, cssSafe, defaultKeymap, folderPaths, formatFileSize, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@markuptips/eureka-core';
+import { basename, cssSafe, defaultKeymap, displayName, folderPaths, formatFileSize, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@markuptips/eureka-core';
 import { attr, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden } from './icon.js';
@@ -116,7 +116,7 @@ function altDialog(ctx: Ctx, shell: (cls: string, title: string, body: Raw) => R
   const alt = ctx.alt;
   const item = selectFiles(state).find((f) => f.path === d.target);
   if (!alt || !item) return html``;
-  const name = item.filename;
+  const name = displayName(item); // 02 HTML-67a
   const title = t('alt.title', { filename: name });
   const statusId = ids.id('alt-status');
   if (alt.availability === 'downloadable' || alt.availability === 'downloading') {

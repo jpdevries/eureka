@@ -7,6 +7,7 @@ import { define, type EurekaBrowser } from '../src/index.js';
 const entries = [
   { directory: '/', path: 'sea-stack.jpg', filename: 'sea-stack.jpg', absoluteURL: '/s/sea-stack.jpg', editedOn: 1700000000000, fileSize: 1234, dimensions: [800, 600] },
   { directory: '/', path: 'dunes.jpg', filename: 'dunes.jpg', absoluteURL: '/s/dunes.jpg', editedOn: 1700000000000, fileSize: 999, dimensions: [800, 600], alt: 'Sand dunes under a clear sky' },
+  { directory: '/', path: '3kabc.png', filename: '3kabc.png', title: 'Harbour at dusk', absoluteURL: '/s/3kabc.png', editedOn: 1700000000000, fileSize: 500, dimensions: [800, 600] },
   { directory: '/', path: 'notes.txt', filename: 'notes.txt', absoluteURL: '/s/notes.txt', editedOn: 1700000100000, fileSize: 56 }
 ];
 const respond = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -59,7 +60,7 @@ const dialog = (el: Element) => el.querySelector<HTMLDialogElement>('dialog.eure
 const field = (el: Element) => dialog(el)?.querySelector<HTMLTextAreaElement>('textarea[name="alt"]') ?? null;
 const statusText = (el: Element) => dialog(el)?.querySelector('[role="status"]')?.textContent?.trim() ?? '';
 async function ready(el: EurekaBrowser, path = 'sea-stack.jpg') {
-  await until(() => el.querySelectorAll('tr[data-path]').length === 3);
+  await until(() => el.querySelectorAll('tr[data-path]').length === entries.length);
   el.store!.dispatch({ type: 'selection/focus', path }); // the row toolbar renders on the focused row (02 HTML-68)
   await until(() => !!action(el, path));
 }
@@ -67,7 +68,7 @@ async function ready(el: EurekaBrowser, path = 'sea-stack.jpg') {
 describe('alt text suggestions', () => {
   it('stays out of the page when off: no action, and the chunk is never asked for', async () => {
     const el = mount({});
-    await until(() => el.querySelectorAll('tr[data-path]').length === 3);
+    await until(() => el.querySelectorAll('tr[data-path]').length === entries.length);
     el.store!.dispatch({ type: 'selection/focus', path: 'sea-stack.jpg' });
     await new Promise((r) => setTimeout(r, 300));
     expect(action(el, 'sea-stack.jpg')).toBeNull();
@@ -129,6 +130,35 @@ describe('alt text suggestions', () => {
     expect(el.state!.listing.entries.find((e) => e.path === 'sea-stack.jpg')?.alt).toBe('Sea stack at low tide.');
     expect(el.querySelector('tr[data-path="sea-stack.jpg"] img')!.getAttribute('alt')).toBe('Sea stack at low tide.');
     expect(el.querySelector('[data-announcer]')!.textContent).toBe('Saved alt text for sea-stack.jpg');
+  });
+
+  it('speaks and filters by the new alt text at once (02 HTML-64, 07 STATE-10)', async () => {
+    const { backend } = mockBackend();
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    await ready(el);
+    const record = () => el.state!.listing.records['sea-stack.jpg']!;
+    expect(record().description).not.toContain('low tide');
+    action(el, 'sea-stack.jpg')!.click();
+    await until(() => field(el)?.value === 'Sea stack at low tide.');
+    dialog(el)!.querySelector('form')!.requestSubmit();
+    await until(() => !dialog(el));
+    expect(record().description).toMatch(/Sea stack at low tide\.$/);
+    expect(record().haystack).toContain('low tide');
+  });
+
+  it('names the item by its title, not its filename (02 HTML-67a)', async () => {
+    const { backend } = mockBackend({ answer: 'Boats moored in a harbour.' });
+    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    await ready(el, '3kabc.png');
+    expect(action(el, '3kabc.png')!.textContent).toContain('Harbour at dusk');
+    action(el, '3kabc.png')!.click();
+    await until(() => !!field(el)?.value);
+    expect(dialog(el)!.querySelector('h2')!.textContent).toContain('Harbour at dusk');
+    expect(dialog(el)!.querySelector('button[type="submit"]')!.textContent).toContain('Harbour at dusk');
+    expect(dialog(el)!.textContent).not.toContain('3kabc');
+    dialog(el)!.querySelector('form')!.requestSubmit();
+    await until(() => !dialog(el));
+    expect(el.querySelector('[data-announcer]')!.textContent).toBe('Saved alt text for Harbour at dusk');
   });
 
   it('keeps what the person typed, and reports an edited save', async () => {

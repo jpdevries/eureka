@@ -119,7 +119,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 | `items/uploading {files}` · `items/uploaded {entries}` · `items/uploadFailed {error}` | pending flag; replace entries; notify |
 | `items/deleting {paths}` · `items/deleted {paths, entries?}` | optimistic removal from entries and selection; refreshed entries when the server returns them |
 | `items/renaming {path}` · `items/renamed {from, to, entries}` | replace entries; move `focused`/`checked` from `from` to `to` |
-| `items/altChanged {path, alt}` | set that entry's `alt` (empty for decorative) after the host saved it (STATE-50b); nothing else changes |
+| `items/altChanged {path, alt}` | set that entry's `alt` (empty for decorative) after the host saved it (STATE-50b); the element then rebuilds its display record (`listing/records`), since the description and the filter carry the `alt` (02 HTML-64) |
 | `items/moving {paths, to, copy}` · `items/moved {paths, to, copy, entries?}` · `items/moveFailed {paths, error, entries?}` | pessimistic (STATE-21): `moving` lists the paths until the server answers. `moved` replaces the entries with the server's listing when given, else drops moved paths; a move clears them from `focused`, `selected` and `checked`, and in the tree (when loaded) a moved folder's node, its loaded branch and its `open` state go under `to` with rewritten paths; a copied folder appears under `to` as an unloaded node (11 MS-43); the dialog closes. `moveFailed` clears `moving` for those paths and replaces the entries when the failure came with a fresh listing (02 HTML-91a) |
 | `directory/created {path}` | insert folder into tree and listing |
 | `dialog/open {kind, target?, targets?}` · `dialog/close` · `dialog/input {value}` | set `dialog`; `targets` names the items of a bulk move or copy (02 HTML-90b), `target` the one item of a row action; `input` is the text of the dialog's field |
@@ -151,7 +151,8 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 
 - **STATE-30** With `useLocalStorage`, these keys are written under
   `{p}`: `view` (`mode`, `sort`, `panelOpen`, `chooseMode`, `hints`), `location`
-  (`source`, `path`), `tree.open`, and `welcomed`. Nothing else: not
+  (`source`, `path`; not with `rememberLocation: false`, 01 CON-11a),
+  `tree.open`, and `welcomed`. Nothing else: not
   selection, not filter, not pending, not entries. v2 also cached the
   listing and tree in `localStorage`; v3 moves that cache to IndexedDB in
   the worker (10 PERF-05) and treats it as a cache, not state.
@@ -220,8 +221,8 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
     decorative (`text` is `''` then). Unless a listener cancelled it,
     `callbacks.altAccept` is called; the save is pessimistic (STATE-21):
     the dialog waits for its promise and every promise passed to
-    `waitUntil`, then dispatches `items/altChanged`, closes and
-    announces (06 A11Y-20a). A rejection keeps the dialog, the text and
+    `waitUntil`, then dispatches `items/altChanged` and the entry's new
+    display record, closes and announces (06 A11Y-20a). A rejection keeps the dialog, the text and
     the entry as they were and shows the reason. The host persists the
     value through its own media source: the REST API has no write for
     `alt` yet.

@@ -37,7 +37,10 @@ export interface Entry {
   /** Pages of a multi-page original (TIFF directories; later PDF pages), shown next to the dimensions; absent or 1 for one picture (11 MS-76). */
   pages?: number;
   fileSize: number;
+  /** A text alternative for the entry's picture; the picture carries it and the row's description ends with it (02 HTML-64, 06 A11Y-03). */
   alt?: string;
+  /** A display name, shown and spoken in place of the filename or folder name, which stays the identifier (02 HTML-67a). */
+  title?: string;
   renditions?: Rendition[];
   /** The media moves on its own (SVG SMIL/CSS animation, multi-frame GIF/APNG/WebP); shown still until played (02 HTML-66b). */
   animated?: boolean;
@@ -112,6 +115,8 @@ export interface Config {
   /** Levels of the folder tree requested at once; deeper nodes load when opened (11 MS-43). */
   treeDepth: number;
   useLocalStorage: boolean;
+  /** Remember where the visitor left off (07 STATE-30). False: the location is neither read nor written, so the instance always opens at `mediaSource`/`currentDirectory` (01 CON-11a). */
+  rememberLocation: boolean;
   /** Keep the location in the page URL: `?source=&path=` and the focused row as the fragment (07 STATE-53). One instance per page. */
   history: boolean;
   /** Above this many items, render only the rows near the viewport (10 PERF-12a); `false` renders every row. */
@@ -175,6 +180,7 @@ export const defaultConfig: Config = Object.freeze({
   hideCaptionFiles: false,
   treeDepth: 3,
   useLocalStorage: true,
+  rememberLocation: true,
   history: false,
   windowing: 300,
   allowChoose: true,

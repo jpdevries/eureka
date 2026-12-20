@@ -61,7 +61,13 @@
       "minimum": 0
     },
     "alt": {
-      "type": "string"
+      "type": "string",
+      "description": "A text alternative for the entry's picture: an image, or the source's preview of any other file. The picture carries it and the row's description ends with it (02 HTML-64, HTML-66c)."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A display name, shown and spoken in place of the filename or folder name, which stays the identifier (02 HTML-67a)."
     },
     "pages": {
       "type": "integer",

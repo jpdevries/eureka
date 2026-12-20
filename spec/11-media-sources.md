@@ -96,6 +96,34 @@ Everything below holds for every driver.
   someone may want is not done on their behalf, so its sidecars stay
   and list unpaired (or pair with whatever takes the stem next). Remote
   tracks need CORS: see MS-24a.
+- **MS-04d Thumbnail versions.** The thumbnail route answers
+  `cache-control: private, max-age=3600` with an ETag, so a rendering
+  that changes (the file was edited, or a source redraws its cards) is
+  otherwise shown stale for up to an hour. A `__thumb` URL therefore
+  SHOULD carry a version in its query, and the route answers a request
+  that has a `v` parameter with `private, max-age=31536000, immutable`:
+  the URL names one rendering for good, and a new rendering has a new
+  URL. The reference handler adds the version itself to every listed
+  entry whose `absolutePreviewURL` is a `__thumb` URL without a query:
+  `?v={fileSize}-{editedOn}`, both in base 36, which are what the
+  drivers key their thumbnails by. A source that knows better puts its
+  own query on the URL and is left alone (the AT Protocol source uses
+  the record's content id, MS-91, since an edited record can keep its
+  size and time); a custom source whose thumbnail depends on anything
+  else (a template version) does the same. The path alone still
+  resolves, so nothing that strips the query breaks. A source whose
+  rendering is not final for its URL (it drew a card without a photo it
+  could not fetch, and will try again) says so: `thumbnail()` MAY return
+  `maxAge`, in seconds, with the picture, and the route then answers
+  `private, max-age={maxAge}` and never `immutable`, whether or not the
+  URL carries a version.
+- **MS-04e Display name and text alternative.** A source whose
+  filenames are keys rather than names SHOULD give each entry a `title`
+  (02 HTML-67a), and a source that draws its own picture of an entry
+  SHOULD say what it shows in `alt` (02 HTML-66c): the client shows and
+  speaks the first in place of the filename and ends the row's
+  description with the second. Neither changes `path`, `filename` or
+  what a mutation is addressed by.
 - **MS-05** `listTree(cd, depth)` returns the subfolders of `cd` (default
   the root) `depth` levels deep (`tree-node.json`); the handler's
   `treeDepth` (default 3) applies when the request names none. A node at

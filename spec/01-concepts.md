@@ -76,6 +76,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `hideCaptionFiles` | `false` | Leave caption sidecars paired with a video (11 MS-04c) out of the listing; they still play as the video's tracks (CON-06) |
 | `treeDepth` | `3` | Levels of the folder tree fetched at once; deeper folders load when opened (11 MS-43) |
 | `useLocalStorage` | `true` | Persist view preferences and remember location |
+| `rememberLocation` | `true` | Remember where the visitor left off. `false`: always open at `mediaSource`/`currentDirectory`, while view preferences still persist (CON-11a) |
 | `windowing` | `300` | Above this many items, render only the rows near the viewport (10 PERF-12a..e); `false` renders every row |
 | `history` | `false` | Keep the location in the page URL, so it can be linked, reloaded and walked with Back (07 STATE-53); one instance per page |
 | `allowChoose` | `true` | Offer Choose |
@@ -143,6 +144,16 @@ defaults live in `schema/config.json`; the table is the human index.
   `mode`, `sort`, `treeHidden`, `currentDirectory` and `mediaSource`
   defaults, but an option the host passes explicitly wins over persisted
   state (v2 README rule, kept).
+- **CON-11a** `rememberLocation: false` (element attribute
+  `no-remember-location`) takes the location out of persistence: the
+  `location` key (07 STATE-30) is neither read nor written, so the
+  instance opens at `mediaSource` and `currentDirectory` every time
+  (or at the server's embedded listing, 07 STATE-40, or the URL's, 07
+  STATE-53), while `view`, `tree.open` and `welcomed` persist as usual.
+  It is for a host whose browser has a front page (a "Recent" folder)
+  and still wants the visitor's view mode and sort remembered, which
+  `useLocalStorage: false` would drop. A location another instance
+  stored under the same prefix is left as it is.
 - **CON-12** `callbacks.choose` absent means the choose bar is not
   rendered at Level 1+ (v2 behaviour). At Level 0 the server always
   renders Choose because the POST is the callback.
