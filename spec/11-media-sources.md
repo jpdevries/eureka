@@ -124,6 +124,18 @@ Everything below holds for every driver.
   speaks the first in place of the filename and ends the row's
   description with the second. Neither changes `path`, `filename` or
   what a mutation is addressed by.
+- **MS-04f (proposed, not built) Card name.** An entry MAY carry `card`,
+  a name matching `^[A-Za-z][A-Za-z0-9.-]*$` for the kind of thing it
+  is, which a host maps to an element of its own (01 CON-12b). The
+  name is the source's to choose and SHOULD be one that already exists
+  for the kind: the AT Protocol source sets it to the record's
+  collection, an NSID (`exchange.recipe.recipe`,
+  `app.bsky.feed.post`; MS-91), so a host draws a lexicon by naming
+  it. The card's data is the entry itself: whatever else the source
+  put on it (`atproto`, the record's own fields) reaches the card
+  untouched (MS-93), and a source that names a card SHOULD still give
+  the entry a picture and an `alt`, which is what a client without the
+  card, a tile in table mode and Level 0 show.
 - **MS-05** `listTree(cd, depth)` returns the subfolders of `cd` (default
   the root) `depth` levels deep (`tree-node.json`); the handler's
   `treeDepth` (default 3) applies when the request names none. A node at
@@ -882,3 +894,7 @@ with spec, fixtures and a demo check; the rest follow.
   the YouTube one (§4.2) to prove the kind is not YouTube-shaped. Until
   then a hosted video is a `.youtube` pseudo-file whose picture is the
   row and whose player is the host's.
+- Cards (01 CON-12b, 02 HTML-66i, MS-04f, proposed): a host's own
+  element in a tile, chosen by the entry's `card` name, with the AT
+  Protocol source naming the record's collection. Until then a record
+  is the picture its source draws, with `alt` for its words.

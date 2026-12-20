@@ -469,6 +469,65 @@ DOM order is the reading order and the tab order.
   rest); whether a chosen `embed` item hands `eureka-choose` the watch
   URL or the embed URL (both, on the entry); and the keyboard model
   inside the frame, which the provider owns.
+- **HTML-66i (proposed, not built) Cards.** In thumb, grid and masonry
+  modes, at Level 1+, the media cell of an entry whose `card` the host
+  mapped (01 CON-12b) holds the host's element around the picture the
+  cell would have held:
+  `<{tag} class="eureka__card" data-card="{card}" data-path="{path}"
+  style="--eureka-media-ratio: {w} / {h}">{the picture of HTML-66 to
+  HTML-66e}</{tag}>`. Table and list keep the picture alone: their rows
+  are too small for a card.
+  - The picture is the fallback. Until the tag is defined, and for good
+    when the host's script never arrives, an undefined element is an
+    inline box around the picture and the tile looks as it does without
+    a card. Once defined, the picture is the element's to use (slotted
+    as the card's face, moved, or removed).
+  - Eureka writes the tag, the four attributes above and the first
+    children, once. After that the subtree and every other attribute
+    are the host's: a redraw neither removes what the card added nor
+    restores what it took out (07 STATE-50b).
+  - The box is the picture's. `.eureka__card` is `display: block`, as
+    wide as the tile, with `aspect-ratio: var(--eureka-media-ratio)`
+    from the entry's `dimensions` (4 / 5 when unknown) and
+    `container-type: inline-size`, so nothing moves when the element
+    upgrades, masonry and windowing (10 PERF-12b) measure what they
+    measured before, and a card sizes its type from its own width with
+    container units. A card keeps to its box.
+  - The row is unchanged. Its id, its description (HTML-64, still
+    ending with `alt`, which says in a sentence what the card shows)
+    and its place in the roving tabindex (HTML-63) are those of any
+    row; click, double-click, the context menu and the keys do what
+    they do on a picture. A card MUST NOT stop the propagation of
+    those events.
+  - A card adds no tab stop: nothing inside it is in the tab order.
+    With forty cards on screen, one focusable control each is forty
+    stops before the next region. What a card can do is a host action
+    (HTML-68a), reached from the path bar's toolbar, the row menu and
+    its shortcut; the action finds the card with `cardFor(path)` (07
+    STATE-52a). A card MAY also answer a click on itself (turn over),
+    provided the same is offered as an action.
+  - The card's text is real text: selectable, found by find in page,
+    translated by the browser, and read by a screen reader moving
+    through the cell. A face that is turned away is hidden from
+    everyone (`visibility: hidden` or `hidden`), not only from sight.
+    Movement between faces is under `prefers-reduced-motion:
+    no-preference` only.
+  - The colours and fonts are the host's: the element is in the host's
+    page and inherits its custom properties and Eureka's (08), through
+    a shadow root too. It MUST hold its contrast in both colour schemes
+    and draw with system colours under forced colors, as the text
+    thumbnail it replaces does (HTML-66c).
+  Deliberately out: markup in an entry (a record on an open network is
+  written by anyone, so the entry stays data and the host escapes what
+  it draws); a template language in the configuration; cards in table
+  and list; a card for a folder; and a server-rendered card (see the
+  open questions). Open questions: whether the map's value should also
+  take `{ tag, modes }` so a host can keep thumb mode on pictures;
+  whether the Level 0 page should wrap the picture in the tag when the
+  server is given the same map, so a host that renders a card's light
+  DOM on the server (an `h-recipe`, say) has it before any script; and
+  whether double-click inside a card should keep selecting a word
+  rather than choosing the item.
 - **HTML-67** Name cell: the display name (HTML-67a) with a `<wbr>`
   after every 8 characters so long names wrap. When renaming inline it
   becomes editable; Enter commits, Escape cancels, empty names are
