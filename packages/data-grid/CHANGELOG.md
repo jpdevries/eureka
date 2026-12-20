@@ -1,4 +1,4 @@
-# @mrktps/eureka-data-grid
+# @markuptips/eureka-data-grid
 
 ## 3.0.0-alpha.18
 
@@ -215,7 +215,7 @@ links, actions, display, lang })` replaces those parts of a row, tells the engin
 
 ### Patch Changes
 
-- [#163](https://github.com/jpdevries/eureka/pull/163) [`d54d69d`](https://github.com/jpdevries/eureka/commit/d54d69dedcce4c93176aa501ccd05af4d5f51157) Thanks [@jpdevries](https://github.com/jpdevries)! - `@mrktps/eureka-data-grid` joins Eureka 3: `<a11y-table>`, an accessible,
+- [#163](https://github.com/jpdevries/eureka/pull/163) [`d54d69d`](https://github.com/jpdevries/eureka/commit/d54d69dedcce4c93176aa501ccd05af4d5f51157) Thanks [@jpdevries](https://github.com/jpdevries)! - `@markuptips/eureka-data-grid` joins Eureka 3: `<a11y-table>`, an accessible,
   progressively enhanced data grid. It enhances a server-rendered `<table>`
   in place with sorting, a text filter, per-column facets, grouping with
   aggregates, pagination, a WAI-ARIA grid mode with keyboard editing and

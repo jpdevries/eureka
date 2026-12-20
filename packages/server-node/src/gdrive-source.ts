@@ -4,10 +4,10 @@
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { ZipFile } from 'yazl';
-import { encodePathForURL, normalizePath, joinPath, parentPath, basename, isTextLike, looksBinary, mediaKind, renderTextThumbnail, pairCaptionTracks } from '@mrktps/eureka-core';
+import { encodePathForURL, normalizePath, joinPath, parentPath, basename, isTextLike, looksBinary, mediaKind, renderTextThumbnail, pairCaptionTracks } from '@markuptips/eureka-core';
 import { readImageDimensions, readPageCount, isTiff } from './image-dimensions.js';
-import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
-import { READ_ONLY } from '@mrktps/eureka-core';
+import type { Entry, Source, SourceCapabilities, TreeNode } from '@markuptips/eureka-core';
+import { READ_ONLY } from '@markuptips/eureka-core';
 import { ANIMATABLE, DEFAULT_TREE_DEPTH, MIME, PathError, capabilitiesFor, clampDepth, sniffAnimated, type MediaSource, type PreviewResult, transferTarget } from './fs-source.js';
 import { sanitizeFilename } from './multipart.js';
 import { DriveClient, DriveError, FOLDER, NATIVE, SHORTCUT, sizedThumbnailLink, type DriveClientOptions, type DriveFile } from './google/drive-client.js';

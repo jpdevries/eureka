@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Rows mode (spec 12 GRID-56d), the `rows` attribute: the rows work as the media browser's listing. The table is a `role="grid"` with a one-sentence usage note, every row is named by its context column, and the rows are one tab stop with a roving tabindex: Up and Down between rows, Home and End, Page Up and Page Down, Right Arrow into a row's controls (checkbox, detail toggle, links, actions, menu button) and along them, Left on the first and Escape back to the row, Up and Down from a control to the adjacent row, Enter for the primary action, Space to select, Shift+F10 for the menu. Tab from the row reaches its one roving control, then leaves. In the stylesheet (under `@supports` subgrid) each row is a grid whose last line is the actions cell, spanning the row and drawn while the pointer or focus is on it; the Actions header is visually hidden and the column is gone; `--a11y-table-rows-columns` sets the tracks. Grid mode (`interactive`) keeps its cell model and takes precedence; Level 0 is untouched.

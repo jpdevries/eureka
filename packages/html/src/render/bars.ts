@@ -1,5 +1,5 @@
 // Notifications, the path bar and the choose bar (02 §3, §7, §8).
-import { bulkHostActions, selectChosen, selectFocused, type FileEntry, selectCan, selectSelected } from '@mrktps/eureka-core';
+import { bulkHostActions, selectChosen, selectFocused, type FileEntry, selectCan, selectSelected } from '@markuptips/eureka-core';
 import { attr, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';

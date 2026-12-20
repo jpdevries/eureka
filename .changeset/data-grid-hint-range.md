@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": patch
+"@markuptips/eureka-data-grid": patch
 ---
 
 The search hint's number example is a range the grid actually has: the column's range facet when computed, else the

@@ -1,5 +1,5 @@
 // Dialogs (02 HTML-91/92, 06 A11Y-70): native <dialog>, rendered only when open.
-import { basename, cssSafe, defaultKeymap, folderPaths, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@mrktps/eureka-core';
+import { basename, cssSafe, defaultKeymap, folderPaths, hostIdOf, normalizeGotoPath, parseChord, selectCurrentTree, selectFolders, selectFiles, transferProblem, type FileEntry, type TreeNode, type Translator, selectCan } from '@markuptips/eureka-core';
 import { attr, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden } from './icon.js';

@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Row actions as the media browser does them (spec 12 GRID-56a..c). Enhanced, an actions cell's forms sit in a

@@ -1,8 +1,8 @@
 ---
-"@mrktps/eureka-data-grid": patch
+"@markuptips/eureka-data-grid": patch
 ---
 
-`@mrktps/eureka-data-grid` joins Eureka 3: `<a11y-table>`, an accessible,
+`@markuptips/eureka-data-grid` joins Eureka 3: `<a11y-table>`, an accessible,
 progressively enhanced data grid. It enhances a server-rendered `<table>`
 in place with sorting, a text filter, per-column facets, grouping with
 aggregates, pagination, a WAI-ARIA grid mode with keyboard editing and

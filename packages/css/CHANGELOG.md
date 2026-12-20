@@ -1,4 +1,4 @@
-# @mrktps/eureka-css
+# @markuptips/eureka-css
 
 ## 3.0.0-alpha.18
 

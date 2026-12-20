@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { normalizeGotoPath, normalizePath, parentPath, sourceAllows, splitSourcePath, type Entry, type MutationKind, type Source, type TreeNode } from '@mrktps/eureka-core';
+import { normalizeGotoPath, normalizePath, parentPath, sourceAllows, splitSourcePath, type Entry, type MutationKind, type Source, type TreeNode } from '@markuptips/eureka-core';
 import { PathError, acceptsFile, clampDepth, DEFAULT_TREE_DEPTH, type MediaSource } from './fs-source.js';
 import { withThumbnails, type ThumbnailOptions } from './thumbs/thumbnailer.js';
 import { first, parseForm, parseMultipart, readBody } from './multipart.js';

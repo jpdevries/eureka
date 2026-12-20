@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Two methods for a host that changes rows outside the grid, such as in its own edit dialog: `updateRow(id, { cells,

@@ -1,6 +1,6 @@
 # 12. Data grid
 
-Status: draft, seeded from `@mrktps/eureka-data-grid` 3.0.0-alpha.2 and the
+Status: draft, seeded from `@markuptips/eureka-data-grid` 3.0.0-alpha.2 and the
 `<a11y-table>` reference implementation. The grid is a component of its own:
 a host may use it with or without the media browser, and the media browser
 plans to use it for the table layout and for sheets beside media files
@@ -39,7 +39,7 @@ mode, 80–84 languages, 90–94 theming.
 ## 2. The HTML contract
 
 The reference markup is what `renderTable`, `renderFilterForm` and
-`renderPagination` in `@mrktps/eureka-data-grid/render` produce. Where a
+`renderPagination` in `@markuptips/eureka-data-grid/render` produce. Where a
 requirement names a class, the class is a hook for CSS and for the element;
 the conformance suite locates controls by role and name except for the
 attributes listed here, which are the contract.

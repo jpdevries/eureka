@@ -22,7 +22,7 @@ await build({
   legalComments: 'none',
   logLevel: 'warning',
   define: { 'process.env.NODE_ENV': '"production"' },
-  alias: { '@mrktps/eureka-react': pkg('react'), '@mrktps/eureka': pkg('element'), '@mrktps/eureka-core': pkg('core'), '@mrktps/eureka-html': pkg('html') }
+  alias: { '@markuptips/eureka-react': pkg('react'), '@markuptips/eureka': pkg('element'), '@markuptips/eureka-core': pkg('core'), '@markuptips/eureka-html': pkg('html') }
 });
 const out = path.join(here, 'public/assets/js/react-demo.js');
 const buf = fs.readFileSync(out);

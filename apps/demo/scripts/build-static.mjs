@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the static demo (GitHub Pages): the client-only element plus a service worker that answers the Eureka API in
-// the browser. The library is a snapshot of @mrktps/eureka-server's real responses over freshly generated sample media,
+// the browser. The library is a snapshot of @markuptips/eureka-server's real responses over freshly generated sample media,
 // so dimensions, page counts and text previews are exactly what the server reports.
 //
 //   node scripts/build-static.mjs [--out dist-static]     (after `npm run build` at the repo root)
@@ -13,7 +13,7 @@ import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createEurekaHandler, createFilesystemSource, cssAssets, elementAssets, i18nAssets } from '@mrktps/eureka-server';
+import { createEurekaHandler, createFilesystemSource, cssAssets, elementAssets, i18nAssets } from '@markuptips/eureka-server';
 import { seed } from './seed-media.mjs';
 import { buildStatic as buildDataGrid } from '../../../packages/data-grid/demo/build-static.mjs';
 

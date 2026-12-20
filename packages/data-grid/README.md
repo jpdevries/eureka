@@ -1,4 +1,4 @@
-# @mrktps/eureka-data-grid
+# @markuptips/eureka-data-grid
 
 `<a11y-table>`: an accessible, progressively enhanced data grid. A server renders a plain `<table>` with links and
 forms that sort, filter, group and page on their own; the element enhances that table in place with the same
@@ -30,7 +30,7 @@ engine on `@tanstack/table-core` 9 ships as a separately loaded chunk for hosts 
 ## Install
 
 ```bash
-npm install @mrktps/eureka-data-grid
+npm install @markuptips/eureka-data-grid
 ```
 
 The browser needs two files, `a11y-table.js` (an ES module that defines the element, plus the chunks beside it) and
@@ -39,8 +39,8 @@ The browser needs two files, `a11y-table.js` (an ES module that defines the elem
 ```js
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const bundle = require.resolve('@mrktps/eureka-data-grid/a11y-table.js');   // …/dist/a11y-table.js; serve dist/ as a folder
-const css = require.resolve('@mrktps/eureka-data-grid/a11y-table.css');
+const bundle = require.resolve('@markuptips/eureka-data-grid/a11y-table.js');   // …/dist/a11y-table.js; serve dist/ as a folder
+const css = require.resolve('@markuptips/eureka-data-grid/a11y-table.css');
 ```
 
 Node 22 or later for the server side; any browser with ES modules and custom elements for the client.
@@ -97,7 +97,7 @@ The render functions are pure functions from data to markup and the engine runs 
 so one module renders the no-JS page and answers the element's requests:
 
 ```js
-import { VanillaEngine, parseQuery, linkTo, renderTable, renderFilterForm, renderPagination } from '@mrktps/eureka-data-grid';
+import { VanillaEngine, parseQuery, linkTo, renderTable, renderFilterForm, renderPagination } from '@markuptips/eureka-data-grid';
 
 const columns = [
   { id: 'name', label: 'Name', type: 'text', sortable: true, editable: true },
@@ -628,7 +628,7 @@ to guarantee it cannot leak a value the server chose not to show. The contract:
 - The cell's text is the server's display text (`<td data-column="account">Ending 4821</td>`) and the cell has no
   `data-value`. In rows JSON (inline or from `src`) the column has no key in `cells`; its text travels as
   `display.account` on the row, so pages the server never drew still show it. `redactRows(rows, columns)` from
-  `@mrktps/eureka-data-grid/data` removes the key and keeps `display`.
+  `@markuptips/eureka-data-grid/data` removes the key and keeps `display`.
 - Never in the data: if rows arrive with the key anyway, the element deletes it at hydration (and from every remote
   view) and warns once on the console. The element never stores it.
 - Never searchable: both engines leave it out of the `q` haystack, so a filter can neither find a hidden value nor
@@ -778,7 +778,7 @@ page, starting at page 50, and with a block that fails (`fail=p3`).
 
 The built-in engine (`VanillaEngine`) sorts with `Intl.Collator`, filters by substring and by field, counts facets,
 groups with aggregates and slices pages, in about 170 lines, with no dependency. The TanStack engine
-(`@mrktps/eureka-data-grid/engine-tanstack`) does the same through `@tanstack/table-core` 9 and is loaded as its own
+(`@markuptips/eureka-data-grid/engine-tanstack`) does the same through `@tanstack/table-core` 9 and is loaded as its own
 chunk only when `engine="tanstack"` asks for it. The two are kept in parity by 429 test cases that run one query table
 through both and compare the views. Measurements, with the reasoning for making the built-in engine the default, are
 in [FINDINGS.md](FINDINGS.md).

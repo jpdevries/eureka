@@ -1,5 +1,5 @@
 {
-  "name": "@mrktps/eureka-core",
+  "name": "@markuptips/eureka-core",
   "version": "3.0.0-alpha.18",
   "description": "Framework-free core of the Eureka media browser: store, API client, worker engine, formatting, keymap, i18n",
   "keywords": [

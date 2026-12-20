@@ -1,7 +1,7 @@
 // The row context menu (02 HTML-71, 05 KEY-29): one popover per instance, rendered for the row the
 // element marks as its context target (Ctx.contextMenu), with the same actions, hints and
 // data-action/data-path attributes as the row toolbar, so the element's click handling applies.
-import { selectVisibleFiles } from '@mrktps/eureka-core';
+import { selectVisibleFiles } from '@markuptips/eureka-core';
 import { attr, classes, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';

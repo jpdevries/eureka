@@ -1,6 +1,6 @@
 // Move, copy and rename with caption sidecars (11 MS-06a, MS-06b). Drivers move one item; this keeps a video and the
 // WebVTT files paired with it together, from the paired listing every driver returns (MS-04c), so all four agree.
-import { basename, joinPath, mediaKind, normalizePath, parentPath, renamedSidecar, sidecarsOf, type Entry } from '@mrktps/eureka-core';
+import { basename, joinPath, mediaKind, normalizePath, parentPath, renamedSidecar, sidecarsOf, type Entry } from '@markuptips/eureka-core';
 import { PathError, transferTarget, type MediaSource } from './fs-source.js';
 
 /** The sidecars that go with the item at `rel` (none unless it is a video with paired tracks). */

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
-import { encodePathForURL, mediaKind, parentPath, type Entry } from '@mrktps/eureka-core';
+import { encodePathForURL, mediaKind, parentPath, type Entry } from '@markuptips/eureka-core';
 import type { MediaSource, PreviewResult } from '../fs-source.js';
 
 export type PreviewFormat = 'jpeg' | 'webp' | 'png';

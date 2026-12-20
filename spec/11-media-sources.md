@@ -63,7 +63,7 @@ Everything below holds for every driver.
 - **MS-04c Caption sidecars.** A WebVTT file that shares a video's stem
   in the same directory is that video's text track, and every driver
   pairs them in the same place: the shared `pairCaptionTracks(entries)`
-  of `@mrktps/eureka-core`, run over each listing a driver returns
+  of `@markuptips/eureka-core`, run over each listing a driver returns
   (`listDirectory` and the listings mutations return), so the
   filesystem, S3-compatible, WebDAV and Drive sources agree without
   reading a byte. Naming (case-insensitive extension, the rest as

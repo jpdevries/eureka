@@ -4,14 +4,14 @@
 > entirely in your browser. The plan is in
 > [docs/v3-modernization-plan.md](docs/v3-modernization-plan.md), the
 > framework-agnostic specification in [spec/](spec/README.md), the code
-> in [packages/](packages/) (`@mrktps/eureka-core`, `html`, `css`, `element`,
+> in [packages/](packages/) (`@markuptips/eureka-core`, `html`, `css`, `element`,
 > `react`, `server-node`, and [`data-grid`](packages/data-grid/README.md), the
 > `<a11y-table>` data grid), the demo site in [apps/demo/](apps/demo/README.md)
 > (`npm run demo` locally; the static build is what the live demo serves), the upgrade path in
 > [docs/migrating-from-v2.md](docs/migrating-from-v2.md), and the release
 > flow in [docs/releasing.md](docs/releasing.md). The packages are at
 > `3.0.0-alpha.1`; prereleases publish under npm's `alpha` tag
-> (`npm install @mrktps/eureka@alpha`). Everything below describes
+> (`npm install @markuptips/eureka@alpha`). Everything below describes
 > Eureka 2.0, which lives on the [`release-2.0`](https://github.com/jpdevries/eureka/tree/release-2.0)
 > branch (last release tagged `v0.0.129`) and remains the published
 > `eureka-browser` package.

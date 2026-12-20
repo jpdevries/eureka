@@ -1,6 +1,6 @@
 ---
-"@mrktps/eureka-server": minor
-"@mrktps/eureka-html": patch
+"@markuptips/eureka-server": minor
+"@markuptips/eureka-html": patch
 ---
 
 Hosting the Level 0 page inside another app's layout. `renderFragment(ctx, options)` renders the Level 0 form alone,

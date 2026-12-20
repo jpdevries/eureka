@@ -4,7 +4,7 @@
 (client-only, no server). The full site with the server-rendered pages runs locally.
 
 The pages behind the plan's "demo site": the reference server from
-`@mrktps/eureka-server` serving generated sample media, with one page per
+`@markuptips/eureka-server` serving generated sample media, with one page per
 way of using Eureka 3.
 
 ```bash
@@ -20,7 +20,7 @@ Or from this directory: `npm run build && npm start [-- --port 3100]`.
 | `/` | Landing page: the three levels, install snippets |
 | `/browser/` | Server-rendered Level 0 form wrapped in `<eureka-browser>` and enhanced by the bundle. Works with JavaScript disabled (`?path=photos` navigates; the form posts back). |
 | `/client.html` | An empty `<eureka-browser api="/browser/">` that fetches everything itself |
-| `/react.html` | `@mrktps/eureka-react`: `<EurekaBrowser>` with a side panel driven by `useEurekaState`, the element's methods, and prop changes that restart the instance |
+| `/react.html` | `@markuptips/eureka-react`: `<EurekaBrowser>` with a side panel driven by `useEurekaState`, the element's methods, and prop changes that restart the instance |
 | `/embed.html` | The editor pattern: the browser inside a host `<dialog>`, inserting what was chosen |
 
 The REST API is at `/browser/media/` (two sources: `library`, the
@@ -42,7 +42,7 @@ it can be hosted on GitHub Pages. `.github/workflows/pages.yml` builds and
 publishes it on every push to `main`.
 
 - At build time `scripts/build-static.mjs` seeds fresh sample media, runs
-  `@mrktps/eureka-server` over it, and records every directory listing and
+  `@markuptips/eureka-server` over it, and records every directory listing and
   every file it serves (`demo-data.json`, `files/`). The library is the
   real server's output: dimensions, previews and all.
 - In the browser `static/sw.js`, a service worker, answers the Eureka API
@@ -52,7 +52,7 @@ publishes it on every push to `main`.
   the library" or a build ships a different library.
 - Sources: `library` (writable) and `gallery`, a read-only view of the
   photos that shows a browse-only source.
-- `data-grid/`: the `<a11y-table>` demo pages from `@mrktps/eureka-data-grid`
+- `data-grid/`: the `<a11y-table>` demo pages from `@markuptips/eureka-data-grid`
   (table mode, grid mode, the frame layout, a redacted column, the TanStack
   engine), written by that package's `demo/build-static.mjs` with the rows
   inline, and linked from the navigation.

@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Filters in a side panel (spec 12 GRID-27): `renderPanel` wraps the head in a collapsible panel beside the table (`panel`
