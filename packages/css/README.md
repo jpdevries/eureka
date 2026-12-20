@@ -9,6 +9,10 @@ Layers: `eureka.base` (resets, focus, visually-hidden), `eureka.layout`
 (controls, panels, dialogs, notifications), `eureka.theme` (tokens, dark
 scheme, accessible themes, forced colors). Host CSS outside any layer wins.
 
+With a layered reset (Tailwind's preflight, for one), order the layers so Eureka's come after the reset, before
+either stylesheet loads: `@layer theme, base, eureka, components, utilities;`. Layers are ordered by first
+appearance, and a reset in a later layer overrides what Eureka declares (08 THEME-09).
+
 Layout is driven by container queries on `.eureka-root` (`container:
 eureka / inline-size`) with one breakpoint at 40em (spec 04). The listing
 is one table; modes reflow it through `grid-template-areas` keyed on

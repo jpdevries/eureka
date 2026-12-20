@@ -187,6 +187,22 @@ column), `media`, `name`, `actions`, `dimensions`, `file-size`,
   the guessed height, and depended on `round()` arithmetic that engines
   rejected. v2's Masonry.js (shortest-column placement) did not guarantee
   order either.
+- **LAY-34a** In masonry the table is the scroll container and holds
+  the width of its wrapper; the listing body takes the height of its
+  content (`flex: none; overflow: visible`). Two reasons, one for each
+  frame. In the wide frame the body is otherwise a scroll container with
+  a definite height (LAY-12), and a multi-column box with a definite
+  height fills it and then adds columns in the inline direction: 200
+  items ran ten frames wide and could be reached only by scrolling
+  sideways. Below the breakpoint the table is `display: table` and as
+  wide as its content asks, so one tile with a wide minimum (a host
+  card, 02 HTML-66i) doubled across two columns pushed the listing off
+  the screen; `inline-size: 100%` with `table-layout: fixed` keeps the
+  table to its wrapper, and a tile that is too wide overflows its own
+  column, not the page. The rules apply to both tiers, so the scroll
+  container does not depend on which the engine takes. Nothing may
+  assume the body is what scrolls: paging keys and scroll anchoring look
+  up the nearest scroll container from a row (05 KEY-B1b).
 - **LAY-40** Focused rows, the actions toolbar and the search input
   show a 1px outline in `--active`. `tr:target` outlines the media with
   `#32AB9A` 3px (used by in-page links to an item).
