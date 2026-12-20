@@ -36,6 +36,40 @@ test('LAY-34 masonry packs items in columns without JavaScript', async ({ page }
   expect(fit).not.toBe('cover');
 });
 
+// 04 LAY-34a: the masonry fallback is a multi-column box; with a fixed height it would add columns sideways, and inside an auto-layout table it is as wide as its tiles ask.
+test('LAY-34a masonry scrolls down, never sideways, and keeps to the width of its frame', async ({ page }, testInfo) => {
+  v3only('masonry tiers');
+  const narrow = testInfo.project.name.includes('narrow');
+  await openDirectory(page, 'assets/img/redwoods'); // 24 items: more than one screen of tiles
+  await setView(page, 'masonry');
+  if (narrow) await page.addStyleTag({ content: '.eureka__row:first-child .eureka__td-media > * { min-inline-size: 880px; }' }); // a tile with a wide minimum, as a host card can have
+  const table = page.locator('.eureka__table');
+  await expect.poll(() => table.evaluate((t) => t.tBodies[0].rows.length)).toBeGreaterThan(20);
+  const box = await table.evaluate((t) => {
+    const frame = t.closest('.eureka__table-wrapper').getBoundingClientRect(), own = t.getBoundingClientRect();
+    const rights = [...t.tBodies[0].rows].slice(1).map((r) => r.getBoundingClientRect().right);
+    return { tableWidth: own.width, frameWidth: frame.width, sideways: t.scrollWidth - t.clientWidth, bodySideways: t.tBodies[0].scrollWidth - t.tBodies[0].clientWidth, furthest: Math.max(...rights) - own.right, scrolls: t.scrollHeight > t.clientHeight + 1, overflowY: getComputedStyle(t).overflowY };
+  });
+  expect(box.tableWidth).toBeLessThanOrEqual(box.frameWidth + 1);
+  expect(box.furthest, 'every tile but the wide one sits inside the table').toBeLessThanOrEqual(1);
+  if (narrow) return; // below 40em the page scrolls, not the table
+  expect(box.sideways).toBeLessThanOrEqual(1);
+  expect(box.bodySideways).toBeLessThanOrEqual(1);
+  expect(box).toMatchObject({ scrolls: true, overflowY: 'auto' });
+  expect(await table.evaluate((t) => { t.scrollTop = t.scrollHeight; return t.scrollTop; })).toBeGreaterThan(0);
+});
+
+// 08 THEME-09: an icon's display is the stylesheet's, so a host reset that makes every svg a block does not break a label and its icon apart.
+test('THEME-09 an icon declares its own display', async ({ page }, testInfo) => {
+  v3only('v3 stylesheet');
+  test.skip(testInfo.project.name.includes('narrow'), 'the header row is visually hidden below 40em');
+  await setView(page, 'table');
+  const icon = page.locator('.eureka__sort-button svg.icon').first();
+  expect(await icon.evaluate((svg) => getComputedStyle(svg).display)).toBe('inline-block');
+  const sameLine = await icon.evaluate((svg) => { const b = svg.closest('button').getBoundingClientRect(), i = svg.getBoundingClientRect(); return i.top >= b.top - 1 && i.bottom <= b.bottom + 1 && b.height < 2.5 * i.height; });
+  expect(sameLine).toBe(true);
+});
+
 test('LAY-21 the actions row appears only on the focused row and spans the row', async ({ page }) => {
   await setView(page, 'table');
   const row = await focusRow(page, 'schildpad.jpg');
