@@ -21,3 +21,4 @@ export { default as themeTokens } from './data/theme-tokens.js';
 export * from './filter-examples.js';
 export * from './filter-registry.js';
 export * from './filter-query.js';
+export * from './alt/index.js';

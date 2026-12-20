@@ -3,7 +3,7 @@
 import { resolveConfig, type Config, type PartialConfig } from '@markuptips/eureka-core';
 
 type Dict = Record<string, unknown>;
-const NESTED = new Set(['sort', 'headers', 'endpoints', 'intervals', 'callbacks', 'handlers', 'keymap']);
+const NESTED = new Set(['sort', 'headers', 'endpoints', 'intervals', 'callbacks', 'handlers', 'keymap', 'altSuggestions']);
 
 /** Merge partial configs; nested option groups merge one level deep. */
 export function mergeConfig(...parts: Array<PartialConfig | null | undefined>): PartialConfig {
@@ -21,7 +21,7 @@ export function mergeConfig(...parts: Array<PartialConfig | null | undefined>): 
 const sourceId = (v: string) => (/^\d+$/.test(v) ? Number(v) : v);
 
 /** Attributes understood by the element (kebab-case). Boolean `no-*` attributes switch features off. */
-export const ATTRIBUTES = ['api', 'lang', 'source', 'path', 'mode', 'storage-prefix', 'uid', 'assets', 'base-path', 'worker', 'i18n', 'tree-open', 'history', 'no-storage', 'no-remember-location', 'no-uploads', 'no-dnd', 'no-rename', 'no-delete', 'no-move', 'no-download', 'no-quick-preview', 'no-crop', 'no-masonry', 'no-fullscreen', 'no-welcome', 'no-choose', 'no-choose-multiple', 'confirm-delete', 'always-welcome', 'learn-more', 'thumbnails', 'tree-depth', 'no-list-folders', 'hide-caption-files', 'windowing', 'no-windowing'] as const;
+export const ATTRIBUTES = ['api', 'lang', 'source', 'path', 'mode', 'storage-prefix', 'uid', 'assets', 'base-path', 'worker', 'i18n', 'tree-open', 'history', 'no-storage', 'no-remember-location', 'no-uploads', 'no-dnd', 'no-rename', 'no-delete', 'no-move', 'no-download', 'no-quick-preview', 'no-crop', 'no-masonry', 'no-fullscreen', 'no-welcome', 'no-choose', 'no-choose-multiple', 'confirm-delete', 'always-welcome', 'learn-more', 'thumbnails', 'tree-depth', 'no-list-folders', 'hide-caption-files', 'windowing', 'no-windowing', 'alt-suggestions'] as const;
 
 export function configFromAttributes(el: Element): PartialConfig {
   const c: PartialConfig = {};
@@ -66,6 +66,7 @@ export function configFromAttributes(el: Element): PartialConfig {
   const depth = Number(get('tree-depth')); if (Number.isInteger(depth) && depth >= 1) c.treeDepth = depth;
   const above = Number(get('windowing')); if (has('windowing') && Number.isInteger(above) && above >= 0) c.windowing = above; // 10 PERF-12a
   if (has('no-windowing')) c.windowing = false;
+  if (has('alt-suggestions')) c.altSuggestions = (get('alt-suggestions') ?? '') as PartialConfig['altSuggestions']; // 01 CON-12d: the value names the built-in backend ("on-device"); core validates it, and an empty one stays off with a warning. Options and the host's own backend come through the configuration
   return c;
 }
 

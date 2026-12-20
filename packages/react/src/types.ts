@@ -1,4 +1,4 @@
-import type { ExpandDetail, FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@markuptips/eureka-core';
+import type { AltAcceptDetail, AltBuiltInBackend, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, ExpandDetail, FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@markuptips/eureka-core';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import type { EurekaBrowserElement } from './define.js';
 
@@ -52,6 +52,11 @@ export interface EurekaBrowserAttributes {
   noListFolders?: boolean;
   /** Leave caption sidecars paired with a video out of the listing; the video keeps its tracks. */
   hideCaptionFiles?: boolean;
+  /**
+   * Alt text suggestions (01 CON-12d), off unless set. The value says where pictures are described: `"on-device"` is the
+   * model built into the visitor's browser. Pass `config.altSuggestions` for options or a backend of your own.
+   */
+  altSuggestions?: AltBuiltInBackend;
   noFullscreen?: boolean;
   noWelcome?: boolean;
   noChoose?: boolean;
@@ -95,6 +100,18 @@ export interface EurekaBrowserProps extends EurekaBrowserAttributes {
   onError?: (detail: EurekaErrorDetail, event: CustomEvent<EurekaErrorDetail>) => void;
   /** Once per render of the browser (`eureka-statechange`). Prefer `useEurekaState` for reading state. */
   onStateChange?: (state: State, event: CustomEvent<{ state: State }>) => void;
+  /** Alt text suggestions (07 STATE-50d): the backend's availability and download progress (`eureka-alt-status`). */
+  onAltStatus?: (detail: AltStatusDetail, event: CustomEvent<AltStatusDetail>) => void;
+  /** A draft is ready for review (`eureka-alt-suggestion`). It is not saved. */
+  onAltSuggestion?: (detail: AltSuggestionDetail, event: CustomEvent<AltSuggestionDetail>) => void;
+  /**
+   * Save accepted alt text (`callbacks.altAccept`): persist `detail.text` (empty when `detail.decorative`) through your media
+   * source. Return a promise; the dialog waits for it and shows its error. Without this, the dialog offers Copy, not Save.
+   */
+  onAltAccept?: (detail: Omit<AltAcceptDetail, 'waitUntil'>) => void | Promise<unknown>;
+  /** A draft was dismissed (`eureka-alt-reject`). */
+  onAltReject?: (detail: AltRejectDetail, event: CustomEvent<AltRejectDetail>) => void;
+  onAltError?: (detail: AltErrorDetail, event: CustomEvent<AltErrorDetail>) => void;
   /**
    * Server-rendered Level 0 markup to enhance (the string `renderLevel0` of @markuptips/eureka-html returns).
    * Keep it referentially stable; React resets the element's children whenever it changes.

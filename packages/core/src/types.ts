@@ -1,5 +1,6 @@
 // Core types. Shapes follow spec/schema/*.json; keep them in sync.
 import type { HostAction } from './host-actions.js';
+import type { AltAcceptDetail, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, AltSuggestionsInput } from './alt/types.js';
 
 export type SourceId = number | string;
 
@@ -93,7 +94,7 @@ export interface DisplayRecord {
   haystack: string;
 }
 
-export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy' | 'preview';
+export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy' | 'altText' | 'preview';
 
 export interface Intervals { fetchDirectoryContents: false | number; updateSourceTree: false | number; searchBarPlaceholder: false | number }
 
@@ -151,7 +152,16 @@ export interface Config {
   assetsBasePath: string;
   iconSVG: string;
   intervals: Intervals;
-  callbacks: { choose?: (items: FileEntry | FileEntry[]) => void; close?: () => void };
+  callbacks: {
+    choose?: (items: FileEntry | FileEntry[]) => void;
+    close?: () => void;
+    /** Save accepted alt text (07 STATE-50d). Its promise holds the dialog open; Save is offered only when this is set. */
+    altAccept?: (entry: FileEntry, text: string, detail: Omit<AltAcceptDetail, 'waitUntil'>) => void | Promise<unknown>;
+    altReject?: (entry: FileEntry, detail: AltRejectDetail) => void;
+    altSuggestion?: (entry: FileEntry, text: string, detail: AltSuggestionDetail) => void;
+    altError?: (entry: FileEntry | null, detail: AltErrorDetail) => void;
+    altStatus?: (detail: AltStatusDetail) => void;
+  };
   handlers: { createFile?: (sourceId: SourceId, cd: string) => CreateFileHandlerResult };
   keymap?: Record<string, string[]>;
   /** Host-defined actions on rows and the choose bar (01 CON-12a); Level 1+ only. */
@@ -160,6 +170,8 @@ export interface Config {
   cards?: Record<string, string>;
   /** Host-defined previews: an entry's `card` name → the tag of the custom element that is the Quick Preview's body (01 CON-12c); Level 1+ only. */
   previews?: Record<string, string>;
+  /** Alt text suggestions (01 CON-12d), off by default. `'on-device'`, or an object with a `backend`, turns them on: the value says where pictures are described. Level 1+ only. */
+  altSuggestions: AltSuggestionsInput;
 }
 
 export type PartialConfig = { [K in keyof Config]?: Config[K] extends object ? Partial<Config[K]> : Config[K] } & Record<string, unknown>;
@@ -206,7 +218,8 @@ export const defaultConfig: Config = Object.freeze({
   iconSVG: './img/icons.svg',
   intervals: { fetchDirectoryContents: false, updateSourceTree: false, searchBarPlaceholder: false },
   callbacks: {},
-  handlers: {}
+  handlers: {},
+  altSuggestions: false
 }) as Config;
 
 /** Merge host options over the defaults. Unknown keys are kept (01 CON-10). */

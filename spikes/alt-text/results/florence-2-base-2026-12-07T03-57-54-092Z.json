@@ -1,0 +1,974 @@
+{
+  "runner": "florence-2-base",
+  "savedAt": "2026-12-07T03:57:54.085Z",
+  "maxEdge": 768,
+  "maxLength": 125,
+  "filenameContext": true,
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/6.28899.6 Chrome/156.0.8078.100 Safari/537.36",
+    "brands": [
+      "Not:A-Brand 8",
+      "Chromium 156"
+    ],
+    "platform": "macOS",
+    "hardwareConcurrency": 8,
+    "deviceMemoryGB": 16,
+    "crossOriginIsolated": true,
+    "storageQuotaGB": 4.1,
+    "storageUsageMB": 717,
+    "webgpuInWorker": {
+      "type": "probe",
+      "webgpu": true,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "description": ""
+      },
+      "maxBufferSize": 4294967292,
+      "shaderF16": true
+    },
+    "promptApi": {
+      "present": true,
+      "availability": "unavailable",
+      "byLanguage": {
+        "en": "unavailable",
+        "es": "unavailable",
+        "de": "unavailable",
+        "fr": "unavailable",
+        "ja": "unavailable",
+        "nl": "unavailable",
+        "it": "unavailable",
+        "pt": "unavailable"
+      }
+    }
+  },
+  "load": {
+    "type": "loaded",
+    "dtype": {
+      "embed_tokens": "fp16",
+      "vision_encoder": "fp16",
+      "encoder_model": "q4",
+      "decoder_model_merged": "q4"
+    },
+    "cached": false,
+    "ms": 3555.9800000190735,
+    "modelMs": 3491.6599999666214,
+    "bytes": 359667094,
+    "filesFromCache": 0,
+    "files": {
+      "preprocessor_config.json": 2673,
+      "tokenizer.json": 2297961,
+      "tokenizer_config.json": 197658,
+      "config.json": 5432,
+      "generation_config.json": 292,
+      "onnx/embed_tokens_fp16.onnx": 78780290,
+      "onnx/vision_encoder_fp16.onnx": 183930536,
+      "onnx/decoder_model_merged_q4.onnx": 64393474,
+      "onnx/encoder_model_q4.onnx": 30058778
+    },
+    "originStorageDeltaMB": 94
+  },
+  "summary": {
+    "runner": "florence-2-base",
+    "n": 30,
+    "errors": 0,
+    "load": {
+      "type": "loaded",
+      "dtype": {
+        "embed_tokens": "fp16",
+        "vision_encoder": "fp16",
+        "encoder_model": "q4",
+        "decoder_model_merged": "q4"
+      },
+      "cached": false,
+      "ms": 3555.9800000190735,
+      "modelMs": 3491.6599999666214,
+      "bytes": 359667094,
+      "filesFromCache": 0,
+      "files": {
+        "preprocessor_config.json": 2673,
+        "tokenizer.json": 2297961,
+        "tokenizer_config.json": 197658,
+        "config.json": 5432,
+        "generation_config.json": 292,
+        "onnx/embed_tokens_fp16.onnx": 78780290,
+        "onnx/vision_encoder_fp16.onnx": 183930536,
+        "onnx/decoder_model_merged_q4.onnx": 64393474,
+        "onnx/encoder_model_q4.onnx": 30058778
+      },
+      "originStorageDeltaMB": 94
+    },
+    "firstDraftMs": 2093.679999947548,
+    "medianMs": 1129.6499999761581,
+    "p90Ms": 1305.6100000143051,
+    "medianFirstTokenMs": 737.2800000309944,
+    "medianPrepMs": 6.555000007152557,
+    "subjectHit": 0.7717391304347826,
+    "textRecall": 0.8875,
+    "inventedNumbers": 4,
+    "overLength": 25,
+    "openerStripped": 7,
+    "empty": 0,
+    "abortTest": {
+      "fixture": "photo-eagle",
+      "abortAfterMs": 300,
+      "trials": [
+        {
+          "outcome": "interrupted",
+          "totalMs": 1192.9399999976158,
+          "stopLatencyMs": 890.964999973774
+        },
+        {
+          "outcome": "interrupted",
+          "totalMs": 1141.9350000023842,
+          "stopLatencyMs": 839.9950000047684
+        },
+        {
+          "outcome": "interrupted",
+          "totalMs": 1147.6550000309944,
+          "stopLatencyMs": 846.0900000333786
+        }
+      ]
+    },
+    "activationTest": null
+  },
+  "abortTest": {
+    "fixture": "photo-eagle",
+    "abortAfterMs": 300,
+    "trials": [
+      {
+        "outcome": "interrupted",
+        "totalMs": 1192.9399999976158,
+        "stopLatencyMs": 890.964999973774
+      },
+      {
+        "outcome": "interrupted",
+        "totalMs": 1141.9350000023842,
+        "stopLatencyMs": 839.9950000047684
+      },
+      {
+        "outcome": "interrupted",
+        "totalMs": 1147.6550000309944,
+        "stopLatencyMs": 846.0900000333786
+      }
+    ]
+  },
+  "activationTest": null,
+  "items": [
+    {
+      "id": "chart-bar",
+      "kind": "chart",
+      "file": "synthetic/chart-bar.png",
+      "truth": "bar chart of visitors per month, Jan–Apr 2026",
+      "type": "described",
+      "raw": "A bar graph is titled \"Visitors per month, 2026\". The bars are blue and have different numbers on them. There are four boxes in the bar. ",
+      "ms": 2093.679999947548,
+      "firstTokenMs": 1517.074999988079,
+      "tokens": 26,
+      "interrupted": false,
+      "prepMs": 22.125,
+      "inputSize": [
+        768,
+        584
+      ],
+      "sourceBytes": 27746,
+      "clean": "A bar graph is titled \"Visitors per month, 2026\". The bars are blue and have different numbers on them. There are four boxes in the bar.",
+      "scores": {
+        "length": 136,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "text-poster",
+      "kind": "text",
+      "file": "synthetic/text-poster.png",
+      "truth": "poster: Farmers Market, Saturdays 8 to 12, Town Square",
+      "type": "described",
+      "raw": "A square with a black border has the words \"Farmers Market\" in large, bold font. Below that are smaller black letters that say \"Saturday 8-12 Town Square\". The background of the square is white.",
+      "ms": 1259.9300000071526,
+      "firstTokenMs": 780.0250000357628,
+      "tokens": 34,
+      "interrupted": false,
+      "prepMs": 9.055000007152557,
+      "inputSize": [
+        614,
+        768
+      ],
+      "sourceBytes": 44883,
+      "clean": "A square with a black border has the words \"Farmers Market\" in large, bold font. Below that are smaller black letters that say \"Saturday 8-12 Town Square\". The background of the square is white.",
+      "scores": {
+        "length": 194,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 0.8,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "ui-signin",
+      "kind": "screenshot",
+      "file": "synthetic/ui-signin.png",
+      "truth": "screenshot of a sign-in form with Email and Password fields and a Sign in button",
+      "type": "described",
+      "raw": "A white square with black writing on it. There are four boxes in the square. The first box is foremail and the second box has password. Below that there is a blue button that says Sign in. ",
+      "ms": 1227.9550000429153,
+      "firstTokenMs": 746.1500000357628,
+      "tokens": 37,
+      "interrupted": false,
+      "prepMs": 28.50499999523163,
+      "inputSize": [
+        768,
+        538
+      ],
+      "sourceBytes": 28030,
+      "clean": "A white square with black writing on it. There are four boxes in the square. The first box is foremail and the second box has password. Below that there is a blue button that says Sign in.",
+      "scores": {
+        "length": 188,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 0.75,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "shapes",
+      "kind": "diagram",
+      "file": "synthetic/shapes.png",
+      "truth": "a red circle to the left of a blue square on white",
+      "type": "described",
+      "raw": "A red circle is on the left. On the right there is a blue rectangle. The background is white. The red circle has a hole in it. ",
+      "ms": 1131.4850000143051,
+      "firstTokenMs": 814.4350000023842,
+      "tokens": 27,
+      "interrupted": false,
+      "prepMs": 6.555000007152557,
+      "inputSize": [
+        768,
+        512
+      ],
+      "sourceBytes": 13586,
+      "clean": "A red circle is on the left. On the right there is a blue rectangle. The background is white. The red circle has a hole in it.",
+      "scores": {
+        "length": 126,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 0.75,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "wordmark",
+      "kind": "logo",
+      "file": "synthetic/wordmark.png",
+      "truth": "logo: wordmark \"Northwind Bakery\"",
+      "type": "described",
+      "raw": "The image is a black background with yellow text in the center. The text reads \"Northwind Bakery\" and there is a circle with three arrows inside of it. The arrow is pointing to the left. The logo appears to be made of metal.",
+      "ms": 1283.3400000333786,
+      "firstTokenMs": 771.875,
+      "tokens": 43,
+      "interrupted": false,
+      "prepMs": 6.665000021457672,
+      "inputSize": [
+        768,
+        307
+      ],
+      "sourceBytes": 26136,
+      "clean": "The image is a black background with yellow text in the center. The text reads \"Northwind Bakery\" and there is a circle with three arrows inside of it. The arrow is pointing to the left. The logo appears to be made of metal.",
+      "scores": {
+        "length": 224,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": 1,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-golden-hour",
+      "kind": "illustration",
+      "file": "demo/demo-golden-hour.svg",
+      "truth": "Eureka demo illustration \"photos/golden-hour.svg\"",
+      "type": "described",
+      "raw": "A graphic of green trees. The trees are outlined in a light green color and have black lines going through them. There is a white moon above the trees. ",
+      "ms": 1079.1800000071526,
+      "firstTokenMs": 754.0950000286102,
+      "tokens": 29,
+      "interrupted": false,
+      "prepMs": 6.310000002384186,
+      "inputSize": [
+        576,
+        768
+      ],
+      "sourceBytes": 18355,
+      "clean": "Green trees. The trees are outlined in a light green color and have black lines going through them. There is a white moon above the trees.",
+      "scores": {
+        "length": 138,
+        "overLength": true,
+        "openerStripped": true,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-sea-stack",
+      "kind": "illustration",
+      "file": "demo/demo-sea-stack.svg",
+      "truth": "Eureka demo illustration \"photos/coast/sea-stack.svg\"",
+      "type": "described",
+      "raw": "A graphic of trees. The trees are all green and have pointed tops. There is a field of grass under the trees. ",
+      "ms": 972.375,
+      "firstTokenMs": 725.5649999976158,
+      "tokens": 22,
+      "interrupted": false,
+      "prepMs": 4.790000021457672,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 16237,
+      "clean": "Trees. The trees are all green and have pointed tops. There is a field of grass under the trees.",
+      "scores": {
+        "length": 96,
+        "overLength": false,
+        "openerStripped": true,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-redwood-01",
+      "kind": "illustration",
+      "file": "demo/demo-redwood-01.svg",
+      "truth": "Eureka demo illustration \"photos/redwoods/redwood-01.svg\"",
+      "type": "described",
+      "raw": "A graphic of green trees. The trees are outlined in a light green color and have brown tips on the bottom of each tree. There is a solid blue background behind the trees. ",
+      "ms": 1099.125,
+      "firstTokenMs": 734.4049999713898,
+      "tokens": 33,
+      "interrupted": false,
+      "prepMs": 6.110000014305115,
+      "inputSize": [
+        576,
+        768
+      ],
+      "sourceBytes": 18345,
+      "clean": "Green trees. The trees are outlined in a light green color and have brown tips on the bottom of each tree. There is a solid blue background behind the trees.",
+      "scores": {
+        "length": 157,
+        "overLength": true,
+        "openerStripped": true,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-morning-fog",
+      "kind": "illustration",
+      "file": "demo/demo-morning-fog.svg",
+      "truth": "Eureka demo illustration \"photos/morning-fog.svg\"",
+      "type": "described",
+      "raw": "A graphic of a forest with trees. The trees are green and have yellow base. There is a sun in the sky that is orange. ",
+      "ms": 1001.1750000119209,
+      "firstTokenMs": 728.4200000166893,
+      "tokens": 25,
+      "interrupted": false,
+      "prepMs": 5.905000030994415,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 17809,
+      "clean": "A forest with trees. The trees are green and have yellow base. There is a sun in the sky that is orange.",
+      "scores": {
+        "length": 104,
+        "overLength": false,
+        "openerStripped": true,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-badge",
+      "kind": "illustration",
+      "file": "demo/demo-badge.svg",
+      "truth": "Eureka demo illustration \"logos/badge.svg\"",
+      "type": "described",
+      "raw": "A simple image of a white triangle is on a light blue background. The triangle has a small white line at the bottom, and a thin white line that goes up to the top. There is a small grey bar at the base of the triangle. The entire image is square in shape.",
+      "ms": 1305.6100000143051,
+      "firstTokenMs": 731.6750000119209,
+      "tokens": 53,
+      "interrupted": false,
+      "prepMs": 4.264999985694885,
+      "inputSize": [
+        384,
+        384
+      ],
+      "sourceBytes": 341,
+      "clean": "A simple image of a white triangle is on a light blue background. The triangle has a small white line at the bottom, and a thin white line that goes up to the top. There is a small grey bar at the base of the triangle.",
+      "scores": {
+        "length": 218,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-welcome",
+      "kind": "illustration",
+      "file": "demo/demo-welcome.svg",
+      "truth": "Eureka demo illustration \"welcome.svg\"",
+      "type": "described",
+      "raw": "A graphic of a forest with trees. The trees are green and have pointed tops. There is a blue sky behind the trees. There are small yellow sun in the middle of the trees that are white. ",
+      "ms": 1185.2599999904633,
+      "firstTokenMs": 744.3799999952316,
+      "tokens": 37,
+      "interrupted": false,
+      "prepMs": 4.724999964237213,
+      "inputSize": [
+        768,
+        432
+      ],
+      "sourceBytes": 16927,
+      "clean": "A forest with trees. The trees are green and have pointed tops. There is a blue sky behind the trees. There are small yellow sun in the middle of the trees that are white.",
+      "scores": {
+        "length": 171,
+        "overLength": true,
+        "openerStripped": true,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "demo-wide-banner-final",
+      "kind": "illustration",
+      "file": "demo/demo-wide-banner-final.svg",
+      "truth": "Eureka demo illustration \"Wide Banner (final).svg\"",
+      "type": "described",
+      "raw": "There are several umbrellas in the image. The umbrellAS are all different colors. There is a yellow sky behind them. ",
+      "ms": 998.085000038147,
+      "firstTokenMs": 737.2800000309944,
+      "tokens": 20,
+      "interrupted": false,
+      "prepMs": 6.930000007152557,
+      "inputSize": [
+        768,
+        128
+      ],
+      "sourceBytes": 14587,
+      "clean": "There are several umbrellas in the image. The umbrellAS are all different colors. There is a yellow sky behind them.",
+      "scores": {
+        "length": 116,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": null,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-eagle",
+      "kind": "photo",
+      "file": "local/photo-eagle.jpg",
+      "truth": "eagle",
+      "type": "described",
+      "raw": "A picture of a bald eagle is shown. The background of the picture is black. The bald eagle has white fur on its head and neck. His beak is yellow and his eyes are brown.",
+      "ms": 1158.4449999928474,
+      "firstTokenMs": 739.5149999856949,
+      "tokens": 35,
+      "interrupted": false,
+      "prepMs": 7.8950000405311584,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 84711,
+      "clean": "A bald eagle is shown. The background of the picture is black. The bald eagle has white fur on its head and neck. His beak is yellow and his eyes are brown.",
+      "scores": {
+        "length": 156,
+        "overLength": true,
+        "openerStripped": true,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-owl",
+      "kind": "photo",
+      "file": "local/photo-owl.jpg",
+      "truth": "owl",
+      "type": "described",
+      "raw": "The image is of a owl. The owl has yellow eyes and white feathers on its chest. The owls beak is black and the eyes are large and round. The background is white.",
+      "ms": 1119.8199999928474,
+      "firstTokenMs": 735.3549999594688,
+      "tokens": 33,
+      "interrupted": false,
+      "prepMs": 5.694999992847443,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 148925,
+      "clean": "The image is of a owl. The owl has yellow eyes and white feathers on its chest. The owls beak is black and the eyes are large and round. The background is white.",
+      "scores": {
+        "length": 161,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-parrot",
+      "kind": "photo",
+      "file": "local/photo-parrot.jpg",
+      "truth": "parrot",
+      "type": "described",
+      "raw": "A close up of a red and yellow parrot. The bird has large black eyes. There is green background behind the parrot with orange feathers on it. ",
+      "ms": 1071.3299999833107,
+      "firstTokenMs": 743.5649999976158,
+      "tokens": 27,
+      "interrupted": false,
+      "prepMs": 5.439999997615814,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 88173,
+      "clean": "A close up of a red and yellow parrot. The bird has large black eyes. There is green background behind the parrot with orange feathers on it.",
+      "scores": {
+        "length": 141,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-penguin",
+      "kind": "photo",
+      "file": "local/photo-penguin.jpg",
+      "truth": "penguin",
+      "type": "described",
+      "raw": "A black and white penguin is standing against a blue background. The penguin has a yellow beak. It's eyes are black, but it has small black circles around the beak that are also black. The neck of the penguin appears to be white with black dots on it. The top of the bird's head is black with a yellow circle in the middle of it.",
+      "ms": 1545.5550000071526,
+      "firstTokenMs": 754.2199999690056,
+      "tokens": 65,
+      "interrupted": false,
+      "prepMs": 21.615000009536743,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 48290,
+      "clean": "A black and white penguin is standing against a blue background. The penguin has a yellow beak. It's eyes are black, but it has small black circles around the beak that are also black.",
+      "scores": {
+        "length": 184,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-zebra",
+      "kind": "photo",
+      "file": "local/photo-zebra.jpg",
+      "truth": "zebra",
+      "type": "described",
+      "raw": "A zebra is standing in a field. The zebra has black and white stripes on it's body. There are tall weeds under the zebra. ",
+      "ms": 1042.0849999785423,
+      "firstTokenMs": 736.5550000071526,
+      "tokens": 24,
+      "interrupted": false,
+      "prepMs": 7.379999995231628,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 124712,
+      "clean": "A zebra is standing in a field. The zebra has black and white stripes on it's body. There are tall weeds under the zebra.",
+      "scores": {
+        "length": 121,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-sunflower",
+      "kind": "photo",
+      "file": "local/photo-sunflower.jpg",
+      "truth": "sunflower",
+      "type": "described",
+      "raw": "The sunflower is bright yellow. The petals of the flower are pointed upwards. There are small black seeds in the middle of the petals. The sky behind the sunflower has a deep blue color.",
+      "ms": 1136.7099999785423,
+      "firstTokenMs": 720.9750000238419,
+      "tokens": 34,
+      "interrupted": false,
+      "prepMs": 6.129999995231628,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 138482,
+      "clean": "The sunflower is bright yellow. The petals of the flower are pointed upwards. There are small black seeds in the middle of the petals. The sky behind the sunflower has a deep blue color.",
+      "scores": {
+        "length": 186,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-red-rose",
+      "kind": "photo",
+      "file": "local/photo-red-rose.jpg",
+      "truth": "red rose",
+      "type": "described",
+      "raw": "The image is of a red rose. The petals are ruffled and the color is vibrant. There is a small opening in the middle of the flower. The stem of the rose is curled up. ",
+      "ms": 1129.6499999761581,
+      "firstTokenMs": 717.4200000166893,
+      "tokens": 35,
+      "interrupted": false,
+      "prepMs": 5.76500004529953,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 74424,
+      "clean": "The image is of a red rose. The petals are ruffled and the color is vibrant. There is a small opening in the middle of the flower. The stem of the rose is curled up.",
+      "scores": {
+        "length": 165,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-dandelion",
+      "kind": "photo",
+      "file": "local/photo-dandelion.jpg",
+      "truth": "dandelion",
+      "type": "described",
+      "raw": "A dandelion is in the foreground. The dandelions have white, light blue and dark brown petals. There are long, thin, white hairs coming out of the center of the flower. The stem of the plant is green. The background is a solid green color. The sun is shining on the petal of the dandelier.",
+      "ms": 1524.2599999904633,
+      "firstTokenMs": 739.625,
+      "tokens": 54,
+      "interrupted": false,
+      "prepMs": 5.944999992847443,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 124303,
+      "clean": "A dandelion is in the foreground. The dandelions have white, light blue and dark brown petals. There are long, thin, white hairs coming out of the center of the flower. The stem of the plant is green. The background is a solid green color.",
+      "scores": {
+        "length": 239,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-lotus",
+      "kind": "photo",
+      "file": "local/photo-lotus.jpg",
+      "truth": "lotus",
+      "type": "described",
+      "raw": "A large pink flower with a yellow center. There are small petals on the top of the flower. There is green leaves behind the flower and there are small droplets of water in front of it. ",
+      "ms": 1232.9350000023842,
+      "firstTokenMs": 757.4900000095367,
+      "tokens": 36,
+      "interrupted": false,
+      "prepMs": 7.514999985694885,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 78727,
+      "clean": "A large pink flower with a yellow center. There are small petals on the top of the flower. There is green leaves behind the flower and there are small droplets of water in front of it.",
+      "scores": {
+        "length": 184,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 0,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-guitar",
+      "kind": "photo",
+      "file": "local/photo-guitar.jpg",
+      "truth": "guitar",
+      "type": "described",
+      "raw": "The guitar is brown. The strings are white and the neck of the guitar is gold. There are knobs on the guitar for controlling the strings. ",
+      "ms": 1053.324999988079,
+      "firstTokenMs": 735,
+      "tokens": 26,
+      "interrupted": false,
+      "prepMs": 8.460000038146973,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 97828,
+      "clean": "The guitar is brown. The strings are white and the neck of the guitar is gold. There are knobs on the guitar for controlling the strings.",
+      "scores": {
+        "length": 137,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-piano",
+      "kind": "photo",
+      "file": "local/photo-piano.jpg",
+      "truth": "piano",
+      "type": "described",
+      "raw": "The image is of a piano. The keys on the piano are black and white. There are red lines in between the black keys. ",
+      "ms": 1011.839999973774,
+      "firstTokenMs": 744.535000026226,
+      "tokens": 24,
+      "interrupted": false,
+      "prepMs": 5.425000011920929,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 50225,
+      "clean": "The image is of a piano. The keys on the piano are black and white. There are red lines in between the black keys.",
+      "scores": {
+        "length": 114,
+        "overLength": false,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-violin",
+      "kind": "photo",
+      "file": "local/photo-violin.jpg",
+      "truth": "violin",
+      "type": "described",
+      "raw": "The image is of a red violin. There are four black circles on the sides of the violin. The strings of the instrument are visible in front of the wall. In the center of the image there is a white box with a silver top inside it. ",
+      "ms": 1266.5299999713898,
+      "firstTokenMs": 734.1399999856949,
+      "tokens": 47,
+      "interrupted": false,
+      "prepMs": 6.564999997615814,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 102298,
+      "clean": "The image is of a red violin. There are four black circles on the sides of the violin. The strings of the instrument are visible in front of the wall. In the center of the image there is a white box with a silver top inside it.",
+      "scores": {
+        "length": 227,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-turntable",
+      "kind": "photo",
+      "file": "local/photo-turntable.jpg",
+      "truth": "turntable",
+      "type": "described",
+      "raw": "A round black object has a silver border around it. There are small white dots on the edges of the circular object. In the center of the circle is a red button that says \"1, Magic 2, Revolution 3, Boom 4, Unbelievable\". ",
+      "ms": 1272.0499999523163,
+      "firstTokenMs": 722.4199999570847,
+      "tokens": 42,
+      "interrupted": false,
+      "prepMs": 9.034999966621399,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 129642,
+      "clean": "A round black object has a silver border around it. There are small white dots on the edges of the circular object. In the center of the circle is a red button that says \"1, Magic 2, Revolution 3, Boom 4, Unbelievable\".",
+      "scores": {
+        "length": 219,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 0,
+        "text": null,
+        "inventedNumbers": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "id": "photo-cactus",
+      "kind": "photo",
+      "file": "local/photo-cactus.jpg",
+      "truth": "cactus",
+      "type": "described",
+      "raw": "The image is a close up of a plant. The plant has small, brown stalks with long stems. There are small, thin stalks in the middle of the plant. There is a shadow on the ground behind them. ",
+      "ms": 1176.2450000047684,
+      "firstTokenMs": 727.2949999570847,
+      "tokens": 38,
+      "interrupted": false,
+      "prepMs": 7.394999980926514,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 167081,
+      "clean": "The image is a close up of a plant. The plant has small, brown stalks with long stems. There are small, thin stalks in the middle of the plant. There is a shadow on the ground behind them.",
+      "scores": {
+        "length": 188,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 0,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-earth",
+      "kind": "photo",
+      "file": "local/photo-earth.jpg",
+      "truth": "earth",
+      "type": "described",
+      "raw": "The image is of the Earth. The background is black. The earth appears to be blue and has some white spots on it. There are no clouds in the sky. ",
+      "ms": 1033.9700000286102,
+      "firstTokenMs": 712.4850000143051,
+      "tokens": 30,
+      "interrupted": false,
+      "prepMs": 8.865000009536743,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 110651,
+      "clean": "The image is of the Earth. The background is black. The earth appears to be blue and has some white spots on it. There are no clouds in the sky.",
+      "scores": {
+        "length": 144,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-lightning",
+      "kind": "photo",
+      "file": "local/photo-lightning.jpg",
+      "truth": "lightning",
+      "type": "described",
+      "raw": "A picture of a bright pink and white lightning bolt. The lightning bolt is in the center of the image. There are five visible cracks on the purple background. ",
+      "ms": 1063.1399999856949,
+      "firstTokenMs": 747.7950000166893,
+      "tokens": 29,
+      "interrupted": false,
+      "prepMs": 6.210000038146973,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 70256,
+      "clean": "A bright pink and white lightning bolt. The lightning bolt is in the center of the image. There are five visible cracks on the purple background.",
+      "scores": {
+        "length": 145,
+        "overLength": true,
+        "openerStripped": true,
+        "mention": 1,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-fortune-cookie",
+      "kind": "photo",
+      "file": "local/photo-fortune-cookie.jpg",
+      "truth": "fortune cookie",
+      "type": "described",
+      "raw": "A baked good is displayed on a white background. The baked good looks to be a bread roll or bagel. It has a light brown color and some small bits of rust visible on it.",
+      "ms": 1105.5649999976158,
+      "firstTokenMs": 734.589999973774,
+      "tokens": 35,
+      "interrupted": false,
+      "prepMs": 7.449999988079071,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 56467,
+      "clean": "A baked good is displayed on a white background. The baked good looks to be a bread roll or bagel. It has a light brown color and some small bits of rust visible on it.",
+      "scores": {
+        "length": 168,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 0,
+        "text": null,
+        "inventedNumbers": []
+      }
+    },
+    {
+      "id": "photo-gingerbread-man",
+      "kind": "photo",
+      "file": "local/photo-gingerbread-man.jpg",
+      "truth": "gingerbread man",
+      "type": "described",
+      "raw": "A cookie is shaped like a person. The cookie is brown and has white frosting around it. There are small round white balls in the middle of the cookies. ",
+      "ms": 1071.0649999976158,
+      "firstTokenMs": 748.3950000405312,
+      "tokens": 29,
+      "interrupted": false,
+      "prepMs": 6.464999973773956,
+      "inputSize": [
+        512,
+        512
+      ],
+      "sourceBytes": 94995,
+      "clean": "A cookie is shaped like a person. The cookie is brown and has white frosting around it. There are small round white balls in the middle of the cookies.",
+      "scores": {
+        "length": 151,
+        "overLength": true,
+        "openerStripped": false,
+        "mention": 0,
+        "text": null,
+        "inventedNumbers": []
+      }
+    }
+  ]
+}

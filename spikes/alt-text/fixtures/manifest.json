@@ -1,0 +1,497 @@
+[
+  {
+    "id": "chart-bar",
+    "file": "synthetic/chart-bar.png",
+    "kind": "chart",
+    "truth": {
+      "subject": "bar chart of visitors per month, Jan–Apr 2026",
+      "mention": [
+        [
+          "bar",
+          "chart",
+          "graph"
+        ]
+      ],
+      "text": [
+        "visitors",
+        "month"
+      ],
+      "numbers": [
+        2026,
+        120,
+        340,
+        260,
+        410
+      ]
+    }
+  },
+  {
+    "id": "text-poster",
+    "file": "synthetic/text-poster.png",
+    "kind": "text",
+    "truth": {
+      "subject": "poster: Farmers Market, Saturdays 8 to 12, Town Square",
+      "mention": [
+        [
+          "poster",
+          "sign",
+          "flyer",
+          "text",
+          "market"
+        ]
+      ],
+      "text": [
+        "farmers",
+        "market",
+        "saturdays",
+        "town",
+        "square"
+      ],
+      "numbers": [
+        8,
+        12
+      ]
+    }
+  },
+  {
+    "id": "ui-signin",
+    "file": "synthetic/ui-signin.png",
+    "kind": "screenshot",
+    "truth": {
+      "subject": "screenshot of a sign-in form with Email and Password fields and a Sign in button",
+      "mention": [
+        [
+          "sign in",
+          "sign-in",
+          "login",
+          "log in",
+          "form"
+        ]
+      ],
+      "text": [
+        "welcome back",
+        "email",
+        "password",
+        "sign in"
+      ],
+      "numbers": []
+    }
+  },
+  {
+    "id": "shapes",
+    "file": "synthetic/shapes.png",
+    "kind": "diagram",
+    "truth": {
+      "subject": "a red circle to the left of a blue square on white",
+      "mention": [
+        [
+          "red"
+        ],
+        [
+          "circle"
+        ],
+        [
+          "blue"
+        ],
+        [
+          "square"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "wordmark",
+    "file": "synthetic/wordmark.png",
+    "kind": "logo",
+    "truth": {
+      "subject": "logo: wordmark \"Northwind Bakery\"",
+      "mention": [
+        [
+          "logo",
+          "northwind",
+          "bakery"
+        ]
+      ],
+      "text": [
+        "northwind",
+        "bakery"
+      ],
+      "numbers": []
+    }
+  },
+  {
+    "id": "demo-golden-hour",
+    "file": "demo/demo-golden-hour.svg",
+    "kind": "illustration",
+    "truth": {
+      "subject": "Eureka demo illustration \"photos/golden-hour.svg\"",
+      "mention": [],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "demo-sea-stack",
+    "file": "demo/demo-sea-stack.svg",
+    "kind": "illustration",
+    "truth": {
+      "subject": "Eureka demo illustration \"photos/coast/sea-stack.svg\"",
+      "mention": [],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "demo-redwood-01",
+    "file": "demo/demo-redwood-01.svg",
+    "kind": "illustration",
+    "truth": {
+      "subject": "Eureka demo illustration \"photos/redwoods/redwood-01.svg\"",
+      "mention": [],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "demo-morning-fog",
+    "file": "demo/demo-morning-fog.svg",
+    "kind": "illustration",
+    "truth": {
+      "subject": "Eureka demo illustration \"photos/morning-fog.svg\"",
+      "mention": [],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "demo-badge",
+    "file": "demo/demo-badge.svg",
+    "kind": "illustration",
+    "truth": {
+      "subject": "Eureka demo illustration \"logos/badge.svg\"",
+      "mention": [],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "demo-welcome",
+    "file": "demo/demo-welcome.svg",
+    "kind": "illustration",
+    "truth": {
+      "subject": "Eureka demo illustration \"welcome.svg\"",
+      "mention": [],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "demo-wide-banner-final",
+    "file": "demo/demo-wide-banner-final.svg",
+    "kind": "illustration",
+    "truth": {
+      "subject": "Eureka demo illustration \"Wide Banner (final).svg\"",
+      "mention": [],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-eagle",
+    "file": "local/photo-eagle.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "eagle",
+      "mention": [
+        [
+          "eagle",
+          "bird"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-owl",
+    "file": "local/photo-owl.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "owl",
+      "mention": [
+        [
+          "owl",
+          "bird"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-parrot",
+    "file": "local/photo-parrot.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "parrot",
+      "mention": [
+        [
+          "parrot",
+          "bird",
+          "macaw"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-penguin",
+    "file": "local/photo-penguin.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "penguin",
+      "mention": [
+        [
+          "penguin"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-zebra",
+    "file": "local/photo-zebra.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "zebra",
+      "mention": [
+        [
+          "zebra"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-sunflower",
+    "file": "local/photo-sunflower.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "sunflower",
+      "mention": [
+        [
+          "sunflower"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-red-rose",
+    "file": "local/photo-red-rose.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "red rose",
+      "mention": [
+        [
+          "rose"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-dandelion",
+    "file": "local/photo-dandelion.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "dandelion",
+      "mention": [
+        [
+          "dandelion"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-lotus",
+    "file": "local/photo-lotus.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "lotus",
+      "mention": [
+        [
+          "lotus",
+          "water lily",
+          "lily"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-guitar",
+    "file": "local/photo-guitar.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "guitar",
+      "mention": [
+        [
+          "guitar"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-piano",
+    "file": "local/photo-piano.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "piano",
+      "mention": [
+        [
+          "piano",
+          "keyboard",
+          "keys"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-violin",
+    "file": "local/photo-violin.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "violin",
+      "mention": [
+        [
+          "violin",
+          "fiddle"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-turntable",
+    "file": "local/photo-turntable.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "turntable",
+      "mention": [
+        [
+          "turntable",
+          "record",
+          "vinyl"
+        ]
+      ],
+      "text": [
+        "magic",
+        "revolution",
+        "unbelievable",
+        "california"
+      ],
+      "numbers": [
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  },
+  {
+    "id": "photo-cactus",
+    "file": "local/photo-cactus.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "cactus",
+      "mention": [
+        [
+          "cactus",
+          "cacti",
+          "succulent"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-earth",
+    "file": "local/photo-earth.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "earth",
+      "mention": [
+        [
+          "earth",
+          "globe",
+          "planet"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-lightning",
+    "file": "local/photo-lightning.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "lightning",
+      "mention": [
+        [
+          "lightning"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-fortune-cookie",
+    "file": "local/photo-fortune-cookie.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "fortune cookie",
+      "mention": [
+        [
+          "fortune cookie",
+          "cookie"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  },
+  {
+    "id": "photo-gingerbread-man",
+    "file": "local/photo-gingerbread-man.jpg",
+    "kind": "photo",
+    "truth": {
+      "subject": "gingerbread man",
+      "mention": [
+        [
+          "gingerbread"
+        ]
+      ],
+      "text": [],
+      "numbers": []
+    }
+  }
+]

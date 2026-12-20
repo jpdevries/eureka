@@ -109,6 +109,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `handlers.createFile(sourceId, cd)` | optional | Returns `{href, target, onClick?}` for a "Create File" affordance |
 | `actions` | `[]` | Host-defined actions on rows and the choose bar (CON-12a); Level 1+ only |
 | `cards` | `{}` | Host-defined cards: a map from an entry's `card` name to the tag of a custom element the host defines (CON-12b); Level 1+ only |
+| `altSuggestions` | `false` | Alt text suggestions (CON-12d): `'on-device'`, or an options object with a `backend`, turns them on; Level 1+ only |
 | `api` | REST client | Optional adapter replacing the REST calls (07 §7); supersedes v2 "decorated actions" |
 
 - **CON-04** A source MAY declare `capabilities` (`upload`,
@@ -227,3 +228,40 @@ defaults live in `schema/config.json`; the table is the human index.
     preview body grows with its content, scrolls, and may hold links
     and buttons. The same tag MAY appear in both maps; in the dialog it
     carries the class `eureka__preview__content`, not `eureka__card`.
+- **CON-12d** Alt text suggestions (Level 1+ only, off by default).
+  With `altSuggestions` set, the instance offers to draft alternative
+  text for images: a model writes a draft, a person reviews it, and
+  only the person's Save changes anything (02 HTML-93, 07 STATE-50d).
+  Drafts are never saved, shown as an item's `alt`, or announced as
+  fact on their own.
+  - The value says where pictures are described, and there is no bare
+    "on": `true`, an empty attribute and an object without `backend`
+    leave the feature off with a console warning, so nobody turns it
+    on without choosing where a picture goes. `'on-device'` (the
+    attribute `alt-suggestions="on-device"`) is whichever built-in
+    model runs in the visitor's browser, and a picture never leaves
+    it; `'prompt-api'` names the one built-in backend there is so far,
+    the browser's own model. An object is `{ backend, …options }`.
+  - `backend` is one of those names or the host's own: a function
+    `(image: Blob, context, { signal }) => Promise<string>` or an
+    object implementing `availability()`, `describe()` and optionally
+    `prepare()`. A function is treated as remote: the dialog tells the
+    person the picture is sent to it. The host's own backend can only
+    come through the configuration property, never JSON or the
+    attribute.
+  - The other fields: `concurrency` (1), `maxLength` (125, a target the
+    prompt and the dialog's counter use, not a hard cut), `language`
+    (the instance locale), `systemPrompt`, `maxImageSize` (768, the
+    long edge a picture is scaled to before inference), `minImageSize`
+    (48), `cache` (`get`/`set`, default in memory),
+    `shouldGenerate(entry)` and `getContext(entry)`. A JSON
+    configuration can carry every field but the functions.
+  - An invalid field is dropped with a console warning; an unknown or
+    unavailable `backend` turns the feature off with a warning rather
+    than falling back to another backend, so a host never sends
+    pictures somewhere it did not choose. When no backend can run in
+    the visitor's browser the feature is absent: no control, no
+    dialog, no message.
+  - Saving needs the host: Save is offered only with
+    `callbacks.altAccept`; without it the dialog offers Copy. The
+    feature's code ships as its own chunk (10 PERF-29).

@@ -95,6 +95,28 @@
         "additionalProperties": true
       }
     },
+    "altSuggestions": {
+      "default": false,
+      "description": "Alt text suggestions (01 CON-12d), Level 1+ only. Off unless the value says where pictures are described: a built-in on-device backend by name, or an object with a backend. There is no bare true. Functions (a host backend, shouldGenerate, getContext, cache) cannot appear in JSON.",
+      "oneOf": [
+        { "const": false },
+        { "enum": ["on-device", "prompt-api"], "description": "A built-in backend that runs in the visitor's browser; on-device takes whichever of them can run there" },
+        {
+          "type": "object",
+          "required": ["backend"],
+          "properties": {
+            "backend": { "enum": ["on-device", "prompt-api"], "description": "Required, no default. Or, outside JSON, a function or backend object (01 CON-12d)" },
+            "concurrency": { "type": "integer", "minimum": 1, "default": 1 },
+            "maxLength": { "type": "integer", "minimum": 20, "default": 125 },
+            "language": { "type": "string", "description": "BCP 47 tag of the drafts. Default: the instance locale." },
+            "systemPrompt": { "type": "string", "minLength": 1 },
+            "maxImageSize": { "type": "integer", "minimum": 64, "default": 768 },
+            "minImageSize": { "type": "integer", "minimum": 0, "default": 48 }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
     "keymap": { "type": "object", "description": "Overrides keyed by action id; each value replaces that action's `keys` (05 KEY-A1).", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
   },
   "additionalProperties": true

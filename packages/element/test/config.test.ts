@@ -22,6 +22,15 @@ describe('element configuration', () => {
     expect(configFromAttributes(el).hideCaptionFiles).toBe(true);
     expect(ATTRIBUTES).toContain('hide-caption-files');
   });
+  it('alt-suggestions carries its value, which names where pictures are described; off by default (01 CON-12d)', () => {
+    const el = document.createElement('eureka-browser');
+    expect(buildConfig(el, undefined).altSuggestions).toBe(false);
+    el.setAttribute('alt-suggestions', 'on-device');
+    expect(configFromAttributes(el).altSuggestions).toBe('on-device');
+    el.setAttribute('alt-suggestions', ''); // no bare on: core leaves an empty value off, with a warning
+    expect(configFromAttributes(el).altSuggestions).toBe('');
+    expect(ATTRIBUTES).toContain('alt-suggestions');
+  });
   it('no-quick-preview gives Expand its tab back; the preview is on by default (01 CON-12c)', () => {
     const el = document.createElement('eureka-browser');
     expect(buildConfig(el, undefined).quickPreview).toBe(true);
