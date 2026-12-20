@@ -5,7 +5,7 @@ element in light DOM. It is the reference implementation of the spec at
 Levels 1 and 2, built on [`@markuptips/eureka-core`](../core) (state, API client,
 worker engine) and [`@markuptips/eureka-html`](../html) (markup from state).
 
-[Try it live](https://jpdevries.github.io/eureka/): the element against an
+[Try it live](https://markuptips.github.io/eureka/): the element against an
 in-browser stand-in for the API.
 
 ## How it works

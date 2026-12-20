@@ -20,14 +20,14 @@
     "email": "mail@devries.jp",
     "url": "https://devries.jp/"
   },
-  "homepage": "https://github.com/jpdevries/eureka/tree/main/packages/css#readme",
+  "homepage": "https://github.com/markuptips/eureka/tree/main/packages/css#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jpdevries/eureka.git",
+    "url": "git+https://github.com/markuptips/eureka.git",
     "directory": "packages/css"
   },
   "bugs": {
-    "url": "https://github.com/jpdevries/eureka/issues"
+    "url": "https://github.com/markuptips/eureka/issues"
   },
   "type": "module",
   "exports": {

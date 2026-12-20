@@ -451,7 +451,7 @@ Taken on 2026-11-01:
 - Static demo (2026-11-28): `apps/demo/scripts/build-static.mjs` snapshots the
   server over freshly seeded media and `apps/demo/static/sw.js` answers the API
   in the browser, so the client-only page runs on GitHub Pages
-  (https://jpdevries.github.io/eureka/, published by `.github/workflows/pages.yml` on every
+  (https://markuptips.github.io/eureka/, published by `.github/workflows/pages.yml` on every
   push to `main`). It replaces eureka.markup.tips, which no longer resolves.
 - `docs/migrating-from-v2.md`: migration notes for `eureka-browser` 0.0.x
   users (packages, mounting, options, shortcuts, markup, SSR, browser
@@ -1079,7 +1079,7 @@ are still worth doing; each issue stays open as its public tracker. None is
 specified yet, and each needs a spec rule, a conformance test and an explicit
 go-ahead before code.
 
-- **Captions for video** ([#123](https://github.com/jpdevries/eureka/issues/123)).
+- **Captions for video** ([#123](https://github.com/markuptips/eureka/issues/123)).
   An optional `tracks` field on an entry (`src`, `kind`, `srclang`,
   `label`), filled by drivers from WebVTT sidecars that share the video's
   stem (`clip.mp4` → `clip.en.vtt`), rendered as `<track>` children of
@@ -1092,7 +1092,7 @@ go-ahead before code.
   `hideCaptionFiles`. `is:caption` and `has:captions` find them in the
   filter. Moving, copying and renaming a video carry its sidecars since
   #137 (11 MS-06b); deleting one does not, on purpose.
-- **Move and copy** ([#137](https://github.com/jpdevries/eureka/issues/137)).
+- **Move and copy** ([#137](https://github.com/markuptips/eureka/issues/137)).
   An API operation (copy, and move as copy plus delete where the store has
   no rename), a `move` capability (01 CON-04), and a "Move to…" dialog
   that picks a folder from the tree, so the feature never depends on a
@@ -1118,7 +1118,7 @@ go-ahead before code.
   targets carry no ARIA (`aria-dropeffect` is deprecated). Level 0 has
   none of it, as it has no rename or delete. Option `allowMove`
   (attribute `no-move`, React `noMove`).
-- **Location in the URL** ([#101](https://github.com/jpdevries/eureka/issues/101)).
+- **Location in the URL** ([#101](https://github.com/markuptips/eureka/issues/101)).
   Opt-in for hosts that run the browser as a page rather than in a modal:
   the current source and path, and the focused item, in the query string
   through `history.replaceState`/`pushState`, read back at init with the
@@ -1135,7 +1135,7 @@ go-ahead before code.
   location wins over the persisted one, and its item becomes the focused
   row. Back and Forward navigate without pushing. Only one instance per
   page can own the URL; a second logs a warning.
-- **Host-defined actions** ([#29](https://github.com/jpdevries/eureka/issues/29)).
+- **Host-defined actions** ([#29](https://github.com/markuptips/eureka/issues/29)).
   An extension point for the row toolbar and the choose bar: the host
   registers `{id, label, icon, appliesTo}` and receives an
   `eureka-action` event with the entries, so integrations add things like
@@ -1148,7 +1148,7 @@ go-ahead before code.
   STATE-50a (the cancelable `eureka-action` event, then the action's
   `run`). The React adapter takes `actions` and `onAction`; the element
   demo registers "Copy URL" (Alt+Shift+C).
-- **Refresh when polling is off** ([#145](https://github.com/jpdevries/eureka/issues/145)).
+- **Refresh when polling is off** ([#145](https://github.com/markuptips/eureka/issues/145)).
   Polling (01 `intervals.fetchDirectoryContents`) is off by default, so
   the only way to see a change made elsewhere is to navigate away and
   back. A Refresh control in the toolbar and a shortcut, calling the
@@ -1164,7 +1164,7 @@ go-ahead before code.
   01 but never wired up in v3, now polls through the same refresh
   (skipped while a dialog is open or the tab is hidden). Level 0 has no
   button: a reload or the selector's Set re-requests the folder.
-- **Go to a folder by path** ([#105](https://github.com/jpdevries/eureka/issues/105)).
+- **Go to a folder by path** ([#105](https://github.com/markuptips/eureka/issues/105)).
   Landed: 02 HTML-11a, 03 NOJS-32b, 05 KEY-07a/KEY-B6a. A "Go to folder"
   field in the toolbar (after the directory selector, panel open or
   closed) with a native `<datalist>` of the folders known so far; at
@@ -1177,7 +1177,7 @@ go-ahead before code.
   Finder's Shift+Command+G is the browsers' Find Previous. Tab is not
   taken for completion, so the issue's terminal-style Tab completion is
   left out on purpose.
-- **Choose bar in reach on phones** ([#110](https://github.com/jpdevries/eureka/issues/110)).
+- **Choose bar in reach on phones** ([#110](https://github.com/markuptips/eureka/issues/110)).
   On a long listing at phone width the choose bar sat after the last row.
   **Landed** as 04 LAY-15a: below 40em the bar sticks to the bottom of the
   instance's scroll container while it can act (Choose enabled at Level
@@ -1187,7 +1187,7 @@ go-ahead before code.
   narrow-width faults in bounded roots: the instance no longer shrinks to a
   modal or `--fill` root and overflows it, and the demo's modal root
   scrolls (`overflow: auto`) instead of clipping the listing out of reach.
-- **Prefetch the next listing** ([#71](https://github.com/jpdevries/eureka/issues/71)).
+- **Prefetch the next listing** ([#71](https://github.com/markuptips/eureka/issues/71)).
   Optional and off by default: fetch a folder's listing into the cache
   when its row or tree node has had focus or hover for a moment, within
   10's request budget. Lowest priority of the list.

@@ -1,6 +1,6 @@
 # Eureka demo site
 
-**Live:** [jpdevries.github.io/eureka](https://jpdevries.github.io/eureka/), the static build described below
+**Live:** [markuptips.github.io/eureka](https://markuptips.github.io/eureka/), the static build described below
 (client-only, no server). The full site with the server-rendered pages runs locally.
 
 The pages behind the plan's "demo site": the reference server from

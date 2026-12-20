@@ -100,9 +100,9 @@ function landing() {
 <li><a href="detail/">Detail rows</a>: a toggle in each row's first cell shows a few more fields and a short history under the row; in grid mode Down Arrow moves into them. Without script the toggle is a link and the URL names the shown rows.</li>
 <li><a href="panel/">Filters in a side panel</a>: the head beside the table in the frame, collapsible with a toggle; the state travels in the URL without script and is remembered with it.</li>
 <li><a href="two/">Two grids on one page</a>: each with a <code>name</code>, so control ids and query parameters stay apart in one URL.</li>
-<li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/jpdevries/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
+<li><a href="tanstack/">The TanStack engine</a>: the same page with <code>engine="tanstack"</code>, which loads <code>@tanstack/table-core</code> as its own chunk. The <a href="https://github.com/markuptips/eureka/blob/main/packages/data-grid/FINDINGS.md">findings</a> compare the two engines.</li>
 </ul>
-<p><a href="../">The Eureka media browser demo</a> · <a href="https://github.com/jpdevries/eureka/tree/main/packages/data-grid#readme">Documentation</a> · <a href="https://github.com/jpdevries/eureka">Source</a></p>
+<p><a href="../">The Eureka media browser demo</a> · <a href="https://github.com/markuptips/eureka/tree/main/packages/data-grid#readme">Documentation</a> · <a href="https://github.com/markuptips/eureka">Source</a></p>
 </main>
 </body>
 </html>
