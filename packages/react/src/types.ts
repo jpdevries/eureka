@@ -35,6 +35,8 @@ export interface EurekaBrowserAttributes {
   /** Render every row however long the listing (spec 10 PERF-12e). */
   noWindowing?: boolean;
   noStorage?: boolean;
+  /** Always open at `source`/`path`: the location is neither restored nor stored, while view preferences still are (01 CON-11a). */
+  noRememberLocation?: boolean;
   noUploads?: boolean;
   noDnd?: boolean;
   noRename?: boolean;

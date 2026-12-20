@@ -94,7 +94,7 @@ describe('an AT Protocol repository as a read-only media source over a fake PDS 
     const self = find(profile.body, 'self.json');
     const json = JSON.stringify(pds.records.get(PROFILE)!.get('self')!.value, null, 2) + '\n';
     expect(self).toMatchObject({
-      path: `${PROFILE}/self.json`, directory: PROFILE, filename: 'self.json', absoluteURL: `/sources/at/${PROFILE}/self.json`, absolutePreviewURL: `/sources/at/__thumb/${PROFILE}/self.json`,
+      path: `${PROFILE}/self.json`, directory: PROFILE, filename: 'self.json', absoluteURL: `/sources/at/${PROFILE}/self.json`, absolutePreviewURL: `/sources/at/__thumb/${PROFILE}/self.json?v=${(self as { atproto: { cid: string } }).atproto.cid.slice(-16)}`, // versioned by the record's cid (MS-04d)
       editedOn: Date.parse('2023-12-01T00:00:00Z'), createdOn: Date.parse('2023-12-01T00:00:00Z'), fileSize: Buffer.byteLength(json), title: 'Alice',
       atproto: { did: pds.did, uri: profileUri, collection: PROFILE, rkey: 'self' }
     });

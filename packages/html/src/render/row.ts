@@ -1,5 +1,5 @@
 // One listing row (02 HTML-62..69).
-import { browserDecodes, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@markuptips/eureka-core';
+import { browserDecodes, displayName, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@markuptips/eureka-core';
 import { attr, classes, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
@@ -57,23 +57,23 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
       const preview = item.absolutePreviewURL && item.absolutePreviewURL !== item.absoluteURL ? item.absolutePreviewURL : null;
       if (preview) {
         const rends = item.renditions ?? [];
-        return html`<img class="eureka__media-preview eureka__media-pdf" src="${preview}" alt="" loading="lazy" decoding="async"${rends.length ? attr('sizes', IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
+        return html`<img class="eureka__media-preview eureka__media-pdf" src="${preview}" alt="${alt}" loading="lazy" decoding="async"${rends.length ? attr('sizes', IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
       }
-      return html`<p class="eureka__file-placeholder eureka__pdf-placeholder">${icon(ctx, 'file-pdf-o')} <span>${item.filename}</span></p>`;
+      return html`<p class="eureka__file-placeholder eureka__pdf-placeholder">${icon(ctx, 'file-pdf-o')} <span>${displayName(item)}</span></p>`;
     }
     case 'text': { // a rendered preview when the source offers one (HTML-66c); the icon otherwise, which the element may replace with a worker-rendered thumbnail
       const mode = state.config.thumbnails;
       const preview = mode !== 'none' && item.absolutePreviewURL && item.absolutePreviewURL !== item.absoluteURL ? item.absolutePreviewURL : mode === 'client' ? ctx.textThumbnails?.get(item.path) ?? null : null;
-      if (preview) return html`<img class="eureka__media-text" src="${preview}" alt="" loading="lazy" decoding="async" width="320" height="400">`;
-      return html`<p class="eureka__file-placeholder eureka__text-placeholder"${attr('data-text-path', mode === 'client' ? item.path : null)}>${icon(ctx, iconForExtension(extname(item.filename)))} <span>${item.filename}</span></p>`;
+      if (preview) return html`<img class="eureka__media-text" src="${preview}" alt="${alt}" loading="lazy" decoding="async" width="320" height="400">`;
+      return html`<p class="eureka__file-placeholder eureka__text-placeholder"${attr('data-text-path', mode === 'client' ? item.path : null)}>${icon(ctx, iconForExtension(extname(item.filename)))} <span>${displayName(item)}</span></p>`;
     }
     default: { // any other file the source pictures shows that picture, as a PDF does (HTML-66d); the icon otherwise
       const preview = item.absolutePreviewURL && item.absolutePreviewURL !== item.absoluteURL ? item.absolutePreviewURL : null;
       if (preview) {
         const rends = item.renditions ?? [];
-        return html`<img class="eureka__media-preview" src="${preview}" alt="" loading="lazy" decoding="async"${raw(dims)}${rends.length ? attr('sizes', IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
+        return html`<img class="eureka__media-preview" src="${preview}" alt="${alt}" loading="lazy" decoding="async"${raw(dims)}${rends.length ? attr('sizes', IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
       }
-      return html`<p class="eureka__file-placeholder">${icon(ctx, iconForExtension(extname(item.filename)))} <span>${item.filename}</span></p>`;
+      return html`<p class="eureka__file-placeholder">${icon(ctx, iconForExtension(extname(item.filename)))} <span>${displayName(item)}</span></p>`;
     }
   }
 }
@@ -81,7 +81,7 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
 /** A tile for an image no browser can show (HTML-66e): the item's own proportions, the type icon and the name; table and list hide the name, which their name column shows. */
 function skeleton(ctx: Ctx, item: FileEntry): Raw {
   const ratio = item.dimensions ? ` style="--eureka-media-ratio: ${item.dimensions[0]} / ${item.dimensions[1]}"` : '';
-  return html`<p class="eureka__file-placeholder eureka__media-skeleton"${raw(ratio)}>${icon(ctx, iconForExtension(extname(item.filename)))} <span class="eureka__media-skeleton__name">${breakableName(item.filename)}</span></p>`;
+  return html`<p class="eureka__file-placeholder eureka__media-skeleton"${raw(ratio)}>${icon(ctx, iconForExtension(extname(item.filename)))} <span class="eureka__media-skeleton__name">${breakableName(displayName(item))}</span></p>`;
 }
 
 /** One action a row offers (HTML-68): the toolbar and the context menu (HTML-71) render the same list. */
@@ -113,7 +113,7 @@ export function rowActions(ctx: Ctx, item: FileEntry): RowAction[] {
 }
 
 export function actions(ctx: Ctx, item: FileEntry, idPrefix = ''): Raw {
-  return renderActions(ctx, item.filename, item.path, rowActions(ctx, item), idPrefix);
+  return renderActions(ctx, item.filename, item.path, rowActions(ctx, item), idPrefix, displayName(item));
 }
 
 /** The folder item's toolbar (02 HTML-62): Open, Rename and Delete, subject to capabilities; never Choose, Download or Crop. */
@@ -134,20 +134,21 @@ function moveActions(ctx: Ctx): RowAction[] {
   return [{ kind: 'move', label: ctx.t('move.to'), action: 'moveItem', dialog: true }, { kind: 'copy', label: ctx.t('copy.to'), action: 'copyItem', dialog: true }];
 }
 
-function renderActions(ctx: Ctx, n: string, path: string, list: RowAction[], idPrefix = ''): Raw {
+/** `n` is the identifier (ids, the download name); `shown` is the name the labels speak (02 HTML-67a). */
+function renderActions(ctx: Ctx, n: string, path: string, list: RowAction[], idPrefix = '', shown = n): Raw {
   const { t, ids, level } = ctx;
   const item = { filename: n, path };
   // One tab stop per toolbar (05 KEY-B2): the first control is tabbable, the rest are reached with the arrow keys.
   const roving = (i: number) => (level > 0 ? ` tabindex="${i === 0 ? 0 : -1}"` : '');
   const controls = list.map((a, i) => {
     const keys = a.action ? keyshortcuts(ctx, a.action) : '';
-    const body = html`${a.host?.icon ? icon(ctx, a.host.icon) : ''}${a.label}${hidden(' ' + n)}${a.action ? kbdHint(ctx, a.action) : ''}`;
+    const body = html`${a.host?.icon ? icon(ctx, a.host.icon) : ''}${a.label}${hidden(' ' + shown)}${a.action ? kbdHint(ctx, a.action) : ''}`;
     if (a.host) return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="host" data-host-action="${a.host.id}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
     if (a.href) return html`<a class="button eureka__action" id="${ids.item(idPrefix + a.kind, item.filename)}" href="${a.href}"${attr('target', a.target ?? null)}${attr('download', a.download ? n : null)} data-action="${a.kind}"${raw(roving(i))}${keys}>${body}</a>`;
     if (a.kind === 'open') return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="navigate" data-cd="${item.path}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
     return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="${a.kind}" data-path="${item.path}"${attr('aria-haspopup', a.dialog ? 'dialog' : null)}${raw(roving(i))}${keys}>${body}</button>`;
   });
-  return html`<div class="eureka__button-bar eureka__context-buttons" role="toolbar" aria-label="${t('actions.for', { filename: n })}" data-row-actions>
+  return html`<div class="eureka__button-bar eureka__context-buttons" role="toolbar" aria-label="${t('actions.for', { filename: shown })}" data-row-actions>
     ${controls}
   </div>`;
 }
@@ -158,7 +159,8 @@ const draggable = (ctx: Ctx): boolean => ctx.level > 0 && ctx.state.config.doDra
 export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
   const { state, t, ids, level } = ctx;
   const rec = selectRecord(state, item.path);
-  const description = rec?.description ?? item.filename;
+  const shown = displayName(item);
+  const description = rec?.description ?? shown;
   const multiple = level > 0 && state.view.chooseMode === 'multiple';
   const focused = state.selection.focused === item.path;
   const checked = multiple && selectIsChecked(state, item.path);
@@ -170,18 +172,18 @@ export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
   const checkboxId = ids.item('check', item.filename);
   const tabindex = level === 0 ? '' : attr('tabindex', focused || (index === 0 && !state.selection.focused) ? 0 : -1).value;
   const mediaCell = level === 0 && mediaKind(item.filename) === 'image'
-    ? html`<a href="${item.absoluteURL}" target="_blank" rel="noopener" aria-label="${t('file.openInNewTab', { filename: item.filename })}">${media(ctx, item)}</a>`
+    ? html`<a href="${item.absoluteURL}" target="_blank" rel="noopener" aria-label="${t('file.openInNewTab', { filename: shown })}">${media(ctx, item)}</a>`
     : media(ctx, item);
   const dateTitle = rec?.dateLong ?? '';
   const datetime = new Date(item.editedOn).toISOString();
   return html`<tr id="${rowId}" class="${classes('eureka__row', { 'eureka__focused-media-item': focused, 'eureka__context-anchor': ctx.contextMenu?.path === item.path })}" aria-label="${description}" data-path="${item.path}" data-kind="${mediaKind(item.filename)}"${raw(tabindex)}${ctx.window && ctx.level > 0 ? attr('aria-rowindex', index + 2) : ''}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? String(checked) : level > 0 ? String(selected) : null)}>
-    ${multiple ? html`<td class="eureka__choose"><input type="checkbox" id="${checkboxId}" name="eureka__chosen_items" value="${item.filename}" aria-label="${t('choose.item', { filename: item.filename })}"${attr('checked', checked)} data-path="${item.path}" tabindex="-1"></td>` : ''}
+    ${multiple ? html`<td class="eureka__choose"><input type="checkbox" id="${checkboxId}" name="eureka__chosen_items" value="${item.filename}" aria-label="${t('choose.item', { filename: shown })}"${attr('checked', checked)} data-path="${item.path}" tabindex="-1"></td>` : ''}
     ${level === 0 ? html`<td class="eureka__select"><input type="radio" id="${radioId}" name="eureka__chosen_item" value="${item.filename}" aria-describedby="${mediaId}"></td>`
-      : !multiple ? html`<td class="eureka__select"><input type="radio" id="${radioId}" name="eureka__selected_item" value="${item.filename}" aria-label="${t('choose.item', { filename: item.filename })}"${attr('checked', selected)} data-path="${item.path}" tabindex="-1"></td>` : ''}
+      : !multiple ? html`<td class="eureka__select"><input type="radio" id="${radioId}" name="eureka__selected_item" value="${item.filename}" aria-label="${t('choose.item', { filename: shown })}"${attr('checked', selected)} data-path="${item.path}" tabindex="-1"></td>` : ''}
     <td class="eureka__td-media" id="${mediaId}">${mediaCell}${item.animated ? (level > 0
-      ? html`<button type="button" class="eureka__badge eureka__badge--animated" data-action="play" data-path="${item.path}" tabindex="-1" aria-pressed="${String(isPlaying(ctx, item))}" aria-label="${t(isPlaying(ctx, item) ? 'animation.pause' : 'animation.play')} ${item.filename}">${icon(ctx, isPlaying(ctx, item) ? 'pause' : 'caret-right')}</button>`
-      : html`<span class="eureka__badge eureka__badge--animated">${icon(ctx, 'caret-right')}${hidden(t('media.animated'))}</span>`) : ''}${level > 0 ? html`<button type="button" class="eureka__tile-menu" data-action="menu" data-path="${item.path}" aria-haspopup="menu" aria-label="${t('actions.for', { filename: item.filename })}"${attr('tabindex', focused ? 0 : -1)}>${icon(ctx, 'ellipsis-h')}</button>` : ''}</td>
-    <td class="eureka__td-filename" id="${nameId}">${level === 0 ? html`<label for="${radioId}">${breakableName(item.filename)}</label>` : breakableName(item.filename)}</td>
+      ? html`<button type="button" class="eureka__badge eureka__badge--animated" data-action="play" data-path="${item.path}" tabindex="-1" aria-pressed="${String(isPlaying(ctx, item))}" aria-label="${t(isPlaying(ctx, item) ? 'animation.pause' : 'animation.play')} ${shown}">${icon(ctx, isPlaying(ctx, item) ? 'pause' : 'caret-right')}</button>`
+      : html`<span class="eureka__badge eureka__badge--animated">${icon(ctx, 'caret-right')}${hidden(t('media.animated'))}</span>`) : ''}${level > 0 ? html`<button type="button" class="eureka__tile-menu" data-action="menu" data-path="${item.path}" aria-haspopup="menu" aria-label="${t('actions.for', { filename: shown })}"${attr('tabindex', focused ? 0 : -1)}>${icon(ctx, 'ellipsis-h')}</button>` : ''}</td>
+    <td class="eureka__td-filename" id="${nameId}">${level === 0 ? html`<label for="${radioId}">${breakableName(shown)}</label>` : breakableName(shown)}</td>
     ${level > 0 ? html`<td class="eureka__context-row"${attr('hidden', !focused)}>${actions(ctx, item)}</td>` : ''}
     <td class="eureka__dimensions">${rec?.dimensionsText ?? ''}${rec?.pagesText ? html` <small class="eureka__pages">${rec.pagesText}</small>` : ''}</td>
     <td class="eureka__file-size">${rec?.sizeText ?? ''}</td>
@@ -193,23 +195,24 @@ export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
 export function folderRow(ctx: Ctx, item: FolderEntry, index: number): Raw {
   const { state, t, ids, level } = ctx;
   const name = item.foldername;
+  const shown = displayName(item);
   const rec = selectRecord(state, item.path);
   const multiple = level > 0 && state.view.chooseMode === 'multiple';
   const focused = state.selection.focused === item.path;
   const rowId = ids.item('row', name), mediaId = ids.item('media', name), nameId = ids.item('filename', name);
   const tabindex = level === 0 ? '' : attr('tabindex', focused || (index === 0 && !state.selection.focused) ? 0 : -1).value;
-  const label = t('folder.open', { name });
+  const label = t('folder.open', { name: shown });
   // the name sits inside the tile for the thumbnail modes, where the name column is hidden; the stylesheet hides it in table and list
-  const tileBody = html`${icon(ctx, 'folder')}<span class="eureka__folder-tile__name" aria-hidden="true">${breakableName(name)}</span>`;
+  const tileBody = html`${icon(ctx, 'folder')}<span class="eureka__folder-tile__name" aria-hidden="true">${breakableName(shown)}</span>`;
   const tile = level === 0
     ? html`<button type="submit" class="eureka__folder-tile" name="eureka__open" value="${String(state.listing.source ?? '')}||${item.path}" aria-label="${label}">${tileBody}</button>`
     : html`<button type="button" class="eureka__folder-tile" data-action="navigate" data-cd="${item.path}" aria-label="${label}" tabindex="-1">${tileBody}</button>`;
   const datetime = Number.isFinite(new Date(item.editedOn).getTime()) && item.editedOn ? new Date(item.editedOn).toISOString() : '';
-  return html`<tr id="${rowId}" class="${classes('eureka__row eureka__row--folder', { 'eureka__focused-media-item': focused })}" aria-label="${name}, ${t('folder')}" data-path="${item.path}" data-kind="folder"${raw(tabindex)}${ctx.window && ctx.level > 0 ? attr('aria-rowindex', index + 2) : ''}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? 'false' : null)}>
+  return html`<tr id="${rowId}" class="${classes('eureka__row eureka__row--folder', { 'eureka__focused-media-item': focused })}" aria-label="${shown}, ${t('folder')}" data-path="${item.path}" data-kind="folder"${raw(tabindex)}${ctx.window && ctx.level > 0 ? attr('aria-rowindex', index + 2) : ''}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? 'false' : null)}>
     ${multiple ? html`<td class="eureka__choose"></td>` : html`<td class="eureka__select"></td>`}
     <td class="eureka__td-media" id="${mediaId}">${tile}</td>
-    <td class="eureka__td-filename" id="${nameId}">${breakableName(name)}</td>
-    ${level > 0 ? html`<td class="eureka__context-row"${attr('hidden', !focused)}>${renderActions(ctx, name, item.path, folderActions(ctx, item))}</td>` : ''}
+    <td class="eureka__td-filename" id="${nameId}">${breakableName(shown)}</td>
+    ${level > 0 ? html`<td class="eureka__context-row"${attr('hidden', !focused)}>${renderActions(ctx, name, item.path, folderActions(ctx, item), '', shown)}</td>` : ''}
     <td class="eureka__dimensions"></td>
     <td class="eureka__file-size"></td>
     <td class="eureka__edited-on">${datetime ? html`<time datetime="${datetime}"${attr('title', rec?.dateLong ?? null)}>${rec?.dateShort ?? ''}</time>` : ''}</td>

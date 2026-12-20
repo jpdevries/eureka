@@ -247,15 +247,23 @@ describe('text thumbnails (02 HTML-66c)', async () => {
       const base = `http://127.0.0.1:${srv.port}`;
       const listing = await (await fetch(`${base}/media/sources/0?path=/`)).json();
       const notes = listing.find((e) => e.filename === 'notes.txt');
-      expect(notes.absolutePreviewURL).toBe('/sources/fs/__thumb/notes.txt');
+      expect(notes.absolutePreviewURL).toMatch(/^\/sources\/fs\/__thumb\/notes\.txt\?v=[0-9a-z]+-[0-9a-z]+$/); // the URL carries a version (11 MS-04d)
       const thumb = await fetch(base + notes.absolutePreviewURL);
       expect(thumb.status).toBe(200);
+      expect(thumb.headers.get('cache-control')).toBe('private, max-age=31536000, immutable'); // a versioned URL names one rendering for good
+      expect((await fetch(`${base}/sources/fs/__thumb/notes.txt`)).headers.get('cache-control')).toBe('private, max-age=3600'); // an unversioned one is revalidated within the hour
       expect(thumb.headers.get('content-type')).toBe('image/svg+xml');
       const etag = thumb.headers.get('etag');
       expect(etag).toMatch(/^"t-/);
       expect(await thumb.text()).toContain('<title>Preview of notes.txt</title>');
       expect((await fetch(base + notes.absolutePreviewURL, { headers: { 'if-none-match': etag } })).status).toBe(304);
       expect((await fetch(`${base}/sources/fs/__thumb/blob.bin`)).status).toBe(404);
+      // a changed file lists with a new thumbnail URL, so no cached rendering of the old text is shown (MS-04d)
+      await fs.writeFile(path.join(root, 'notes.txt'), 'hello world\nline two\nand a third\n');
+      const relisted = (await (await fetch(`${base}/media/sources/0?path=/`)).json()).find((e) => e.filename === 'notes.txt');
+      expect(relisted.absolutePreviewURL).not.toBe(notes.absolutePreviewURL);
+      expect(await (await fetch(base + relisted.absolutePreviewURL)).text()).toContain('and a third');
+      await fs.writeFile(path.join(root, 'notes.txt'), 'hello world\nconst a = 1;\n');
       const ranged = await fetch(`${base}/sources/fs/notes.txt`, { headers: { range: 'bytes=0-4' } });
       expect(ranged.status).toBe(206);
       expect(ranged.headers.get('content-range')).toBe('bytes 0-4/25');
@@ -331,5 +339,50 @@ describe('caption sidecars over the filesystem (11 MS-04c)', () => {
       const served = await source.open('clip.en.captions.vtt');
       expect(served).not.toBeNull(); served!.stream.destroy();
     } finally { await fs.rm(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('thumbnail URL versions (11 MS-04d)', async () => {
+  const { versionThumbnails } = await import('../src/index.js');
+  const entry = (over: Record<string, unknown> = {}) => ({ filename: 'a.txt', directory: '/', path: 'a.txt', absoluteURL: '/sources/x/a.txt', absolutePreviewURL: '/sources/x/__thumb/a.txt', editedOn: 1700000000000, fileSize: 1234, ...over });
+  it('adds the size and time to a text-thumbnail URL, and a different one when either changes', () => {
+    const [a] = versionThumbnails([entry()]);
+    expect(a!.absolutePreviewURL).toBe(`/sources/x/__thumb/a.txt?v=${(1234).toString(36)}-${(1700000000000).toString(36)}`);
+    expect(versionThumbnails([entry({ fileSize: 1235 })])[0]!.absolutePreviewURL).not.toBe(a!.absolutePreviewURL);
+    expect(versionThumbnails([entry({ editedOn: 1700000000001 })])[0]!.absolutePreviewURL).not.toBe(a!.absolutePreviewURL);
+    expect(versionThumbnails([entry({ editedOn: '2023-11-14T22:13:20.000Z' })])[0]!.absolutePreviewURL).toBe(a!.absolutePreviewURL); // an ISO time is the same instant
+  });
+  it("leaves a source's own version, other previews and anything that is not a listing alone", () => {
+    const own = entry({ absolutePreviewURL: '/sources/x/__thumb/a.txt?v=cid123' });
+    const picture = entry({ filename: 'a.png', absolutePreviewURL: '/sources/x/__preview/a.png?w=320' });
+    const itself = entry({ filename: 'b.png', absolutePreviewURL: '/sources/x/b.png' });
+    const folder = { foldername: 'docs', directory: '/', path: 'docs', absoluteURL: '', editedOn: 0, fileSize: 0 };
+    expect(versionThumbnails([own, picture, itself, folder])).toEqual([own, picture, itself, folder]);
+    const tree = [{ cd: 'docs', name: 'docs', children: [] }];
+    expect(versionThumbnails(tree)).toEqual(tree);
+    expect(versionThumbnails({ error: 'not found' })).toEqual({ error: 'not found' });
+  });
+});
+
+describe('a thumbnail that is not final for its URL (11 MS-04d)', async () => {
+  const { createEurekaHandler } = await import('../src/index.js');
+  const http = await import('node:http');
+  it('is cached only as long as the source says, versioned URL or not', async () => {
+    let degraded = true;
+    const source = {
+      id: 0, name: 'cards', capabilities: {},
+      listTree: async () => [], listDirectory: async () => [],
+      thumbnail: async () => (degraded ? { svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', etag: '"c-1-n"', maxAge: 60 } : { svg: '<svg xmlns="http://www.w3.org/2000/svg"/>', etag: '"c-1-p"' })
+    } as unknown as Parameters<typeof createEurekaHandler>[0]['sources'][number];
+    const handler = createEurekaHandler({ sources: [source] });
+    const server = http.createServer(async (req, res) => { if (!(await handler(req, res))) { res.writeHead(404); res.end(); } });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+      expect((await fetch(`${base}/sources/cards/__thumb/a.json?v=1-abc`)).headers.get('cache-control')).toBe('private, max-age=60');
+      expect((await fetch(`${base}/sources/cards/__thumb/a.json`)).headers.get('cache-control')).toBe('private, max-age=60');
+      degraded = false; // the photo arrived: the same URL now names a final rendering
+      expect((await fetch(`${base}/sources/cards/__thumb/a.json?v=1-abc`)).headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    } finally { server.close(); }
   });
 });

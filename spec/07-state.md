@@ -150,7 +150,8 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 
 - **STATE-30** With `useLocalStorage`, these keys are written under
   `{p}`: `view` (`mode`, `sort`, `panelOpen`, `chooseMode`, `hints`), `location`
-  (`source`, `path`), `tree.open`, and `welcomed`. Nothing else: not
+  (`source`, `path`; not with `rememberLocation: false`, 01 CON-11a),
+  `tree.open`, and `welcomed`. Nothing else: not
   selection, not filter, not pending, not entries. v2 also cached the
   listing and tree in `localStorage`; v3 moves that cache to IndexedDB in
   the worker (10 PERF-05) and treats it as a cache, not state.

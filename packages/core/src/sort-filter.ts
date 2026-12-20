@@ -1,5 +1,5 @@
 // Sorting and filtering of listings (07 STATE-10, 09 I18N-22/23).
-import { toDate } from './format.js';
+import { displayName, toDate } from './format.js';
 import { isFile, isFolder, type DisplayRecord, type Entry, type FileEntry, type FolderEntry, type Sort } from './types.js';
 import { getFilterCompiler } from './filter-registry.js';
 import type { FilterContext } from './filter-examples.js';
@@ -24,10 +24,10 @@ export function compareEntries(a: Entry, b: Entry, sort: Sort, locale: string): 
     }
     case 'editedOn': n = toDate(a.editedOn).getTime() - toDate(b.editedOn).getTime(); break;
     case 'fileSize': n = a.fileSize - b.fileSize; break;
-    default: n = collator(locale).compare(a.filename ?? a.foldername ?? '', b.filename ?? b.foldername ?? '');
+    default: n = collator(locale).compare(displayName(a), displayName(b)); // by the name shown (02 HTML-67a)
   }
   if (sort.dir === 'descending') n = -n;
-  if (n === 0 && sort.by !== 'filename') n = collator(locale).compare(a.filename ?? '', b.filename ?? ''); // tie-break by name, never reversed
+  if (n === 0 && sort.by !== 'filename') n = collator(locale).compare(displayName(a), displayName(b)); // tie-break by name, never reversed
   return n;
 }
 
@@ -39,7 +39,7 @@ export function sortEntries<T extends Entry>(entries: readonly T[], sort: Sort, 
 export function matchesFilter(entry: Entry, text: string, record?: DisplayRecord): boolean {
   const q = text.trim().toLowerCase();
   if (!q) return true;
-  const hay = record?.haystack ?? (entry.filename ?? entry.foldername ?? '').toLowerCase();
+  const hay = record?.haystack ?? `${displayName(entry)} ${entry.filename ?? entry.foldername ?? ''}`.toLowerCase();
   return hay.includes(q) || hay.replace(/\s+/g, '').includes(q.replace(/\s+/g, ''));
 }
 
