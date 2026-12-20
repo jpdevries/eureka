@@ -1,6 +1,6 @@
 // Core types. Shapes follow spec/schema/*.json; keep them in sync.
 import type { HostAction } from './host-actions.js';
-import type { AltAcceptDetail, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, AltTextOptions } from './alt/types.js';
+import type { AltAcceptDetail, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, AltSuggestionsInput } from './alt/types.js';
 
 export type SourceId = number | string;
 
@@ -170,8 +170,8 @@ export interface Config {
   cards?: Record<string, string>;
   /** Host-defined previews: an entry's `card` name → the tag of the custom element that is the Quick Preview's body (01 CON-12c); Level 1+ only. */
   previews?: Record<string, string>;
-  /** Alt text suggestions (01 CON-12d), off by default; `true` or an object turns them on. Level 1+ only. */
-  altText: boolean | Partial<AltTextOptions>;
+  /** Alt text suggestions (01 CON-12d), off by default. `'on-device'`, or an object with a `backend`, turns them on: the value says where pictures are described. Level 1+ only. */
+  altSuggestions: AltSuggestionsInput;
 }
 
 export type PartialConfig = { [K in keyof Config]?: Config[K] extends object ? Partial<Config[K]> : Config[K] } & Record<string, unknown>;
@@ -219,7 +219,7 @@ export const defaultConfig: Config = Object.freeze({
   intervals: { fetchDirectoryContents: false, updateSourceTree: false, searchBarPlaceholder: false },
   callbacks: {},
   handlers: {},
-  altText: false
+  altSuggestions: false
 }) as Config;
 
 /** Merge host options over the defaults. Unknown keys are kept (01 CON-10). */

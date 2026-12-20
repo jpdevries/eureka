@@ -156,7 +156,12 @@ the earlier behaviour: Expand opens the file in a tab.
 
 ### Alt text suggestions
 
-Opt-in (01 CON-12d). Image rows get a "Suggest alt text" action. It opens a
+Opt-in (01 CON-12d), and the value you turn it on with says where
+pictures are described: `altSuggestions: 'on-device'` (or the attribute
+`alt-suggestions="on-device"`) uses the model built into the visitor's
+browser, and a picture never leaves it. There is no bare `true`.
+
+Image rows get a "Suggest alt text" action. It opens a
 dialog where a model drafts alt text and a person reviews it, edits it,
 marks the picture as decorative, or discards it (02 HTML-93). **A draft is
 never saved on its own**: only Save changes anything. Saving is your job,
@@ -165,7 +170,7 @@ pass `callbacks.altAccept`; without it, the dialog offers Copy.
 
 ```js
 el.config = {
-  altText: true, // or { backend, maxLength, language, systemPrompt, shouldGenerate, getContext, cache, … }
+  altSuggestions: 'on-device', // or { backend: 'on-device', maxLength, language, systemPrompt, shouldGenerate, getContext, cache, … }
   callbacks: {
     // return a promise: the dialog waits, and shows the error if it rejects
     altAccept: (entry, text, { decorative }) => myCms.setAlt(entry.path, text)
@@ -175,7 +180,7 @@ el.config = {
 
 **Backends:**
 
-- **`'auto'` / `'prompt-api'`** (the default): Chrome's built-in Gemini Nano
+- **`'on-device'` / `'prompt-api'`**: Chrome's built-in Gemini Nano
   through the Prompt API. It runs on the device and needs desktop Chrome 148+
   on supported hardware.
   - Output languages: `en es de fr ja`.
@@ -209,7 +214,7 @@ See `docs/alt-text-suggestions.md` and `spikes/alt-text/FINDINGS.md`.
 **Media from another origin** must allow CORS, so the picture can be read.
 
 **Bundle:** the code is a separate chunk, `dist/eureka-alt.js` (about 5 kB
-gzip). It loads when the browser is idle, and only when `altText` is on.
+gzip). It loads when the browser is idle, and only when `altSuggestions` is on.
 The dialog's styles ship in that chunk too, not in `eureka.css`: it adds them
 to the page as a constructed stylesheet in the `eureka.components` layer, so
 your theme and overrides apply to the dialog as they do everywhere else.

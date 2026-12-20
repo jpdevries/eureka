@@ -363,10 +363,10 @@ export class EurekaBrowser extends HTMLElement {
   }
 
   // ---- alt text suggestions (01 CON-12d, 02 HTML-93, 07 STATE-50d) ---------------------------------------------
-  /** When `altText` is on, the controller loads eureka-alt.js once the browser is idle (10 PERF-29), which validates it. */
+  /** When `altSuggestions` is on, the controller loads eureka-alt.js once the browser is idle (10 PERF-29), which validates it. */
   #setupAlt(locale: string): void {
     this.#alt?.destroy(); this.#alt = null; this.#altWhere = '';
-    const input = this.#config.altText;
+    const input = this.#config.altSuggestions;
     if (input === undefined || input === null || input === false) return; // off: the chunk never loads
     this.#alt = new AltSuggestions(input, {
       config: this.#config, locale,

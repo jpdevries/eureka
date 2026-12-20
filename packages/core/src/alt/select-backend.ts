@@ -1,4 +1,4 @@
-// 'auto' (design §6): ask every candidate, take the first that is ready, else the first that can be downloaded.
+// 'on-device' (design §6): ask every candidate, take the first that is ready, else the first that can be downloaded.
 import { ALT_AVAILABILITIES, type AltAvailability, type AltTextBackend } from './types.js';
 
 export const asAvailability = (v: unknown): AltAvailability => (ALT_AVAILABILITIES.includes(v as AltAvailability) ? (v as AltAvailability) : 'unavailable');

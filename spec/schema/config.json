@@ -95,15 +95,17 @@
         "additionalProperties": true
       }
     },
-    "altText": {
+    "altSuggestions": {
       "default": false,
-      "description": "Alt text suggestions (01 CON-12d). true or an object turns them on; Level 1+ only. Functions (a host backend, shouldGenerate, getContext, cache) cannot appear in JSON.",
+      "description": "Alt text suggestions (01 CON-12d), Level 1+ only. Off unless the value says where pictures are described: a built-in on-device backend by name, or an object with a backend. There is no bare true. Functions (a host backend, shouldGenerate, getContext, cache) cannot appear in JSON.",
       "oneOf": [
-        { "type": "boolean" },
+        { "const": false },
+        { "enum": ["on-device", "prompt-api"], "description": "A built-in backend that runs in the visitor's browser; on-device takes whichever of them can run there" },
         {
           "type": "object",
+          "required": ["backend"],
           "properties": {
-            "backend": { "enum": ["auto", "prompt-api"], "default": "auto", "description": "Or, outside JSON, a function or backend object (01 CON-12d)" },
+            "backend": { "enum": ["on-device", "prompt-api"], "description": "Required, no default. Or, outside JSON, a function or backend object (01 CON-12d)" },
             "concurrency": { "type": "integer", "minimum": 1, "default": 1 },
             "maxLength": { "type": "integer", "minimum": 20, "default": 125 },
             "language": { "type": "string", "description": "BCP 47 tag of the drafts. Default: the instance locale." },

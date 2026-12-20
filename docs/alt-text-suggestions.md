@@ -2,7 +2,9 @@
 
 Status: Phase 1 implemented, 2026-12-07 (§12). The normative parts are in the
 spec as 01 CON-12d, 02 HTML-68b and HTML-93, 06 A11Y-20a, 07 STATE-50d and
-10 PERF-29. Where Phase 1 differs from this proposal, §12 says so.
+10 PERF-29. Where Phase 1 differs from this proposal, §12 says so. One
+difference runs through the whole text: the option this proposal calls
+`altText` shipped as `altSuggestions`, and `'auto'` as `'on-device'` (§12).
 
 An opt-in feature that drafts alt text for images in the listing. By
 default the draft is written on the device, so the image never leaves the
@@ -542,8 +544,15 @@ sends images nowhere. Drafts are kept in memory unless the host supplies a
    - **Closing with an unsaved draft** fires `eureka-alt-reject` but keeps the
      draft cached, so reopening doesn't write it again. Only Suggest again
      drops it.
+   - **The option is `altSuggestions`, and its value says where pictures
+     are described.** `altText` read as the alt text itself, and `true` let
+     a host turn the feature on without seeing where a picture goes. On is
+     `'on-device'` (the attribute `alt-suggestions="on-device"`) or an
+     object with a `backend`, which has no default; `'auto'` became
+     `'on-device'`. A bare `true`, an empty attribute or a missing
+     `backend` leaves the feature off with a warning.
    - **Option validation runs in the chunk**, not the element bundle. The
-     element only checks that `altText` is truthy. The element bundle grew
+     element only checks that `altSuggestions` is set. The element bundle grew
      3.6 kB gzip, mostly messages and dialog markup; the chunk is 5.1 kB gzip.
    - **Languages outside `en es de fr ja` make the Prompt API unavailable**,
      so the feature stays hidden. It does not fall back to English drafts.

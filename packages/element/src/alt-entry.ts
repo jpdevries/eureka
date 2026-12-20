@@ -1,7 +1,7 @@
 // eureka-alt.js: alt text suggestions as their own chunk (10 PERF-29, 01 CON-12d). Loaded only when the host turned
 // the feature on. It holds the backends, image preparation, the queue and the cache; the element keeps the UI.
 // A separately built chunk has its own copy of core, which is fine: nothing here shares module state with the element.
-import { ALT_SYSTEM_PROMPT, altCacheKey, normalizeAltText, altUserPrompt, asAvailability, basename, chooseAltBackend, cleanupDraft, createAltQueue, createMemoryCache, fillSystemPrompt, parentPath, type AltAvailability, type AltErrorKind, type AltPriority, type AltTextBackend, type AltTextCache, type AltTextContext, type AltTextDescribe, type AltTextImage, type AltTextOptions, type FileEntry, type SourceId } from '@markuptips/eureka-core';
+import { ALT_SYSTEM_PROMPT, altCacheKey, normalizeAltSuggestions, altUserPrompt, asAvailability, basename, chooseAltBackend, cleanupDraft, createAltQueue, createMemoryCache, fillSystemPrompt, parentPath, type AltAvailability, type AltErrorKind, type AltPriority, type AltTextBackend, type AltTextCache, type AltTextContext, type AltTextDescribe, type AltTextImage, type AltSuggestionsOptions, type FileEntry, type SourceId } from '@markuptips/eureka-core';
 
 /** A failure with a kind the element can report (07 STATE-50d `eureka-alt-error`). */
 export class AltError extends Error {
@@ -147,21 +147,21 @@ export function adoptAltStyles(root: Document | ShadowRoot): void {
 }
 
 /**
- * Validate the host's `altText` (01 CON-12d) and start an engine for it. Validation lives here, not in the element
+ * Validate the host's `altSuggestions` (01 CON-12d) and start an engine for it. Validation lives here, not in the element
  * bundle: it only matters once the feature is on. Null when the option turns the feature off.
  */
-export async function startAlt(input: unknown, env: { locale: string; root?: Document | ShadowRoot }): Promise<{ engine: AltEngine | null; options: AltTextOptions | null; warnings: string[] }> {
-  const { options, warnings } = normalizeAltText(input);
+export async function startAlt(input: unknown, env: { locale: string; root?: Document | ShadowRoot }): Promise<{ engine: AltEngine | null; options: AltSuggestionsOptions | null; warnings: string[] }> {
+  const { options, warnings } = normalizeAltSuggestions(input);
   const engine = options ? await createAltEngine(options, env) : null;
   if (engine?.backend && env.root) adoptAltStyles(env.root);
   return { engine, options, warnings };
 }
 
-export async function createAltEngine(options: AltTextOptions, env: { locale: string }): Promise<AltEngine> {
+export async function createAltEngine(options: AltSuggestionsOptions, env: { locale: string }): Promise<AltEngine> {
   const language = options.language ?? env.locale;
   const systemPrompt = fillSystemPrompt(options.systemPrompt ?? ALT_SYSTEM_PROMPT, { maxLength: options.maxLength, language });
   const b = options.backend;
-  const candidates = typeof b === 'function' ? [customBackend(b)] : typeof b === 'object' ? [b] : [promptApiBackend()]; // 'auto' and 'prompt-api' are the same until Transformers.js lands (design §12)
+  const candidates = typeof b === 'function' ? [customBackend(b)] : typeof b === 'object' ? [b] : [promptApiBackend()]; // 'on-device' and 'prompt-api' are the same until Transformers.js lands (design §12)
   const pick = async () => {
     const chosen = await chooseAltBackend(candidates, { language, systemPrompt });
     backend = chosen?.backend ?? null; availability = chosen?.availability ?? 'unavailable';

@@ -55,10 +55,13 @@ export interface AltTextCache {
   delete?(key: string): void | Promise<void>;
 }
 
-/** The `altText` option (01 CON-12d). Everything but the functions can come from JSON. */
-export interface AltTextOptions {
-  /** 'auto' (default) tries the built-in backends; a function or an object is the host's own backend. */
-  backend: 'auto' | 'prompt-api' | AltTextBackend | AltTextDescribe;
+/** A backend that ships with Eureka and runs in the visitor's browser. `'on-device'` takes whichever of them can run there. */
+export type AltBuiltInBackend = 'on-device' | 'prompt-api';
+
+/** The `altSuggestions` option (01 CON-12d), normalized. Everything but the functions can come from JSON. */
+export interface AltSuggestionsOptions {
+  /** Where pictures are described. Required, no default: a built-in on-device backend, or the host's own (a function or an object), which Eureka treats as remote. */
+  backend: AltBuiltInBackend | AltTextBackend | AltTextDescribe;
   /** Jobs at once. Default 1. */
   concurrency: number;
   /** Target length in characters, for the prompt and the dialog's counter. Default 125. */
@@ -87,3 +90,6 @@ export interface AltSuggestionDetail { source: SourceId | null; entry: FileEntry
 export interface AltRejectDetail { source: SourceId | null; entry: FileEntry; text: string }
 export type AltErrorKind = 'cors' | 'decode' | 'unsupported' | 'quota' | 'backend';
 export interface AltErrorDetail { source: SourceId | null; entry: FileEntry | null; kind: AltErrorKind; message: string; cause?: unknown }
+
+/** What a host writes for `altSuggestions`: off, a built-in backend by name, or the options with their `backend`. */
+export type AltSuggestionsInput = false | AltBuiltInBackend | (Partial<Omit<AltSuggestionsOptions, 'backend'>> & Pick<AltSuggestionsOptions, 'backend'>);

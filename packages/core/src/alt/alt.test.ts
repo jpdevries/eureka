@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALT_SYSTEM_PROMPT, altCacheKey, altUserPrompt, chooseAltBackend, cleanupDraft, createAltQueue, createMemoryCache, defaultShouldGenerate, fillSystemPrompt, initialState, isNoiseFilename, normalizeAltText, reduce, resolveConfig, type AltAvailability, type AltTextBackend, type FileEntry } from '../index.js';
+import { ALT_SYSTEM_PROMPT, altCacheKey, altUserPrompt, chooseAltBackend, cleanupDraft, createAltQueue, createMemoryCache, defaultShouldGenerate, fillSystemPrompt, initialState, isNoiseFilename, normalizeAltSuggestions, reduce, resolveConfig, type AltAvailability, type AltTextBackend, type FileEntry } from '../index.js';
 
 const img = (o: Partial<FileEntry> = {}): FileEntry => ({ filename: 'sea-stack.jpg', directory: 'photos', path: 'photos/sea-stack.jpg', absoluteURL: '/m/photos/sea-stack.jpg', editedOn: 1700000000000, fileSize: 1000, dimensions: [800, 600], ...o });
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -11,35 +11,50 @@ function gate<T = string>() {
   return { run: (signal: AbortSignal) => { seen.signal = signal; return p; }, resolve, reject, seen };
 }
 
-describe('normalizeAltText (01 CON-12d)', () => {
-  it('is off for nothing, false and null; on with defaults for true and {}', () => {
-    for (const v of [undefined, null, false]) expect(normalizeAltText(v).options).toBeNull();
-    expect(normalizeAltText(true).options).toMatchObject({ backend: 'auto', concurrency: 1, maxLength: 125, maxImageSize: 768, minImageSize: 48 });
-    expect(normalizeAltText({}).options).toMatchObject({ backend: 'auto' });
+describe('normalizeAltSuggestions (01 CON-12d)', () => {
+  it('is off, without a word, for nothing, false and null', () => {
+    for (const v of [undefined, null, false]) expect(normalizeAltSuggestions(v)).toEqual({ options: null, warnings: [] });
+  });
+  it("is on with the defaults for 'on-device', as a string or as an object's backend", () => {
+    expect(normalizeAltSuggestions('on-device')).toEqual({ options: { backend: 'on-device', concurrency: 1, maxLength: 125, maxImageSize: 768, minImageSize: 48 }, warnings: [] });
+    expect(normalizeAltSuggestions({ backend: 'on-device', maxLength: 100 }).options).toMatchObject({ backend: 'on-device', maxLength: 100 });
+    expect(normalizeAltSuggestions(' prompt-api ').options?.backend).toBe('prompt-api');
+  });
+  it('has no bare on: true, an empty value and an object without a backend stay off, and say why', () => {
+    for (const v of [true, '', '  ', {}, { maxLength: 100 }, { backend: null }, 1, []]) {
+      const { options, warnings } = normalizeAltSuggestions(v);
+      expect(options).toBeNull();
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toMatch(/must say where pictures are described: 'on-device'/);
+    }
   });
   it('accepts a host function or backend object, and the built-in names', () => {
     const fn = async () => 'x';
-    expect(normalizeAltText({ backend: fn }).options?.backend).toBe(fn);
+    expect(normalizeAltSuggestions({ backend: fn }).options?.backend).toBe(fn);
     const obj = { id: 'mine', label: 'Mine', locality: 'remote', availability: async () => 'available', describe: async () => 'x' };
-    expect(normalizeAltText({ backend: obj }).options?.backend).toBe(obj);
-    expect(normalizeAltText({ backend: 'prompt-api' }).options?.backend).toBe('prompt-api');
+    expect(normalizeAltSuggestions({ backend: obj }).options?.backend).toBe(obj);
+    expect(normalizeAltSuggestions({ backend: 'prompt-api' }).options?.backend).toBe('prompt-api');
   });
   it('turns off rather than fall back when the asked-for backend cannot be used', () => {
-    const planned = normalizeAltText({ backend: 'transformers' });
+    const planned = normalizeAltSuggestions({ backend: 'transformers' });
     expect(planned.options).toBeNull();
     expect(planned.warnings[0]).toMatch(/not available yet/);
-    expect(normalizeAltText({ backend: 'gpt' }).options).toBeNull();
-    expect(normalizeAltText('yes').options).toBeNull();
+    expect(normalizeAltSuggestions({ backend: 'gpt' }).options).toBeNull();
+    const unknown = normalizeAltSuggestions('A photo of the harbour');
+    expect(unknown.options).toBeNull();
+    expect(unknown.warnings[0]).toMatch(/unknown alt text backend "A photo of the harbour"/);
+    expect(normalizeAltSuggestions('auto').options).toBeNull(); // the name this had before it said where
   });
   it('keeps good fields and warns about bad ones, never throwing', () => {
-    const { options, warnings } = normalizeAltText({ maxLength: 5, concurrency: 2, language: 'de', shouldGenerate: 'all', cache: {}, colour: 'blue' });
+    const { options, warnings } = normalizeAltSuggestions({ backend: 'on-device', maxLength: 5, concurrency: 2, language: 'de', shouldGenerate: 'all', cache: {}, colour: 'blue' });
     expect(options).toMatchObject({ maxLength: 125, concurrency: 2, language: 'de' });
     expect(options?.shouldGenerate).toBeUndefined();
     expect(warnings).toHaveLength(4);
   });
   it('is part of the resolved config, off by default', () => {
-    expect(resolveConfig({}).altText).toBe(false);
-    expect(resolveConfig({ altText: { maxLength: 100 } }).altText).toEqual({ maxLength: 100 });
+    expect(resolveConfig({}).altSuggestions).toBe(false);
+    expect(resolveConfig({ altSuggestions: 'on-device' }).altSuggestions).toBe('on-device');
+    expect(resolveConfig({ altSuggestions: { backend: 'on-device', maxLength: 100 } }).altSuggestions).toEqual({ backend: 'on-device', maxLength: 100 });
   });
 });
 

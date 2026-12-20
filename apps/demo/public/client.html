@@ -23,7 +23,7 @@
   // Alt text suggestions (spec 01 CON-12d): on-device in desktop Chrome with the Prompt API; hidden elsewhere.
   // The demo's media source cannot store alt text, so accepted text lives in this page until it reloads.
   el.config = {
-    altText: true,
+    altSuggestions: 'on-device',
     callbacks: {
       choose: (items) => alert(`Chose:\n${[].concat(items).map((i) => i.path).join('\n')}`),
       altAccept: async (entry, text) => console.info('alt text accepted (demo: kept in this page only)', entry.path, JSON.stringify(text))

@@ -1,4 +1,4 @@
-import type { AltAcceptDetail, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, ExpandDetail, FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@markuptips/eureka-core';
+import type { AltAcceptDetail, AltBuiltInBackend, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, ExpandDetail, FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@markuptips/eureka-core';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import type { EurekaBrowserElement } from './define.js';
 
@@ -52,8 +52,11 @@ export interface EurekaBrowserAttributes {
   noListFolders?: boolean;
   /** Leave caption sidecars paired with a video out of the listing; the video keeps its tracks. */
   hideCaptionFiles?: boolean;
-  /** Alt text suggestions with the defaults (01 CON-12d); pass `config.altText` for a backend or options. */
-  altText?: boolean;
+  /**
+   * Alt text suggestions (01 CON-12d), off unless set. The value says where pictures are described: `"on-device"` is the
+   * model built into the visitor's browser. Pass `config.altSuggestions` for options or a backend of your own.
+   */
+  altSuggestions?: AltBuiltInBackend;
   noFullscreen?: boolean;
   noWelcome?: boolean;
   noChoose?: boolean;

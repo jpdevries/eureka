@@ -67,18 +67,38 @@ async function ready(el: EurekaBrowser, path = 'sea-stack.jpg') {
 
 describe('alt text suggestions', () => {
   it('stays out of the page when off: no action, and the chunk is never asked for', async () => {
-    const el = mount({});
+    // A chunk address that cannot load: asking for it is reported as eureka-alt-error, so silence means nobody asked.
+    const asked: string[] = [];
+    const note = (e: Event) => asked.push((e as CustomEvent).detail.kind);
+    document.addEventListener('eureka-alt-error', note);
+    const nowhere = { endpoints: { alt: '/nowhere/eureka-alt.js' } };
+    const el = mount(nowhere);
     await until(() => el.querySelectorAll('tr[data-path]').length === entries.length);
     el.store!.dispatch({ type: 'selection/focus', path: 'sea-stack.jpg' });
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 400)); // past the idle wait that starts the load when the feature is on
     expect(action(el, 'sea-stack.jpg')).toBeNull();
+    expect(asked).toEqual([]);
+    mount({ ...nowhere, altSuggestions: 'on-device' }); // the same address with the feature on is asked for, and fails
+    await until(() => asked.length > 0);
+    expect(asked).toEqual(['unsupported']);
+    document.removeEventListener('eureka-alt-error', note);
+  });
+
+  it('has no bare on: true stays off and says where to look (01 CON-12d)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const el = mount({ altSuggestions: true as never, callbacks: { altAccept: async () => {} } });
+    await until(() => el.querySelectorAll('tr[data-path]').length === entries.length);
+    el.store!.dispatch({ type: 'selection/focus', path: 'sea-stack.jpg' });
+    await until(() => warn.mock.calls.some((c) => /must say where pictures are described/.test(String(c[0]))));
+    expect(action(el, 'sea-stack.jpg')).toBeNull();
+    warn.mockRestore();
   });
 
   it('hides itself when no backend can run here, and says so through eureka-alt-status', async () => {
     const { backend } = mockBackend({ availability: 'unavailable' });
     const statuses: string[] = [];
     document.addEventListener('eureka-alt-status', (e) => statuses.push((e as CustomEvent).detail.availability));
-    const el = mount({ altText: { backend } });
+    const el = mount({ altSuggestions: { backend } });
     await until(() => statuses.includes('unavailable'));
     el.store!.dispatch({ type: 'selection/focus', path: 'sea-stack.jpg' });
     await new Promise((r) => setTimeout(r, 30));
@@ -87,7 +107,7 @@ describe('alt text suggestions', () => {
 
   it('offers the action on images only, named for what it will do', async () => {
     const { backend } = mockBackend();
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {} } });
     await ready(el);
     expect(action(el, 'sea-stack.jpg')!.textContent).toContain('Suggest alt text');
     expect(action(el, 'sea-stack.jpg')!.getAttribute('aria-haspopup')).toBe('dialog');
@@ -101,8 +121,8 @@ describe('alt text suggestions', () => {
 
   it('brings the dialog styles with the chunk, once per document, in the components layer (10 PERF-26)', async () => {
     const { backend } = mockBackend();
-    await ready(mount({ altText: { backend }, callbacks: { altAccept: async () => {} } }));
-    await ready(mount({ altText: { backend }, callbacks: { altAccept: async () => {} } }));
+    await ready(mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {} } }));
+    await ready(mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {} } }));
     expect(document.adoptedStyleSheets.length).toBe(1); // every element on the page shares it
     const { ALT_CSS } = await import(chunk);
     expect(ALT_CSS.startsWith('@layer eureka.components{')).toBe(true); // happy-dom drops @layer rules, so the source is checked
@@ -113,7 +133,7 @@ describe('alt text suggestions', () => {
     const { backend, calls } = mockBackend();
     const saved: Array<{ text: string; decorative: boolean; edited: boolean }> = [];
     const suggestions: string[] = [];
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, decorative: d.decorative, edited: d.edited }); } } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, decorative: d.decorative, edited: d.edited }); } } });
     el.addEventListener('eureka-alt-suggestion', (e) => suggestions.push((e as CustomEvent).detail.text));
     await ready(el);
     action(el, 'sea-stack.jpg')!.click();
@@ -134,7 +154,7 @@ describe('alt text suggestions', () => {
 
   it('speaks and filters by the new alt text at once (02 HTML-64, 07 STATE-10)', async () => {
     const { backend } = mockBackend();
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {} } });
     await ready(el);
     const record = () => el.state!.listing.records['sea-stack.jpg']!;
     expect(record().description).not.toContain('low tide');
@@ -148,7 +168,7 @@ describe('alt text suggestions', () => {
 
   it('names the item by its title, not its filename (02 HTML-67a)', async () => {
     const { backend } = mockBackend({ answer: 'Boats moored in a harbour.' });
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {} } });
     await ready(el, '3kabc.png');
     expect(action(el, '3kabc.png')!.textContent).toContain('Harbour at dusk');
     action(el, '3kabc.png')!.click();
@@ -164,7 +184,7 @@ describe('alt text suggestions', () => {
   it('keeps what the person typed, and reports an edited save', async () => {
     const { backend } = mockBackend();
     const saved: Array<{ text: string; edited: boolean }> = [];
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, edited: d.edited }); } } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, edited: d.edited }); } } });
     await ready(el);
     action(el, 'sea-stack.jpg')!.click();
     await until(() => !!field(el)?.value);
@@ -181,7 +201,7 @@ describe('alt text suggestions', () => {
   it('marks as decorative with empty alt, a choice the person makes', async () => {
     const { backend } = mockBackend();
     const saved: Array<{ text: string; decorative: boolean }> = [];
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, decorative: d.decorative }); } } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async (_e, text, d) => { saved.push({ text, decorative: d.decorative }); } } });
     await ready(el);
     action(el, 'sea-stack.jpg')!.click();
     await until(() => !!dialog(el)?.querySelector('[data-action="alt-decorative"]'));
@@ -195,7 +215,7 @@ describe('alt text suggestions', () => {
   it('hands a host card the entry with its new alt text, and keeps the card out of the dialog (07 STATE-50b, STATE-50d)', async () => {
     if (!customElements.get('alt-test-card')) customElements.define('alt-test-card', class extends HTMLElement { entry?: { alt?: string }; });
     const { backend } = mockBackend({ answer: 'Boats moored in a harbour.' });
-    const el = mount({ altText: { backend }, cards: { 'demo.photo': 'alt-test-card' }, callbacks: { altAccept: async () => {} } });
+    const el = mount({ altSuggestions: { backend }, cards: { 'demo.photo': 'alt-test-card' }, callbacks: { altAccept: async () => {} } });
     await ready(el, '3kabc.png');
     el.store!.dispatch({ type: 'view/setMode', mode: 'grid' });
     await until(() => !!el.cardFor('3kabc.png'));
@@ -213,7 +233,7 @@ describe('alt text suggestions', () => {
 
   it('keeps the dialog and the text when saving fails', async () => {
     const { backend } = mockBackend();
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => { throw new Error('The CMS is offline'); } } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => { throw new Error('The CMS is offline'); } } });
     await ready(el);
     action(el, 'sea-stack.jpg')!.click();
     await until(() => !!field(el)?.value);
@@ -227,7 +247,7 @@ describe('alt text suggestions', () => {
   it('lets a listener hold the save with waitUntil, or take it over with preventDefault', async () => {
     const { backend } = mockBackend();
     const altAccept = vi.fn(async () => {});
-    const el = mount({ altText: { backend }, callbacks: { altAccept } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept } });
     let release!: () => void;
     el.addEventListener('eureka-alt-accept', (e) => { const ev = e as CustomEvent; ev.preventDefault(); ev.detail.waitUntil(new Promise<void>((r) => { release = r; })); });
     await ready(el);
@@ -245,7 +265,7 @@ describe('alt text suggestions', () => {
 
   it('offers Copy instead of Save when the host cannot store alt text', async () => {
     const { backend } = mockBackend();
-    const el = mount({ altText: { backend } });
+    const el = mount({ altSuggestions: { backend } });
     await ready(el);
     action(el, 'sea-stack.jpg')!.click();
     await until(() => !!field(el)?.value);
@@ -258,7 +278,7 @@ describe('alt text suggestions', () => {
 
   it('asks before downloading, and downloads on the click (design §4.2)', async () => {
     const { backend, calls, prepared } = mockBackend({ availability: 'downloadable' });
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {} } });
     await ready(el);
     action(el, 'sea-stack.jpg')!.click();
     await until(() => !!dialog(el)?.querySelector('[data-action="alt-download"]'));
@@ -276,7 +296,7 @@ describe('alt text suggestions', () => {
     const describe = backend.describe;
     backend.describe = async (...a) => { n++; return n === 1 ? describe(...a) : 'Waves around a rock pillar.'; };
     const rejected: string[] = [];
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {}, altReject: (_e, d) => { rejected.push(d.text); } } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {}, altReject: (_e, d) => { rejected.push(d.text); } } });
     await ready(el);
     action(el, 'sea-stack.jpg')!.click();
     await until(() => field(el)?.value === 'Sea stack at low tide.');
@@ -287,7 +307,7 @@ describe('alt text suggestions', () => {
 
   it('reuses a cached draft when the dialog opens again for the same file', async () => {
     const { backend, calls } = mockBackend();
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {} } });
     await ready(el);
     action(el, 'sea-stack.jpg')!.click();
     await until(() => !!field(el)?.value);
@@ -303,7 +323,7 @@ describe('alt text suggestions', () => {
 
   it('does not write a draft on its own for an item that already has alt text', async () => {
     const { backend, calls } = mockBackend();
-    const el = mount({ altText: { backend }, callbacks: { altAccept: async () => {} } });
+    const el = mount({ altSuggestions: { backend }, callbacks: { altAccept: async () => {} } });
     await ready(el, 'dunes.jpg');
     action(el, 'dunes.jpg')!.click();
     await until(() => !!field(el));
