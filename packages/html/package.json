@@ -1,6 +1,6 @@
 {
   "name": "@markuptips/eureka-html",
-  "version": "3.0.0-alpha.26",
+  "version": "3.0.0-alpha.27",
   "description": "HTML layer of the Eureka media browser: pure functions from state to markup, for the server (Level 0) and the element",
   "keywords": [
     "eureka",
@@ -56,6 +56,6 @@
     "test": "vitest run --root ../.."
   },
   "dependencies": {
-    "@markuptips/eureka-core": "3.0.0-alpha.26"
+    "@markuptips/eureka-core": "3.0.0-alpha.27"
   }
 }
