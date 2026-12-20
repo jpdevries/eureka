@@ -1,140 +1,140 @@
-# @mrktps/eureka-react
+# @markuptips/eureka-react
 
 ## 3.0.0-alpha.18
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.18
-  - @mrktps/eureka-core@3.0.0-alpha.18
+  - @markuptips/eureka@3.0.0-alpha.18
+  - @markuptips/eureka-core@3.0.0-alpha.18
 
 ## 3.0.0-alpha.17
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.17
-  - @mrktps/eureka-core@3.0.0-alpha.17
+  - @markuptips/eureka@3.0.0-alpha.17
+  - @markuptips/eureka-core@3.0.0-alpha.17
 
 ## 3.0.0-alpha.16
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.16
-  - @mrktps/eureka-core@3.0.0-alpha.16
+  - @markuptips/eureka@3.0.0-alpha.16
+  - @markuptips/eureka-core@3.0.0-alpha.16
 
 ## 3.0.0-alpha.15
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.15
-  - @mrktps/eureka-core@3.0.0-alpha.15
+  - @markuptips/eureka@3.0.0-alpha.15
+  - @markuptips/eureka-core@3.0.0-alpha.15
 
 ## 3.0.0-alpha.14
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.14
-  - @mrktps/eureka-core@3.0.0-alpha.14
+  - @markuptips/eureka@3.0.0-alpha.14
+  - @markuptips/eureka-core@3.0.0-alpha.14
 
 ## 3.0.0-alpha.13
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.13
-  - @mrktps/eureka-core@3.0.0-alpha.13
+  - @markuptips/eureka@3.0.0-alpha.13
+  - @markuptips/eureka-core@3.0.0-alpha.13
 
 ## 3.0.0-alpha.12
 
 ### Patch Changes
 
 - Updated dependencies [[`1900511`](https://github.com/jpdevries/eureka/commit/1900511a27032fed575371520eb274bf034f3ecc)]:
-  - @mrktps/eureka@3.0.0-alpha.12
-  - @mrktps/eureka-core@3.0.0-alpha.12
+  - @markuptips/eureka@3.0.0-alpha.12
+  - @markuptips/eureka-core@3.0.0-alpha.12
 
 ## 3.0.0-alpha.11
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.11
-  - @mrktps/eureka-core@3.0.0-alpha.11
+  - @markuptips/eureka@3.0.0-alpha.11
+  - @markuptips/eureka-core@3.0.0-alpha.11
 
 ## 3.0.0-alpha.10
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.10
-  - @mrktps/eureka-core@3.0.0-alpha.10
+  - @markuptips/eureka@3.0.0-alpha.10
+  - @markuptips/eureka-core@3.0.0-alpha.10
 
 ## 3.0.0-alpha.9
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.9
-  - @mrktps/eureka-core@3.0.0-alpha.9
+  - @markuptips/eureka@3.0.0-alpha.9
+  - @markuptips/eureka-core@3.0.0-alpha.9
 
 ## 3.0.0-alpha.8
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.8
-  - @mrktps/eureka-core@3.0.0-alpha.8
+  - @markuptips/eureka@3.0.0-alpha.8
+  - @markuptips/eureka-core@3.0.0-alpha.8
 
 ## 3.0.0-alpha.7
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.7
-  - @mrktps/eureka-core@3.0.0-alpha.7
+  - @markuptips/eureka@3.0.0-alpha.7
+  - @markuptips/eureka-core@3.0.0-alpha.7
 
 ## 3.0.0-alpha.6
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.6
-  - @mrktps/eureka-core@3.0.0-alpha.6
+  - @markuptips/eureka@3.0.0-alpha.6
+  - @markuptips/eureka-core@3.0.0-alpha.6
 
 ## 3.0.0-alpha.5
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.5
-  - @mrktps/eureka-core@3.0.0-alpha.5
+  - @markuptips/eureka@3.0.0-alpha.5
+  - @markuptips/eureka-core@3.0.0-alpha.5
 
 ## 3.0.0-alpha.4
 
 ### Patch Changes
 
 - Updated dependencies [[`cbd6793`](https://github.com/jpdevries/eureka/commit/cbd679311a02c1f0162e28ee747205ac13eb801c)]:
-  - @mrktps/eureka-core@3.0.0-alpha.4
-  - @mrktps/eureka@3.0.0-alpha.4
+  - @markuptips/eureka-core@3.0.0-alpha.4
+  - @markuptips/eureka@3.0.0-alpha.4
 
 ## 3.0.0-alpha.3
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.3
-  - @mrktps/eureka-core@3.0.0-alpha.3
+  - @markuptips/eureka@3.0.0-alpha.3
+  - @markuptips/eureka-core@3.0.0-alpha.3
 
 ## 3.0.0-alpha.2
 
 ### Patch Changes
 
 - Updated dependencies []:
-  - @mrktps/eureka@3.0.0-alpha.2
-  - @mrktps/eureka-core@3.0.0-alpha.2
+  - @markuptips/eureka@3.0.0-alpha.2
+  - @markuptips/eureka-core@3.0.0-alpha.2
 
 ## 3.0.0-alpha.1
 
@@ -151,5 +151,5 @@
   built-in shortcuts reference, message catalogs as files, and a React 19
   adapter. See `docs/migrating-from-v2.md`.
 - Updated dependencies []:
-  - @mrktps/eureka-core@3.0.0-alpha.1
-  - @mrktps/eureka@3.0.0-alpha.1
+  - @markuptips/eureka-core@3.0.0-alpha.1
+  - @markuptips/eureka@3.0.0-alpha.1

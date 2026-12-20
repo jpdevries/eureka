@@ -17,7 +17,7 @@
 <ul class="demo-cards">
   <li><h3><a href="/browser/">Server-rendered</a></h3><p>The server returns a working HTML form. The element takes over when the script arrives. Turn JavaScript off and it still browses, uploads and chooses.</p></li>
   <li><h3><a href="/client.html">Client-only</a></h3><p>An empty <code>&lt;eureka-browser api="…"&gt;</code> that fetches sources, tree and listing itself.</p></li>
-  <li><h3><a href="/react.html">React</a></h3><p><code>&lt;EurekaBrowser&gt;</code> from <code>@mrktps/eureka-react</code> with a side panel reading the browser's state through a hook.</p></li>
+  <li><h3><a href="/react.html">React</a></h3><p><code>&lt;EurekaBrowser&gt;</code> from <code>@markuptips/eureka-react</code> with a side panel reading the browser's state through a hook.</p></li>
   <li><h3><a href="/embed.html">Embed</a></h3><p>The modal pattern: a text editor opens the browser in a dialog and inserts what was chosen.</p></li>
 </ul>
 <p>The sample library is generated on first start, so uploading, renaming and deleting are safe to try. The <strong>uploads</strong> source starts empty.</p>
@@ -33,13 +33,13 @@
 </table>
 
 <h2>Use it</h2>
-<p>Everything is published as <code>@mrktps/eureka*</code> packages. The element works with any server that speaks the <a href="https://github.com/jpdevries/eureka/blob/v3/spec/api/openapi.yaml">REST API</a>; the reference server does over a directory on disk.</p>
+<p>Everything is published as <code>@markuptips/eureka*</code> packages. The element works with any server that speaks the <a href="https://github.com/jpdevries/eureka/blob/v3/spec/api/openapi.yaml">REST API</a>; the reference server does over a directory on disk.</p>
 <pre><code>&lt;link rel="stylesheet" href="/assets/css/eureka.css"&gt;
 &lt;div class="eureka-root"&gt;
   &lt;eureka-browser api="/media-api/" assets="/assets/"&gt;&lt;/eureka-browser&gt;
 &lt;/div&gt;
 &lt;script type="module" src="/assets/js/eureka-browser.js"&gt;&lt;/script&gt;</code></pre>
-<pre><code>import { EurekaBrowser, useEurekaState } from '@mrktps/eureka-react';
+<pre><code>import { EurekaBrowser, useEurekaState } from '@markuptips/eureka-react';
 
 &lt;EurekaBrowser api="/media-api/" assets="/assets/" onChoose={(items) =&gt; insert(items)} /&gt;</code></pre>
 <pre><code>npx eureka-server --root ./media --render --enhance</code></pre>

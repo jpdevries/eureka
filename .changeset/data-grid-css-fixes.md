@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": patch
+"@markuptips/eureka-data-grid": patch
 ---
 
 Stylesheet fixes (spec 12 GRID-94, GRID-95): a selection cell's label is at least 24px square, so the target is the

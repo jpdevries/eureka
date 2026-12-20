@@ -1,5 +1,5 @@
 // One listing row (02 HTML-62..69).
-import { browserDecodes, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@mrktps/eureka-core';
+import { browserDecodes, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@markuptips/eureka-core';
 import { attr, classes, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';

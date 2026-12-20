@@ -5,9 +5,9 @@ import path from 'node:path';
 import { readImageDimensions, readPageCount, isTiff } from './image-dimensions.js';
 import { ZipFile } from 'yazl';
 import type { Readable } from 'node:stream';
-import { encodePathForURL, normalizePath, isWithin, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail, pairCaptionTracks } from '@mrktps/eureka-core';
-import type { Entry, Source, SourceCapabilities, TreeNode } from '@mrktps/eureka-core';
-import { READ_ONLY } from '@mrktps/eureka-core';
+import { encodePathForURL, normalizePath, isWithin, joinPath, parentPath, basename, mediaKind, isTextLike, looksBinary, renderTextThumbnail, pairCaptionTracks } from '@markuptips/eureka-core';
+import type { Entry, Source, SourceCapabilities, TreeNode } from '@markuptips/eureka-core';
+import { READ_ONLY } from '@markuptips/eureka-core';
 import { sanitizeFilename } from './multipart.js';
 import { readExifGps, type GpsLocation } from './exif-gps.js';
 

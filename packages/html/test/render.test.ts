@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createKeymap, defaultKeymap, hostActionBindings, reduce } from '@mrktps/eureka-core';
+import { createKeymap, defaultKeymap, hostActionBindings, reduce } from '@markuptips/eureka-core';
 import { html, raw, escapeHtml, jsonForScript, renderLevel0, renderEnhanced, renderDocument, contextFromPage, instance, type PageInput } from '../src/index.js';
 
 const t0 = Date.UTC(2017, 3, 2, 14, 25);

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // The demo site. Static pages from ./public, the REST API and the
-// server-rendered browser under /browser/ from @mrktps/eureka-server, sample
+// server-rendered browser under /browser/ from @markuptips/eureka-server, sample
 // media generated on first start. `node server.mjs [--port 3100]`.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEurekaHandler, createFilesystemSource, createS3Source, createGoogleDriveSource, createWebDavSource, createServiceAccountToken, createRefreshTokenProvider, createNamedThumbnailer, DRIVE_SCOPE, DRIVE_READONLY_SCOPE, cssAssets, elementAssets, escapeHtml, i18nAssets, loadCatalog } from '@mrktps/eureka-server';
-import { renderLevel0 } from '@mrktps/eureka-html';
+import { createEurekaHandler, createFilesystemSource, createS3Source, createGoogleDriveSource, createWebDavSource, createServiceAccountToken, createRefreshTokenProvider, createNamedThumbnailer, DRIVE_SCOPE, DRIVE_READONLY_SCOPE, cssAssets, elementAssets, escapeHtml, i18nAssets, loadCatalog } from '@markuptips/eureka-server';
+import { renderLevel0 } from '@markuptips/eureka-html';
 import { MEDIA_ROOT, seed } from './scripts/seed-media.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));

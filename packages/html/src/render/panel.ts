@@ -1,5 +1,5 @@
 // The source panel: source selector, directory tree, drop area, tree bar (02 §4).
-import { normalizePath, selectCan, selectCurrentTree, type TreeNode } from '@mrktps/eureka-core';
+import { normalizePath, selectCan, selectCurrentTree, type TreeNode } from '@markuptips/eureka-core';
 import { attr, classes, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';

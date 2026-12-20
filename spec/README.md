@@ -36,7 +36,7 @@ React wrapper, a server-rendered PHP page or anything else can conform too.
 | 09 | [i18n.md](09-i18n.md) | Message catalog, ICU, locale loading |
 | 10 | [performance.md](10-performance.md) | Worker contract, rendering budgets |
 | 11 | [media-sources.md](11-media-sources.md) | Backend contract: filesystem, S3-compatible storage, cloud drives |
-| 12 | [data-grid.md](12-data-grid.md) | The data grid (`@mrktps/eureka-data-grid`): HTML contract, URL protocol, JSON shapes, redaction, cell types, enhanced and grid-mode behaviour, theming |
+| 12 | [data-grid.md](12-data-grid.md) | The data grid (`@markuptips/eureka-data-grid`): HTML contract, URL protocol, JSON shapes, redaction, cell types, enhanced and grid-mode behaviour, theming |
 | — | [api/openapi.yaml](api/openapi.yaml) | The REST API |
 
 All twelve documents exist in draft. Normative data: `data/keymap.json`,

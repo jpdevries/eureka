@@ -1,7 +1,7 @@
 // Listing windowing (10 PERF-12a..e): only blocks of rows near the viewport are rendered, with spacer rows standing in for
 // the rest at their measured height. The element asks for a plan before each render and reports the result after it; the
 // windower reads layout only then (and on scroll), never while the markup is being built.
-import type { ListingWindow } from '@mrktps/eureka-html';
+import type { ListingWindow } from '@markuptips/eureka-html';
 
 /** Items per block before rounding up to whole lines; a block is about one screen of table rows. */
 const BLOCK_ITEMS = 24;

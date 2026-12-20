@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-server": patch
+"@markuptips/eureka-server": patch
 ---
 
 `renderFragment` now returns the form (or the element) inside `<div class="eureka-root">`, the root the stylesheet lays

@@ -1,8 +1,8 @@
 ---
-"@mrktps/eureka-server": minor
-"@mrktps/eureka-html": patch
-"@mrktps/eureka-core": patch
-"@mrktps/eureka": patch
+"@markuptips/eureka-server": minor
+"@markuptips/eureka-html": patch
+"@markuptips/eureka-core": patch
+"@markuptips/eureka": patch
 ---
 
 Uploads can be limited to file types: a source's `accept` list (`.csv`, `text/csv`, `image/*`) is listed with the

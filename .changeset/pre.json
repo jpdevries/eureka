@@ -2,15 +2,15 @@
   "mode": "pre",
   "tag": "alpha",
   "initialVersions": {
-    "@mrktps/eureka-core": "3.0.0-alpha.0",
-    "@mrktps/eureka-css": "3.0.0-alpha.0",
-    "@mrktps/eureka": "3.0.0-alpha.0",
-    "@mrktps/eureka-html": "3.0.0-alpha.0",
-    "@mrktps/eureka-react": "3.0.0-alpha.0",
-    "@mrktps/eureka-server": "3.0.0-alpha.0",
-    "@mrktps/eureka-data-grid": "3.0.0-alpha.0",
-    "@mrktps/eureka-demo": "3.0.0-alpha.0",
-    "@mrktps/eureka-spec-conformance": "3.0.0-draft.1"
+    "@markuptips/eureka-core": "3.0.0-alpha.0",
+    "@markuptips/eureka-css": "3.0.0-alpha.0",
+    "@markuptips/eureka": "3.0.0-alpha.0",
+    "@markuptips/eureka-html": "3.0.0-alpha.0",
+    "@markuptips/eureka-react": "3.0.0-alpha.0",
+    "@markuptips/eureka-server": "3.0.0-alpha.0",
+    "@markuptips/eureka-data-grid": "3.0.0-alpha.0",
+    "@markuptips/eureka-demo": "3.0.0-alpha.0",
+    "@markuptips/eureka-spec-conformance": "3.0.0-draft.1"
   },
   "changesets": [
     "alpha12-requests",

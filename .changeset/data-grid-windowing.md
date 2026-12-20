@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 Row windowing. With the `windowing` attribute (a threshold, default 300), a view with more rows than that keeps only

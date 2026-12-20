@@ -1,5 +1,5 @@
 ---
-"@mrktps/eureka-data-grid": minor
+"@markuptips/eureka-data-grid": minor
 ---
 
 `windowing="src"`: one continuous scroll over a `src` dataset (GRID-69a). The view the element draws stands for every

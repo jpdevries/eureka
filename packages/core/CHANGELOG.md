@@ -1,4 +1,4 @@
-# @mrktps/eureka-core
+# @markuptips/eureka-core
 
 ## 3.0.0-alpha.18
 

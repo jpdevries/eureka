@@ -1,7 +1,7 @@
 // Shortcut hints on controls (02 HTML-96, 06 A11Y-55): a <kbd> with the first chord of the
 // action's binding, hidden from assistive technology (the name stays the verb), plus
 // aria-keyshortcuts with every chord. Nothing at Level 0, where there are no shortcuts.
-import { defaultKeymap, parseChord } from '@mrktps/eureka-core';
+import { defaultKeymap, parseChord } from '@markuptips/eureka-core';
 import { html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 

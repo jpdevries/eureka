@@ -1,5 +1,5 @@
 // The instance root: Level 0 form (03) or the enhanced <div> (02 §1-2).
-import { normalizeGotoPath } from '@mrktps/eureka-core';
+import { normalizeGotoPath } from '@markuptips/eureka-core';
 import { attr, classes, html, jsonForScript, type Raw } from '../html.js';
 import { hydrationState, type Ctx } from '../model.js';
 import { notifications, pathBar, chooseBar } from './bars.js';
