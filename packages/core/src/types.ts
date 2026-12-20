@@ -93,7 +93,7 @@ export interface DisplayRecord {
   haystack: string;
 }
 
-export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy';
+export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy' | 'preview';
 
 export interface Intervals { fetchDirectoryContents: false | number; updateSourceTree: false | number; searchBarPlaceholder: false | number }
 
@@ -134,6 +134,8 @@ export interface Config {
   confirmBeforeDelete: boolean;
   allowDownload: boolean;
   allowDownloadMultiple: boolean;
+  /** Expand opens the Quick Preview, a modal over the listing (02 HTML-97). False: Expand opens the file in the row's tab. Level 1+ only. */
+  quickPreview: boolean;
   allowCrop: boolean;
   allowMasonry: boolean;
   /** Text thumbnails (02 HTML-66c): 'server' shows previews the API supplies; 'client' also renders them in the worker for text files without one; 'none' shows icons. */
@@ -156,6 +158,8 @@ export interface Config {
   actions?: HostAction[];
   /** Host-defined cards: an entry's `card` name → the tag of a custom element the host defines (01 CON-12b); Level 1+ only. */
   cards?: Record<string, string>;
+  /** Host-defined previews: an entry's `card` name → the tag of the custom element that is the Quick Preview's body (01 CON-12c); Level 1+ only. */
+  previews?: Record<string, string>;
 }
 
 export type PartialConfig = { [K in keyof Config]?: Config[K] extends object ? Partial<Config[K]> : Config[K] } & Record<string, unknown>;
@@ -186,6 +190,7 @@ export const defaultConfig: Config = Object.freeze({
   confirmBeforeDelete: false,
   allowDownload: true,
   allowDownloadMultiple: true,
+  quickPreview: true,
   allowCrop: true,
   allowMasonry: true,
   thumbnails: 'server',

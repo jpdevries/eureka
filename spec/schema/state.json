@@ -225,7 +225,8 @@
                 "confirmDelete",
                 "move",
                 "copy",
-                "shortcuts"
+                "shortcuts",
+                "preview"
               ]
             },
             "target": {
@@ -872,7 +873,8 @@
                 "confirmDelete",
                 "move",
                 "copy",
-                "shortcuts"
+                "shortcuts",
+                "preview"
               ]
             },
             "target": {

@@ -22,6 +22,7 @@
           "args": { "oneOf": [{ "type": "array" }, { "type": "string" }] },
           "v2": { "type": "array", "items": { "type": "string" } },
           "when": { "type": "string" },
+          "mode": { "enum": ["single", "multiple"], "description": "The choose mode the binding is live in; absent, both." },
           "notes": { "type": "string" }
         },
         "additionalProperties": false

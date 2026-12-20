@@ -3,6 +3,8 @@
 The stylesheet (`dist/eureka.css`) and icon sprite (`assets/icons.svg`).
 Built by `node build.mjs`, which generates the token defaults block from
 `spec/data/theme-tokens.json` and concatenates `src/*.css` in layer order.
+The built file carries no comments (10 PERF-26); the commented source ships
+in `src/`, which is where to read why a rule is there.
 
 Layers: `eureka.base` (resets, focus, visually-hidden), `eureka.layout`
 (frame, row grids, the five modes, masonry tiers), `eureka.components`

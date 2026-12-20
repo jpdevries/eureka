@@ -96,3 +96,21 @@ describe('a host card (02 HTML-66i)', () => {
     expect(d.querySelector('.eureka__card')).toBeNull(); expect(d.querySelector('img')!.alt).toBe('plain');
   });
 });
+
+describe('a host preview (02 HTML-97b)', () => {
+  it('leaves the host\'s subtree alone while the same item is previewed, and replaces it for another', () => {
+    const d = host('<div class="eureka__preview__body"><x-preview class="eureka__preview__content" data-card="note" data-path="a.json"><img alt=""></x-preview></div>');
+    const el = d.querySelector<HTMLElement>('x-preview')!;
+    el.innerHTML = '<a href="/a">drawn by the host</a>';
+    el.setAttribute('open', '');
+    apply(d, '<div class="eureka__preview__body"><x-preview class="eureka__preview__content" data-card="note" data-path="a.json"><img alt="again"></x-preview></div>');
+    expect(d.querySelector('x-preview')).toBe(el);
+    expect(el.innerHTML).toBe('<a href="/a">drawn by the host</a>');
+    expect(el.hasAttribute('open')).toBe(true);
+    apply(d, '<div class="eureka__preview__body"><x-preview class="eureka__preview__content" data-card="note" data-path="b.json"><img alt="b"></x-preview></div>');
+    expect(d.querySelector('x-preview')).not.toBe(el);
+    expect(d.querySelector('x-preview')!.innerHTML).toBe('<img alt="b">');
+    apply(d, '<div class="eureka__preview__body"><div class="eureka__preview__media"><img alt="own"></div></div>');
+    expect(d.querySelector('.eureka__preview__content')).toBeNull();
+  });
+});

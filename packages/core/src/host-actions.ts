@@ -8,6 +8,8 @@ export type HostActionAppliesTo = 'file' | 'folder' | 'both' | ((entry: Entry) =
 export type HostActionScope = 'row' | 'bulk' | 'both';
 
 export interface HostActionDetail { id: string; scope: 'row' | 'bulk'; source: SourceId | null; entries: Entry[] }
+/** `detail` of `eureka-expand` (07 STATE-50c): the one entry whose Quick Preview is about to open, in the shape `eureka-action` uses. */
+export interface ExpandDetail { source: SourceId | null; entries: Entry[] }
 
 export interface HostAction {
   /** `^[a-z][a-z0-9-]*$`, unique within the instance; appears in `data-host-action` and in ids. */

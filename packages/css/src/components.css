@@ -114,6 +114,20 @@
   .eureka__modal-panel input[type="text"] { inline-size: 100%; }
   .eureka__modal-panel .flex-bar > .growable { flex: 1 1 0; }
   .eureka__modal label.dangerous { color: var(--dangerous); }
+  /* Quick Preview (02 HTML-97): the dialog fits the viewport and only its body scrolls; a picture fits the body and is never enlarged */
+  .eureka__modal.eureka__preview-modal { inline-size: min(72rem, 100vw - 2rem); max-inline-size: none; max-block-size: calc(100dvh - 2rem); overflow: hidden; }
+  .eureka__preview-modal[open] { display: flex; flex-direction: column; }
+  .eureka__preview-modal .eureka__modal-panel { grid-template-rows: auto minmax(0, 1fr) auto; min-block-size: 0; }
+  .eureka__preview__header { display: flex; align-items: start; justify-content: space-between; gap: 0.75rem; }
+  .eureka__preview__header h2 { margin: 0; overflow-wrap: anywhere; }
+  .eureka__preview__body { overflow: auto; min-block-size: 0; }
+  .eureka__preview__media { display: grid; justify-items: center; }
+  .eureka__preview__media :is(img, video, object, canvas) { inline-size: auto; max-inline-size: 100%; block-size: auto; max-block-size: 70dvh; object-fit: contain; }
+  .eureka__preview__details { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0.75rem 0 0; }
+  .eureka__preview__details div { display: flex; gap: 0.5ch; }
+  .eureka__preview__details dt { color: var(--subtle); }
+  .eureka__preview__details dd { margin: 0; }
+  .eureka__preview__actions { flex-wrap: wrap; }
   /* Move to… / Copy to… (02 HTML-91a): the folder picker scrolls inside the dialog; radios indent by depth */
   .eureka__move-modal .eureka__folder-picker { margin: 0; padding: 0.25rem 0.5rem 0.5rem; border: 1px solid var(--very-subtle); border-radius: 0.25rem; min-inline-size: 0; }
   .eureka__move-modal .eureka__folder-picker legend { padding-inline: 0.25rem; }

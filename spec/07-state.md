@@ -30,7 +30,7 @@ interface State {
              filter: string; panelOpen: boolean; chooseMode: 'single'|'multiple'; fullscreen: boolean;
              hints: boolean };
   pending: { uploading: boolean; deleting: string[]; renaming: string | null; moving: string[]; creating: boolean; cropping: boolean };
-  dialog:  null | { kind: 'createDirectory'|'rename'|'crop'|'confirmDelete'|'move'|'copy'|'shortcuts'; target?: string; targets?: string[]; input?: string };
+  dialog:  null | { kind: 'createDirectory'|'rename'|'crop'|'confirmDelete'|'move'|'copy'|'shortcuts'|'preview'; target?: string; targets?: string[]; input?: string };
   notifications: Notification[];                    // { id, message, kind: 'info'|'danger', sticky, learnMore?, createdAt }
   locale:  { tag: string; catalogStatus: Status };
 }
@@ -83,10 +83,12 @@ Computed, never stored:
 - **STATE-11** `chosenEntries`: in single mode, `[selected]` when an item
   is selected, else `[focused]` when set; in multiple mode, `checked` or,
   when `inverted`, every visible file not in `checked`. This is what
-  `callbacks.choose` receives. `selection.selected` is set by Space on
-  the focused row or a click on a file row, cleared by Space again, by
+  `callbacks.choose` receives. `selection.selected` is set by opening the
+  item's Quick Preview (02 HTML-97; Space on the focused row, 05
+  KEY-21a) or by a click on a file row, and cleared by
   navigation, by a listing that no longer holds it, and by switching to
-  multiple mode; Enter on a row selects and commits that row, Choose
+  multiple mode (with `quickPreview` off, Space on the focused row sets
+  it and Space again clears it); Enter on a row selects and commits that row, Choose
   commits the selected item or, with none, the focused one.
 - **STATE-12** `displayRecord(entry)`: the per-item strings (sizes, dates,
   icon, description) produced once per entry per locale, in the worker
@@ -225,6 +227,19 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   or the host's map changes so that another tag, or none, applies, the
   element is replaced. A card that throws is the host's failure: it is not caught,
   and the tile keeps whatever the card had drawn.
+- **STATE-50c `eureka-expand`.** Before a Quick Preview opens, by any
+  route of 02 HTML-97, the element dispatches `eureka-expand`: a
+  bubbling, cancelable `CustomEvent` whose `detail` is `{ source,
+  entries }`, with `entries` holding the one entry as the API returned
+  it (the shape of `eureka-action`, STATE-50a). When a listener calls
+  `preventDefault()` no preview opens and nothing else changes: the
+  host shows its own. The detail carries no element, because the row
+  may be redrawn before the host is done; the host hands focus back
+  with `focusItem(path)` (STATE-52c). A click the browser handles
+  itself (a modifier key, another button) dispatches nothing, and
+  neither does Expand with `quickPreview` off. The preview is the
+  `preview` kind of `dialog` (§2), with `target` the entry's path;
+  opening it in single mode sets `selection.selected` (STATE-11).
 - **STATE-51** The REST client is an interface with one method per
   operation (`listSources`, `listTree`, `listDirectory`, `upload`,
   `createDirectory`, `rename`, `move`, `copy`, `remove`, `removeMany`,
@@ -265,6 +280,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 - **STATE-52** The element exposes imperative methods mirroring the
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
   `refresh()` (in place, STATE-22), `choose()`, `dismiss()` (STATE-52b),
+  `focusItem(path)` (STATE-52c),
   and a read-only `state` getter.
 - **STATE-52a** `cardFor(path)` returns the card
   element (02 HTML-66i) of the entry at `path` in the current listing,
@@ -274,12 +290,17 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   STATE-50a).
 - **STATE-52b** `dismiss()` does what Escape would do at that moment
   (05 KEY-B5a) and returns whether anything was dismissed: the topmost
-  dialog of the instance is closed, else the row menu, else the filter's
+  dialog of the instance is closed (the Quick Preview is one), else the row menu, else the filter's
   text is cleared while the filter has focus, else the checked items are
   unchecked; one step a call, `false` when there was nothing. It is for
   a host dialog that hears Escape before the element does: the host
   calls it in its own Escape handler and keeps its dialog open on
   `true`.
+- **STATE-52c** `focusItem(path)` moves focus to the row of the entry
+  at `path` in the current listing, rendering it first in a windowed
+  listing (10 PERF-12c), and returns whether it did: `false` for a path
+  the listing does not show. It is for a host that showed something of
+  its own for an item and is handing focus back.
 - **STATE-53** Location in the URL (issue #101). With `history` on (01;
   the `history` attribute or option, off by default, Level 1+), the
   element keeps its place in the page's own URL, for hosts that run the

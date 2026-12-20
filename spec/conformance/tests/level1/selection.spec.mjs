@@ -1,5 +1,5 @@
 // Level 1: focusing rows, the actions toolbar, choosing, multiple selection (spec/02 §6-8).
-import { test, expect, openDirectory, rows, rowNamed, focusRow, control, chooseModeRadio, dialogMessage, baselineDefect, v3only, setView, isVisuallyHidden } from '../helpers.mjs';
+import { test, expect, openDirectory, rows, rowNamed, focusRow, control, chooseModeRadio, dialogMessage, baselineDefect, v3only, setView, isVisuallyHidden, spaceSelect } from '../helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await openDirectory(page, 'assets/img'); });
 
@@ -101,7 +101,7 @@ test('A11Y-56 single mode in a thumbnail mode rings the selected tile and keeps 
   v3only('outline selection in the thumbnail modes (06 A11Y-56)');
   await setView(page, 'thumb');
   await focusRow(page, 'hawaii-sunset.jpg');
-  await page.keyboard.press('Space');
+  await spaceSelect(page);
   const selected = rowNamed(page, 'hawaii-sunset.jpg');
   await expect(selected).toHaveAttribute('aria-selected', 'true');
   expect(await isVisuallyHidden(selected.locator('td.eureka__select'))).toBe(true);
@@ -126,7 +126,7 @@ test('STATE-11 single mode: Tab enters the grid once, arrows move, Space selects
   const third = rows(page).nth(2);
   await expect(third).toBeFocused();
   await expect(third).toHaveAttribute('aria-selected', 'false');
-  await page.keyboard.press('Space');
+  await spaceSelect(page); // Space previews, which selects; Space again shuts the preview (05 KEY-B10)
   await expect(third).toHaveAttribute('aria-selected', 'true');
   await expect(third).toHaveClass(/eureka__focused-media-item/);
   await page.keyboard.press('ArrowDown'); // focus moves on, the selection stays

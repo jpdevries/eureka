@@ -44,6 +44,8 @@ export interface Ctx {
   actions?: readonly HostAction[];
   /** Host-defined cards, validated (01 CON-12b): card name → custom element tag; rendered at Level 1+ only. The element passes them; servers do not. */
   cards?: Readonly<Record<string, string>>;
+  /** Host-defined previews, validated (01 CON-12c): card name → the custom element that is the Quick Preview's body; Level 1+ only. */
+  previews?: Readonly<Record<string, string>>;
   /** The row whose context menu is open (02 HTML-71); element-local, never in State. */
   contextMenu?: { path: string };
   /** Animated items the user asked to play (02 HTML-66b); element-local. */

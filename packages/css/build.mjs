@@ -26,6 +26,26 @@ lines.push('}');
 const generated = lines.join('\n') + '\n';
 const order = ['layers.css', 'base.css', 'frame.css', 'listing.css', 'modes.css', 'components.css', 'themes.css'];
 const src = order.map((f) => `/* ---- ${f} ---- */\n` + fs.readFileSync(path.join(here, 'src', f), 'utf8')).join('\n');
+/**
+ * The shipped file carries no comments (10 PERF-26): they explain the source, which ships beside it in src/, and were
+ * about a third of the bytes on the wire. A comment inside a string or a url() is not one, so strings are walked over.
+ */
+function stripComments(css) {
+  let out = '';
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < css.length && css[j] !== c) j += css[j] === '\\' ? 2 : 1;
+      out += css.slice(i, j + 1); i = j;
+    } else if (c === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      i = end < 0 ? css.length : end + 1;
+    } else out += c;
+  }
+  return out.replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n').replace(/^\n/, '');
+}
+const banner = '/* Eureka media browser stylesheet. Built from src/, where the commented source is. */\n';
 fs.mkdirSync(path.join(here, 'dist'), { recursive: true });
-fs.writeFileSync(path.join(here, 'dist/eureka.css'), src.replace('/* @tokens */', generated));
+fs.writeFileSync(path.join(here, 'dist/eureka.css'), banner + stripComments(src.replace('/* @tokens */', generated)));
 console.log(`wrote packages/css/dist/eureka.css (${fs.statSync(path.join(here, 'dist/eureka.css')).size} bytes)`);

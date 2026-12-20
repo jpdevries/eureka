@@ -44,7 +44,7 @@ appended), `assets` (base of the stylesheet's icon sprite), `lang`,
 server-rendered page may embed its catalog instead, see spec 09), `tree-open`, and the switches
 `no-storage`, `no-remember-location` (always open at `source`/`path`; the
 view mode and sort are still remembered), `no-uploads`, `no-dnd`, `no-rename`, `no-delete`, `no-move`,
-`no-download`, `no-crop`, `no-masonry`, `no-fullscreen`, `no-welcome`,
+`no-download`, `no-quick-preview` (Expand opens a tab, not the Quick Preview), `no-crop`, `no-masonry`, `no-fullscreen`, `no-welcome`,
 `no-choose`, `no-choose-multiple`, `confirm-delete`, `always-welcome`,
 `no-windowing`, and `history`. `windowing` takes a number: above that many
 items (default 300) the listing renders only the rows near the viewport,
@@ -76,7 +76,8 @@ Events (07 STATE-50): `eureka-choose` (`detail.items`), `eureka-close`,
 (`detail.{message, cause}`), `eureka-statechange` (`detail.state`, once
 per render). Methods (STATE-52): `navigate(source, path)`,
 `setView(mode)`, `refresh()` (re-fetches the current folder in place,
-keeping filter, focus and selection; STATE-22), `choose()`, `dismiss()`;
+keeping filter, focus and selection; STATE-22), `choose()`, `dismiss()`,
+`focusItem(path)`;
 `state` and `store` getters.
 
 Inside a dialog of your own: give `.eureka-root` a bounded block size
@@ -127,6 +128,31 @@ el.actions = [{ id: 'turn-over', label: 'Turn over', keys: ['Alt+Shift+O'],
   appliesTo: (entry) => entry.card === 'exchange.recipe.recipe',
   run: (entries) => entries.forEach((e) => el.cardFor(e.path)?.flip()) }];
 ```
+
+Quick Preview (02 HTML-97): Expand opens a modal over the listing with
+the item large. Space on a row opens it in single mode, Alt+Space in
+both; Space again, Escape or Close shuts it, and focus returns to the
+row. Eureka draws the dialog, its title and its buttons. For entries
+whose `card` you map in `previews`, the body is your element, in every
+mode; it gets `entry` as a card does and, unlike a card, may hold links
+and buttons. Everything else gets Eureka's own large view.
+
+```js
+customElements.define('recipe-preview', class extends HTMLElement {
+  set entry(entry) { /* the whole recipe; fetch more if you need it */ }
+});
+el.previews = { 'exchange.recipe.recipe': 'recipe-preview' }; // or "previews" in the JSON configuration
+
+// Prefer a dialog of your own? Cancel the preview and hand focus back when you are done.
+el.addEventListener('eureka-expand', (event) => {
+  event.preventDefault();
+  const [entry] = event.detail.entries;
+  showMyDialog(entry, { onClose: () => el.focusItem(entry.path) });
+});
+```
+
+`quickPreview: false` (or the `no-quick-preview` attribute) gives back
+the earlier behaviour: Expand opens the file in a tab.
 
 ## Files
 

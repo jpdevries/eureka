@@ -96,6 +96,20 @@ export async function openDirectory(page, cd = 'assets/img', { source = 0 } = {}
   await expect(page.getByText(/Hold tight while we fetch/)).toHaveCount(0);
 }
 
+/**
+ * Mark the focused item in single mode with the keyboard. v3: Space opens its Quick Preview, which selects it, and Space
+ * again shuts the preview, with focus back on the row (05 KEY-B10, KEY-B12). The v2 baseline has no such selection.
+ */
+export async function spaceSelect(page) {
+  await page.keyboard.press('Space');
+  if (TARGET === 'v2') return;
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('tbody tr[data-path]:focus')).toHaveCount(1);
+}
+
 /** Focus a row (moves the roving focus / shows its actions). */
 export async function focusRow(page, filename) {
   const row = rowNamed(page, filename);

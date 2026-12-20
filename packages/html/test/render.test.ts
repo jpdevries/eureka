@@ -260,7 +260,8 @@ describe('enhanced render (02)', () => {
     expect(out).toMatch(/data-action="choose"[^>]*aria-keyshortcuts="Enter"[^>]*>Choose<span class="visually-hidden"> schildpad\.jpg<\/span><kbd class="eureka__kbd" aria-hidden="true">Enter<\/kbd><\/button>/);
     expect(out).toMatch(/data-action="rename"[^>]*aria-keyshortcuts="F2"/);
     expect(out).toMatch(/data-action="delete"[^>]*aria-keyshortcuts="Delete Backspace"[^>]*>Delete<span class="visually-hidden"> schildpad\.jpg<\/span><kbd class="eureka__kbd" aria-hidden="true">Del<\/kbd>/);
-    expect(out).toMatch(/data-action="expand"[^>]*aria-keyshortcuts="Alt\+Space"[^>]*>Expand<span class="visually-hidden"> schildpad\.jpg<\/span><kbd class="eureka__kbd" aria-hidden="true">Alt\+Space<\/kbd>/);
+    // single mode: Alt+Space and Space both preview (05 KEY-21, KEY-21a); the hint shows the first
+    expect(out).toMatch(/data-action="expand"[^>]*aria-haspopup="dialog"[^>]*aria-keyshortcuts="Alt\+Space Space"[^>]*>Expand<span class="visually-hidden"> schildpad\.jpg<\/span><kbd class="eureka__kbd" aria-hidden="true">Alt\+Space<\/kbd>/);
     expect(out).toMatch(/data-action="toggle-panel" aria-keyshortcuts="Control\+;">Toggle Source Panel<kbd class="eureka__kbd" aria-hidden="true">Ctrl\+;<\/kbd>/);
     expect(out).toMatch(/name="eureka__filter"[^>]*aria-keyshortcuts="Alt\+Shift\+S \/"/);
     expect(out).toMatch(/data-action="download"[^>]*aria-keyshortcuts="Alt\+Shift\+D"[^>]*>Download<span class="visually-hidden"> schildpad\.jpg<\/span><kbd class="eureka__kbd" aria-hidden="true">Alt\+Shift\+D<\/kbd>/);
@@ -268,12 +269,50 @@ describe('enhanced render (02)', () => {
     expect(renderLevel0(input)).not.toContain('eureka__kbd');
     expect(renderLevel0(input)).not.toContain('aria-keyshortcuts');
   });
+  it('renders the Quick Preview as a dialog named by the item, with its own view or the host\'s element (HTML-97)', () => {
+    const ctx = contextFromPage(input, 1);
+    const at = (target: string, more: object = {}) => instance({ ...ctx, ...more, state: { ...ctx.state, dialog: { kind: 'preview', target } } }).value;
+    const open = at('assets/img/schildpad.jpg');
+    expect(open).toMatch(/<dialog class="eureka__modal eureka__greedy eureka__preview-modal" id="eureka__dialog" aria-labelledby="eureka__dialog-title" data-dialog="preview" data-path="assets\/img\/schildpad\.jpg">/);
+    expect(open).toMatch(/<h2 id="eureka__dialog-title">schildpad\.jpg<\/h2>/);
+    expect(open).toMatch(/<button[^>]*data-action="dialog-cancel"[^>]*autofocus[^>]*>/); // focus starts on Close (05 KEY-B12)
+    expect(open).toMatch(/<div class="eureka__preview__body" role="group" aria-labelledby="eureka__dialog-title" tabindex="0">\s*<div class="eureka__preview__media"><img src="\/sources\/filesystem\/assets\/img\/schildpad\.jpg"[^>]*width="336" height="125"/);
+    expect(open).toMatch(/<dl class="eureka__preview__details">/);
+    expect(open).toMatch(/data-action="choose" data-path="assets\/img\/schildpad\.jpg"/);
+    expect(open).toMatch(/<a[^>]*href="\/sources\/filesystem\/assets\/img\/schildpad\.jpg" target="eureka__row__schildpad__002ejpg"[^>]*>Open in a new tab<span class="visually-hidden"> schildpad\.jpg<\/span>/);
+    expect(open).not.toContain('eureka__preview__content');
+    // a file with no picture: its icon and name, never a broken image
+    expect(at('assets/img/archive.zip')).not.toMatch(/eureka__preview__media"><img/);
+    // multiple mode: choosing is the choose bar's
+    const several = instance({ ...ctx, state: { ...ctx.state, view: { ...ctx.state.view, chooseMode: 'multiple' }, dialog: { kind: 'preview', target: 'assets/img/schildpad.jpg' } } }).value;
+    expect(several.slice(several.indexOf('eureka__preview-modal'))).not.toMatch(/data-action="choose"/);
+    // the host's element wraps the own view, which is its fallback (HTML-97b)
+    const card = { ...input, entries: input.entries.map((e) => ('filename' in e && e.filename === 'schildpad.jpg' ? { ...e, card: 'photo' } : e)) };
+    const cctx = contextFromPage(card, 1);
+    const hosted = instance({ ...cctx, previews: { photo: 'photo-preview' }, state: { ...cctx.state, dialog: { kind: 'preview', target: 'assets/img/schildpad.jpg' } } }).value;
+    expect(hosted).toMatch(/<photo-preview class="eureka__preview__content" data-card="photo" data-path="assets\/img\/schildpad\.jpg">\s*<div class="eureka__preview__media">/);
+    // an item that is not in the listing draws no dialog
+    expect(at('assets/img/gone.jpg')).not.toContain('eureka__preview-modal');
+  });
+  it('with quickPreview off, Expand is the plain link to a tab and the shortcuts dialog says so (HTML-68, KEY-B10)', () => {
+    const ctx = contextFromPage({ ...input, config: { quickPreview: false } }, 1);
+    const out = instance(ctx).value;
+    expect(out).toMatch(/data-action="expand"[^>]*aria-keyshortcuts="Alt\+Space"/);
+    expect(out).not.toMatch(/data-action="expand"[^>]*aria-haspopup/);
+    const keys = instance({ ...ctx, state: { ...ctx.state, dialog: { kind: 'shortcuts' } } }).value;
+    expect(keys).toContain('<th scope="row">Open the item in a new tab</th>');
+    expect(keys).not.toContain('Preview the item');
+    const on = contextFromPage(input, 1);
+    const onKeys = instance({ ...on, state: { ...on.state, dialog: { kind: 'shortcuts' } } }).value;
+    expect(onKeys).toMatch(/<th scope="row">Preview the item<\/th><td><span class="eureka__chord"><kbd>Alt<\/kbd>\+<kbd>Space<\/kbd><\/span><span class="eureka__chord-or">, <\/span><span class="eureka__chord"><kbd>Space<\/kbd><\/span><\/td>/); // one row, both chords
+    expect(renderLevel0(input)).not.toContain('aria-haspopup="dialog"'); // Level 0: the link, as before
+  });
   it('renders the row context menu as a manual popover with the row actions when a target is set (HTML-71)', () => {
     const ctx = contextFromPage(input, 1);
     expect(instance(ctx).value).not.toContain('popover=');
     const open = instance({ ...ctx, contextMenu: { path: 'assets/img/schildpad.jpg' } }).value;
     expect(open).toContain('<div popover="manual" role="menu" id="eureka__context-menu" class="eureka__context-menu" aria-label="Actions for schildpad.jpg" data-context-for="assets/img/schildpad.jpg">');
-    expect(open).toMatch(/<a role="menuitem" tabindex="-1" class="eureka__menuitem" data-action="expand" data-path="assets\/img\/schildpad\.jpg" aria-keyshortcuts="Alt\+Space" href="[^"]+" target="eureka__row__schildpad__002ejpg">/);
+    expect(open).toMatch(/<a role="menuitem" tabindex="-1" class="eureka__menuitem" data-action="expand" data-path="assets\/img\/schildpad\.jpg" aria-haspopup="dialog" aria-keyshortcuts="Alt\+Space Space" href="[^"]+" target="eureka__row__schildpad__002ejpg">/);
     expect(open).not.toContain('rel="noopener"');
     expect(open).toMatch(/<button type="button" role="menuitem" tabindex="-1" class="eureka__menuitem dangerous" data-action="delete" data-path="assets\/img\/schildpad\.jpg" aria-keyshortcuts="Delete Backspace">/);
     expect(open).toContain('class="eureka__row eureka__context-anchor"');

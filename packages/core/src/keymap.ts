@@ -2,10 +2,10 @@
 import keymapData from './data/keymap.js';
 
 export type KeyScope = 'instance' | 'row';
-export interface Binding { id: string; action: string; scope: KeyScope; keys: readonly string[]; args?: readonly string[] | string; when?: string }
+export interface Binding { id: string; action: string; scope: KeyScope; keys: readonly string[]; args?: readonly string[] | string; when?: string; /** The choose mode the binding is live in; absent, both (05 KEY-21a). */ mode?: 'single' | 'multiple' }
 
 export interface KeyEventLike { key: string; code?: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }
-export interface MatchContext { inRow: boolean; inTextField: boolean; isMac?: boolean }
+export interface MatchContext { inRow: boolean; inTextField: boolean; isMac?: boolean; /** The instance's choose mode: a binding with a `mode` fires only in it. */ chooseMode?: 'single' | 'multiple' }
 export interface KeyMatch { binding: Binding; keyIndex: number; arg?: string }
 
 const MOD_ALIASES: Record<string, string> = { ctrl: 'Control', control: 'Control', alt: 'Alt', option: 'Alt', shift: 'Shift', meta: 'Meta', cmd: 'Meta', command: 'Meta', mod: 'Mod' };
@@ -44,8 +44,8 @@ export interface Keymap {
   bindings: readonly Binding[];
   /** Find the binding a key event activates in the given context, or null. */
   match(ev: KeyEventLike, ctx: MatchContext): KeyMatch | null;
-  /** Human-readable chords for the help overlay (KEY-A5). */
-  describe(): Array<{ id: string; action: string; scope: KeyScope; chords: string[] }>;
+  /** Human-readable chords for the help overlay (KEY-A5). With a choose mode, only the bindings live in it. */
+  describe(chooseMode?: 'single' | 'multiple'): Array<{ id: string; action: string; scope: KeyScope; chords: string[] }>;
 }
 
 export interface KeymapOptions {
@@ -55,13 +55,15 @@ export interface KeymapOptions {
   legacy?: boolean;
   /** Bindings appended after the built-ins: the host actions' shortcut slots (05 KEY-A1a), already checked for collisions. */
   extra?: readonly Binding[];
+  /** Binding ids to leave out: KEY-21a while `quickPreview` is off, so Space in single mode selects as before (05 KEY-B10). */
+  without?: readonly string[];
 }
 
-export function createKeymap({ overrides = {}, legacy = false, extra = [] }: KeymapOptions = {}, data: { bindings: readonly { id: string; action: string; scope: string; keys: readonly string[]; v2: readonly string[]; args?: unknown; when?: string }[] } = keymapData): Keymap {
-  const bindings: Binding[] = data.bindings.map((b) => ({
+export function createKeymap({ overrides = {}, legacy = false, extra = [], without = [] }: KeymapOptions = {}, data: { bindings: readonly { id: string; action: string; scope: string; keys: readonly string[]; v2: readonly string[]; args?: unknown; when?: string; mode?: string }[] } = keymapData): Keymap {
+  const bindings: Binding[] = data.bindings.filter((b) => !without.includes(b.id)).map((b) => ({
     id: b.id, action: b.action, scope: b.scope as KeyScope,
     keys: overrides[b.action] ?? (legacy ? b.v2.map(fromMousetrap).filter(Boolean) : b.keys),
-    ...(b.args !== undefined ? { args: b.args as readonly string[] | string } : {}), ...(b.when ? { when: b.when } : {})
+    ...(b.args !== undefined ? { args: b.args as readonly string[] | string } : {}), ...(b.when ? { when: b.when } : {}), ...(b.mode === 'single' || b.mode === 'multiple' ? { mode: b.mode } : {})
   }));
   bindings.push(...extra.map((b) => ({ ...b, keys: [...b.keys] })));
   return {
@@ -69,6 +71,7 @@ export function createKeymap({ overrides = {}, legacy = false, extra = [] }: Key
     match(ev, ctx) {
       for (const b of bindings) {
         if (b.scope === 'row' && !ctx.inRow) continue;
+        if (b.mode && b.mode !== ctx.chooseMode) continue;
         for (let i = 0; i < b.keys.length; i++) {
           const chord = b.keys[i]!;
           if (!matchesChord(ev, chord, ctx.isMac)) continue;
@@ -80,7 +83,7 @@ export function createKeymap({ overrides = {}, legacy = false, extra = [] }: Key
       }
       return null;
     },
-    describe: () => bindings.filter((b) => b.keys.length).map((b) => ({ id: b.id, action: b.action, scope: b.scope, chords: [...b.keys] }))
+    describe: (chooseMode) => bindings.filter((b) => b.keys.length && (!chooseMode || !b.mode || b.mode === chooseMode)).map((b) => ({ id: b.id, action: b.action, scope: b.scope, chords: [...b.keys] }))
   };
 }
 
