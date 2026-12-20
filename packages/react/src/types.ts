@@ -72,6 +72,11 @@ export interface EurekaBrowserProps extends EurekaBrowserAttributes {
    * them re-renders without restarting the instance. Memoize the array all the same.
    */
   actions?: HostAction[];
+  /**
+   * Host-defined cards (01 CON-12b): an entry's `card` name to the tag of a custom element the host defines, set as the
+   * element's `cards` property. Keep the object stable between renders (a constant or `useMemo`).
+   */
+  cards?: Record<string, string>;
   /** A host action was activated (07 STATE-50a `eureka-action`). Call `event.preventDefault()` to skip the action's own `run`. */
   onAction?: (detail: HostActionDetail, event: CustomEvent<HostActionDetail>) => void;
   /** The chosen items (07 STATE-50 `eureka-choose`). One item in single-choose mode. */

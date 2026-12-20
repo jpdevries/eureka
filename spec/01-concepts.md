@@ -107,6 +107,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `callbacks.close()` | optional | Cancel button |
 | `handlers.createFile(sourceId, cd)` | optional | Returns `{href, target, onClick?}` for a "Create File" affordance |
 | `actions` | `[]` | Host-defined actions on rows and the choose bar (CON-12a); Level 1+ only |
+| `cards` | `{}` | Host-defined cards: a map from an entry's `card` name to the tag of a custom element the host defines (CON-12b); Level 1+ only |
 | `api` | REST client | Optional adapter replacing the REST calls (07 §7); supersedes v2 "decorated actions" |
 
 - **CON-04** A source MAY declare `capabilities` (`upload`,
@@ -178,3 +179,31 @@ defaults live in `schema/config.json`; the table is the human index.
   action: activating one needs script on the host page anyway, and a
   form post would need a server-side registry this spec does not
   define (03).
+- **CON-12b Host-defined cards (Level 1+ only).**
+  A tile shows a picture of its entry (02 HTML-66). A picture cannot be
+  turned over, cannot take the page's fonts and colours, and its words
+  can be neither selected nor read except through `alt`. A card is the
+  host's own element in the picture's place. Three parties, one job
+  each:
+  - The source says what kind of thing an entry is: `card`, a name
+    (11 MS-04f). It is data. No entry carries markup, and the client
+    never parses a string from an entry as HTML.
+  - The host says how that kind is drawn: `cards`, a map from a card
+    name to the tag of a custom element the host defines, through the
+    configuration (it is JSON, so every configuration source of CON-10
+    can carry it) or the element's `cards` property, which wins and
+    takes effect on the next render without restarting the instance
+    (as `actions` does, CON-12a). A name that does not match
+    `^[A-Za-z][A-Za-z0-9.-]*$` or a tag that is not a custom element
+    name in ASCII (`^[a-z][a-z0-9._]*-[a-z0-9._-]*$`, and none of the
+    hyphenated names HTML reserves) is dropped with a console warning,
+    never thrown.
+  - Eureka puts the element in the tile, hands it the entry and
+    otherwise leaves it alone (02 HTML-66i, 07 STATE-50b).
+  An entry whose `card` is absent or not in the map shows its picture,
+  so a source may name cards freely and a host adopts them one at a
+  time. What a card lets the user do (turn it over, open its author) is
+  offered as host actions (CON-12a), which already have a place in the
+  toolbar, the row menu and the keymap. Level 0 renders no card: no
+  custom element upgrades without script, and the picture is what the
+  card falls back to anyway.

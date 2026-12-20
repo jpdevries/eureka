@@ -145,6 +145,9 @@
   .eureka :is(.eureka__media-text, .eureka__media-preview) { display: block; inline-size: 100%; block-size: auto; background: var(--light-bg); border: 1px solid var(--very-subtle); border-radius: 0.25rem; object-fit: cover; object-position: top; }
   .eureka:is([data-view="table"], [data-view="list"]) :is(.eureka__media-text, .eureka__media-preview) { max-block-size: 10rem; inline-size: auto; aspect-ratio: 4 / 5; }
   .eureka:is([data-view="table"], [data-view="list"]) .eureka__media-preview[width] { aspect-ratio: auto; } /* a preview with known proportions (a video's 16:9 picture) keeps them */
+  /* Host cards (02 HTML-66i): the picture's box */
+  .eureka .eureka__card { display: block; aspect-ratio: var(--eureka-media-ratio, 4 / 5); container-type: inline-size; }
+  .eureka .eureka__card:not(:defined) > * { display: block; inline-size: 100%; block-size: 100%; margin: 0; object-fit: contain; }
 
   /* Animated media (02 HTML-66b): still until played. Nothing here moves by itself; motion comes from the file, which should gate
      its own animation on prefers-reduced-motion, and from the user's explicit play. */

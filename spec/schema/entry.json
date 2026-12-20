@@ -185,6 +185,12 @@
       "minLength": 1,
       "description": "On a WebVTT sidecar paired with a video in the same directory: the video's filename (11 MS-04c). Still an ordinary, choosable entry."
     },
+    "card": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9.-]*$",
+      "maxLength": 317,
+      "description": "The name of the kind of thing this entry is (11 MS-04f), which a host maps to a custom element that draws it as a card in place of the picture (01 CON-12b). Data, never markup. The AT Protocol source sets it to the record's collection NSID."
+    },
     "embed": {
       "type": "object",
       "description": "PROPOSED (02 HTML-66h), not implemented: a file that is a player page elsewhere (a hosted video). `url` is the page meant for an <iframe>, loaded only after the user activates Play; absoluteURL stays the watch page. No driver sets it yet; the YouTube source (11 MS-59) carries its facts under `youtube` instead.",
