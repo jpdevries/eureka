@@ -12,12 +12,12 @@
     "build:static": "node scripts/build-static.mjs"
   },
   "dependencies": {
-    "@markuptips/eureka-core": "3.0.0-alpha.20",
-    "@markuptips/eureka-css": "3.0.0-alpha.20",
-    "@markuptips/eureka": "3.0.0-alpha.20",
-    "@markuptips/eureka-html": "3.0.0-alpha.20",
-    "@markuptips/eureka-react": "3.0.0-alpha.20",
-    "@markuptips/eureka-server": "3.0.0-alpha.20",
+    "@markuptips/eureka-core": "3.0.0-alpha.21",
+    "@markuptips/eureka-css": "3.0.0-alpha.21",
+    "@markuptips/eureka": "3.0.0-alpha.21",
+    "@markuptips/eureka-html": "3.0.0-alpha.21",
+    "@markuptips/eureka-react": "3.0.0-alpha.21",
+    "@markuptips/eureka-server": "3.0.0-alpha.21",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

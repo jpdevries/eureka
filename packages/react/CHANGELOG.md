@@ -1,5 +1,13 @@
 # @markuptips/eureka-react
 
+## 3.0.0-alpha.21
+
+### Patch Changes
+
+- Updated dependencies [[`ac202a5`](https://github.com/markuptips/eureka/commit/ac202a5ce3b60e1c8a8f18041a190bfa874b9681)]:
+  - @markuptips/eureka-core@3.0.0-alpha.21
+  - @markuptips/eureka@3.0.0-alpha.21
+
 ## 3.0.0-alpha.20
 
 ### Patch Changes
