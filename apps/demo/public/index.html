@@ -33,7 +33,7 @@
 </table>
 
 <h2>Use it</h2>
-<p>Everything is published as <code>@markuptips/eureka*</code> packages. The element works with any server that speaks the <a href="https://github.com/markuptips/eureka/blob/v3/spec/api/openapi.yaml">REST API</a>; the reference server does over a directory on disk.</p>
+<p>Everything is published as <code>@markuptips/eureka*</code> packages. The element works with any server that speaks the <a href="https://github.com/markuptips/eureka/blob/main/spec/api/openapi.yaml">REST API</a>; the reference server does over a directory on disk.</p>
 <pre><code>&lt;link rel="stylesheet" href="/assets/css/eureka.css"&gt;
 &lt;div class="eureka-root"&gt;
   &lt;eureka-browser api="/media-api/" assets="/assets/"&gt;&lt;/eureka-browser&gt;
@@ -43,7 +43,7 @@
 
 &lt;EurekaBrowser api="/media-api/" assets="/assets/" onChoose={(items) =&gt; insert(items)} /&gt;</code></pre>
 <pre><code>npx eureka-server --root ./media --render --enhance</code></pre>
-<p>Keyboard users: press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> (or <kbd>/</kbd>) to filter, arrow keys to move between items, <kbd>Enter</kbd> to choose, <kbd>F2</kbd> to rename. The full map is in the <a href="https://github.com/markuptips/eureka/blob/v3/spec/05-keyboard.md">keyboard spec</a>.</p>
+<p>Keyboard users: press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> (or <kbd>/</kbd>) to filter, arrow keys to move between items, <kbd>Enter</kbd> to choose, <kbd>F2</kbd> to rename. The full map is in the <a href="https://github.com/markuptips/eureka/blob/main/spec/05-keyboard.md">keyboard spec</a>.</p>
 </main>
 </body>
 </html>
