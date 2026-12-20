@@ -1,6 +1,6 @@
 {
   "name": "@markuptips/eureka-css",
-  "version": "3.0.0-alpha.19",
+  "version": "3.0.0-alpha.20",
   "description": "Stylesheet and icon sprite of the Eureka media browser: cascade layers, container queries, the five layout modes, themes",
   "keywords": [
     "eureka",
