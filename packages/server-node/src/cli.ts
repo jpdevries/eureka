@@ -13,6 +13,8 @@
 // GOOGLE_SERVICE_ACCOUNT_EMAIL + GOOGLE_PRIVATE_KEY, or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET + GOOGLE_REFRESH_TOKEN.
 //               [--youtube-channel <UC…|@handle> --youtube-name youtube --youtube-no-playlists]
 //               [--atproto-repo <handle|did> --atproto-name atproto --atproto-pds https://pds.example --atproto-collections app.bsky.feed.post,app.bsky.actor.profile]
+//               [--atproto-index https://index.example/records --atproto-index-collection app.bsky.feed.post --atproto-index-name feed --atproto-index-recent 200]
+// An AT Protocol index (spec 11 §4.3.1, read-only) lists one collection across repositories from an endpoint that answers like listRecords.
 // A YouTube channel (spec 11 §4.2, read-only) needs YOUTUBE_API_KEY, a Data API v3 key; it never reaches the client.
 // An AT Protocol repository (spec 11 §4.3, read-only) needs no key: public XRPC, the PDS discovered from the DID document.
 import fs from 'node:fs';
@@ -22,6 +24,7 @@ import { createGoogleDriveSource } from './gdrive-source.js';
 import { createWebDavSource } from './webdav-source.js';
 import { createYouTubeSource } from './youtube-source.js';
 import { createAtprotoSource } from './atproto-source.js';
+import { createAtprotoIndexSource } from './atproto-index-source.js';
 import { createServiceAccountToken, createRefreshTokenProvider, DRIVE_READONLY_SCOPE, DRIVE_SCOPE, type TokenProvider } from './google/auth.js';
 import { startServer } from './server.js';
 import { createDefaultRenderer, cssAssets, elementAssets, i18nAssets } from './render.js';
@@ -30,7 +33,7 @@ import { createNamedThumbnailer } from './thumbs/named.js';
 const argv = process.argv.slice(2);
 const args: Record<string, string | true> = {};
 for (let i = 0; i < argv.length; i++) { const a = argv[i]!; if (a.startsWith('--')) { const v = argv[i + 1]; if (v && !v.startsWith('--')) { args[a.slice(2)] = v; i++; } else args[a.slice(2)] = true; } }
-const otherSource = ['s3-bucket', 'gdrive-folder', 'webdav-url', 'youtube-channel', 'atproto-repo'].some((k) => args[k] !== undefined); // without --root, ./media is the default only when nothing else is served
+const otherSource = ['s3-bucket', 'gdrive-folder', 'webdav-url', 'youtube-channel', 'atproto-repo', 'atproto-index'].some((k) => args[k] !== undefined); // without --root, ./media is the default only when nothing else is served
 const roots = args.root === undefined && otherSource ? [] : String(args.root ?? './media').split(',');
 const names = String(args.name ?? roots.map((r) => r.split('/').filter(Boolean).pop() ?? 'media').join(',')).split(',');
 const sources: MediaSource[] = roots.map((root, i) => createFilesystemSource({ id: i, name: names[i] ?? `source-${i}`, root }));
@@ -77,7 +80,12 @@ if (typeof args['atproto-repo'] === 'string') { // one AT Protocol repository, p
   const collections = typeof args['atproto-collections'] === 'string' ? args['atproto-collections'].split(',').map((s) => s.trim()).filter(Boolean) : undefined;
   sources.push(createAtprotoSource({ id: sources.length, name: String(args['atproto-name'] ?? 'atproto'), identifier: args['atproto-repo'], ...(typeof args['atproto-pds'] === 'string' ? { pds: args['atproto-pds'] } : {}), ...(collections?.length ? { collections } : {}) }));
 }
-if (!sources.length) { console.error('nothing to serve: pass --root, --s3-bucket, --gdrive-folder, --webdav-url, --youtube-channel and/or --atproto-repo'); process.exit(2); }
+if (typeof args['atproto-index'] === 'string') { // one collection across repositories, from an index the host names (spec 11 §4.3.1)
+  if (typeof args['atproto-index-collection'] !== 'string') { console.error('--atproto-index needs --atproto-index-collection, the NSID to list'); process.exit(2); }
+  const recent = typeof args['atproto-index-recent'] === 'string' ? Number(args['atproto-index-recent']) : NaN;
+  sources.push(createAtprotoIndexSource({ id: sources.length, name: String(args['atproto-index-name'] ?? 'atproto-index'), index: args['atproto-index'], collection: args['atproto-index-collection'], ...(Number.isFinite(recent) && recent >= 0 ? { recent } : {}), log: (l) => console.error(l) }));
+}
+if (!sources.length) { console.error('nothing to serve: pass --root, --s3-bucket, --gdrive-folder, --webdav-url, --youtube-channel, --atproto-repo and/or --atproto-index'); process.exit(2); }
 
 /** A Google token provider from the environment, or undefined when nothing is configured. */
 export function googleTokenFromEnv(readOnly: boolean, env: NodeJS.ProcessEnv = process.env): TokenProvider | undefined {

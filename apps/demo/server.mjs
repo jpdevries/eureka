@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEurekaHandler, createFilesystemSource, createS3Source, createGoogleDriveSource, createWebDavSource, createYouTubeSource, createAtprotoSource, createServiceAccountToken, createRefreshTokenProvider, createNamedThumbnailer, DRIVE_SCOPE, DRIVE_READONLY_SCOPE, cssAssets, elementAssets, escapeHtml, i18nAssets, loadCatalog } from '@markuptips/eureka-server';
+import { createEurekaHandler, createFilesystemSource, createS3Source, createGoogleDriveSource, createWebDavSource, createYouTubeSource, createAtprotoSource, createAtprotoIndexSource, createServiceAccountToken, createRefreshTokenProvider, createNamedThumbnailer, DRIVE_SCOPE, DRIVE_READONLY_SCOPE, cssAssets, elementAssets, escapeHtml, i18nAssets, loadCatalog } from '@markuptips/eureka-server';
 import { renderLevel0 } from '@markuptips/eureka-html';
 import { MEDIA_ROOT, seed } from './scripts/seed-media.mjs';
 
@@ -100,6 +100,10 @@ for (const e of envSets) {
   if (e.EUREKA_ATPROTO_REPO && !sources.some((s) => s.name === (e.EUREKA_ATPROTO_NAME || 'atproto'))) {
     const collections = (e.EUREKA_ATPROTO_COLLECTIONS || '').split(',').map((s) => s.trim()).filter(Boolean);
     sources.push(createAtprotoSource({ id: sources.length, name: e.EUREKA_ATPROTO_NAME || 'atproto', identifier: e.EUREKA_ATPROTO_REPO, ...(e.EUREKA_ATPROTO_PDS ? { pds: e.EUREKA_ATPROTO_PDS } : {}), ...(collections.length ? { collections } : {}) }));
+  }
+  // AT Protocol index (spec 11 §4.3.1, read-only, no key): EUREKA_ATPROTO_INDEX (a URL that answers like listRecords) with EUREKA_ATPROTO_INDEX_COLLECTION (one NSID)
+  if (e.EUREKA_ATPROTO_INDEX && e.EUREKA_ATPROTO_INDEX_COLLECTION && !sources.some((s) => s.name === (e.EUREKA_ATPROTO_INDEX_NAME || 'atproto-index'))) {
+    sources.push(createAtprotoIndexSource({ id: sources.length, name: e.EUREKA_ATPROTO_INDEX_NAME || 'atproto-index', index: e.EUREKA_ATPROTO_INDEX, collection: e.EUREKA_ATPROTO_INDEX_COLLECTION }));
   }
   // YouTube (spec 11 §4.2, read-only): EUREKA_YOUTUBE_CHANNEL (a channel id or @handle) with YOUTUBE_API_KEY
   if (e.EUREKA_YOUTUBE_CHANNEL && !sources.some((s) => s.name === (e.EUREKA_YOUTUBE_NAME || 'youtube'))) {

@@ -49,6 +49,10 @@ export interface AtprotoDetails {
   mimeType?: string;
   /** The `at://` URIs of the records that reference a blob; empty when none of the listed records does. */
   refs?: string[];
+  /** From an index (MS-97): the repository's handle as the index gave it. */
+  handle?: string;
+  /** From an index (MS-97): the blobs a record references, as data; the index source serves none of them. */
+  blobs?: BlobRef[];
 }
 export type AtprotoEntry = Entry & { filename: string; title?: string; atproto: AtprotoDetails };
 

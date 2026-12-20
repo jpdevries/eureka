@@ -106,6 +106,15 @@ await startServer({
   renditions for `srcset`; the key stays on the server. One quota unit per 50 videos, listings cached fifteen
   minutes. CLI: `--youtube-channel <UC…|@handle>` with `YOUTUBE_API_KEY`, `--youtube-name`, `--youtube-no-playlists`.
   Tested against `test/fake-youtube.ts`.
+- `createAtprotoIndexSource({ collection, index })` lists one AT Protocol collection across repositories (spec 11
+  §4.3.1): `recent/` with the newest records of everybody, and one folder per repository, named by handle or DID. The
+  protocol has no network-wide listing, so you name the index: the URL of an endpoint that answers
+  `GET ?collection=&limit=&cursor=` with the body of `com.atproto.repo.listRecords` (`{ records: [{ uri, cid, value }],
+  cursor }`, rows may add `handle` and `createdAt`), or a function for any other shape:
+  `index: async ({ collection, limit, cursor }) => ({ records, cursor })`. On the CLI:
+  `--atproto-index <url> --atproto-index-collection <nsid>` (`--atproto-index-name`, `--atproto-index-recent`). It
+  reads the index and nothing else: no DID is resolved and no blob is served, since those addresses come from whoever
+  published a record; entries carry the record's blob references as data (`atproto.blobs`).
 - `createAtprotoSource({ identifier })` lists one AT Protocol repository (a Bluesky account, or any account on any
   PDS) read-only and without a key (spec 11 §4.3): its collections as folders of `{rkey}.json` records, its blobs under
   `blobs/` as `{cid}.{ext}` with the type, alt text and proportions their records declare. `identifier` is a handle or a
