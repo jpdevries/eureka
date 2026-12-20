@@ -1,5 +1,5 @@
 // Notifications, the path bar and the choose bar (02 §3, §7, §8).
-import { bulkHostActions, selectChosen, selectFocused, type FileEntry, selectCan, selectSelected } from '@markuptips/eureka-core';
+import { bulkHostActions, displayName, selectChosen, selectFocused, type FileEntry, selectCan, selectSelected } from '@markuptips/eureka-core';
 import { attr, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
@@ -46,7 +46,7 @@ export function chooseBar(ctx: Ctx): Raw {
   const focused = selectSelected(state) ?? selectFocused(state);
   const n = chosen.length;
   const many = state.view.chooseMode === 'multiple' && n > 1;
-  const chooseLabel = many ? t('choose.nItems', { n }) : html`${t('choose')}${hidden(' ' + (focused?.filename ?? t('mediaItem')))}`;
+  const chooseLabel = many ? t('choose.nItems', { n }) : html`${t('choose')}${hidden(' ' + (focused ? displayName(focused) : t('mediaItem')))}`;
   const bulkForm = (action: 'delete' | 'download', field: string, label: string, cls: string) => html`<form class="eureka__bulk-form" method="post" enctype="multipart/form-data" data-form="${action}-many"${attr('action', action === 'download' ? '#' : null)}>
       <input type="hidden" name="cd" value="${state.listing.path}"><input type="hidden" name="cs" value="${String(state.listing.source ?? '')}">
       ${chosen.map((c) => html`<input type="hidden" name="${field}" value="${c.filename}">`)}
@@ -56,7 +56,7 @@ export function chooseBar(ctx: Ctx): Raw {
     ${many && config.allowDownloadMultiple ? bulkForm('download', 'zip_file[]', t('download.nItems', { n }), 'eureka__gratious') : ''}
     ${many && selectCan(state).delete ? bulkForm('delete', 'delete_file[]', t('delete.nItems', { n }), 'dangerous') : ''}
     ${many && level > 0 && selectCan(state).move ? html`<button type="button" data-action="move-many" aria-haspopup="dialog">${t('move.nItems', { n })}</button><button type="button" data-action="copy-many" aria-haspopup="dialog">${t('copy.nItems', { n })}</button>` : ''}
-    ${bulk.map(({ action: a, entries }) => html`<button type="button" class="eureka__host-action" data-action="host" data-host-action="${a.id}">${a.icon ? icon(ctx, a.icon) : ''}${a.label}${hidden(' ' + (entries.length === 1 ? String(entries[0]!.filename ?? entries[0]!.foldername ?? '') : t('listing.count', { n: entries.length })))}</button>`)}
+    ${bulk.map(({ action: a, entries }) => html`<button type="button" class="eureka__host-action" data-action="host" data-host-action="${a.id}">${a.icon ? icon(ctx, a.icon) : ''}${a.label}${hidden(' ' + (entries.length === 1 ? displayName(entries[0]!) : t('listing.count', { n: entries.length })))}</button>`)}
     ${config.allowChoose ? html`<button type="${level === 0 ? 'submit' : 'button'}" class="eureka__primary" id="${ids.id('choose-button')}" aria-describedby="${ids.id('selected_file_names')}"${attr('disabled', level > 0 && n === 0)} data-action="choose"${level === 0 ? raw(' name="eureka__action" value="choose"') : ''}>${chooseLabel}</button>` : ''}
   </div>`;
 }

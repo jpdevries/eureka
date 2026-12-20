@@ -340,7 +340,8 @@ components:
           maxItems: 2
           description: "[width, height] in CSS pixels for images and video; omitted otherwise."
         fileSize: { type: integer, description: 'Bytes.' }
-        alt: { type: string, description: 'Alternative text for the media. When absent the client generates a description from the other fields.' }
+        alt: { type: string, description: 'Alternative text for the media: an image, or the picture a source draws of any other file. The picture carries it and the row description ends with it (02 HTML-64). When absent the client generates a description from the other fields.' }
+        title: { type: string, minLength: 1, description: 'A display name, shown and spoken in place of the filename or folder name, which stays the identifier (02 HTML-67a).' }
         absolutePreviewURLNote: { type: string, readOnly: true, description: 'Documentation only: for text-like files, absolutePreviewURL, when present and different from absoluteURL, is an image rendered from the text (02 HTML-66c), typically the server route /sources/{name}/__thumb/{path} or a pre-rendered file beside the original.' }
         animated: { type: boolean, description: 'True when the media moves on its own: an SVG with SMIL or CSS animation, or a multi-frame GIF, APNG or WebP. Clients render such items still until the user asks for playback (HTML-66b). Optional; absent means unknown and is treated as false.' }
         pages: { type: integer, minimum: 1, description: 'Pages of a multi-page original (TIFF directories; later PDF pages), shown next to the dimensions. Optional; absent means one (11 MS-76).' }

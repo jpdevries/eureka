@@ -169,7 +169,7 @@ export function createAtprotoSource(opts: AtprotoSourceOptions): MediaSource {
     const rel = joinPath(collection, filename);
     const title = titleOf(n.value);
     return {
-      directory: collection, path: rel, filename, absoluteURL: urlFor(rel), absolutePreviewURL: `${urlPrefix}/__thumb/${encodePathForURL(rel)}`,
+      directory: collection, path: rel, filename, absoluteURL: urlFor(rel), absolutePreviewURL: `${urlPrefix}/__thumb/${encodePathForURL(rel)}?v=${n.cid.slice(-16)}`, // the record's content id is its version (11 MS-04d)
       editedOn: n.time, fileSize: n.json.length, ...(n.time ? { createdOn: n.time } : {}), ...(title ? { title } : {}),
       atproto: { did, cid: n.cid, uri: n.uri, collection, rkey: n.rkey }
     };

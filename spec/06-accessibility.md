@@ -19,9 +19,12 @@ maps the axe findings on the v2 baseline to requirements.
   Use `<fieldset>`/`<legend>` for the group and the control's own
   `<label>` for the control.
 - **A11Y-03** Each listing row exposes the item description (02 HTML-64):
-  filename, dimensions when known, human readable size, and the long
-  date. When the API supplies `alt`, the image carries it and the
-  description still names the file. When it does not, the image has
+  the display name (02 HTML-67a), dimensions when known, human readable
+  size, and the long date. When the API supplies `alt`, the picture
+  carries it (an image, or a source's preview of any other file, 02
+  HTML-66c) and the description, which still names the item, ends with
+  it, so it is heard when moving by row and not only when reading inside
+  the cell. When it does not, the image has
   `alt=""` and the description is the item's only text alternative. The
   description MUST be available on the row (via `aria-describedby`) so
   that navigating by row announces it once, and MUST NOT be repeated on

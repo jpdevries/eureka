@@ -22,6 +22,14 @@ describe('element configuration', () => {
     expect(configFromAttributes(el).hideCaptionFiles).toBe(true);
     expect(ATTRIBUTES).toContain('hide-caption-files');
   });
+  it('no-remember-location opens at source/path every time; the location is remembered by default (01 CON-11a)', () => {
+    const el = document.createElement('eureka-browser');
+    expect(buildConfig(el, undefined).rememberLocation).toBe(true);
+    el.setAttribute('no-remember-location', '');
+    expect(configFromAttributes(el).rememberLocation).toBe(false);
+    expect(buildConfig(el, undefined).useLocalStorage).toBe(true); // view preferences still persist
+    expect(ATTRIBUTES).toContain('no-remember-location');
+  });
   it('history keeps the location in the URL; off by default (07 STATE-53)', () => {
     const el = document.createElement('eureka-browser');
     expect(buildConfig(el, undefined).history).toBe(false);

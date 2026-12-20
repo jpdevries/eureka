@@ -93,7 +93,7 @@ describe('S3 media source over a fake bucket (spec 11 MS-20..MS-27)', () => {
     const pixel = (listing.body as Array<Record<string, unknown>>).find((e) => e.filename === 'pixel.png')!;
     expect(pixel).toMatchObject({ dimensions: [1, 1], fileSize: PNG.length, directory: 'assets/img', path: 'assets/img/pixel.png', absoluteURL: '/sources/s3/assets/img/pixel.png', editedOn: Date.parse('2026-11-02T12:00:00Z') });
     expect((listing.body as Array<Record<string, unknown>>).find((e) => e.filename === 'loop.gif')).toMatchObject({ animated: true });
-    expect((listing.body as Array<Record<string, unknown>>).find((e) => e.filename === 'notes.txt')).toMatchObject({ absolutePreviewURL: '/sources/s3/__thumb/assets/img/notes.txt' });
+    expect((listing.body as Array<Record<string, unknown>>).find((e) => e.filename === 'notes.txt')).toMatchObject({ absolutePreviewURL: expect.stringMatching(/^\/sources\/s3\/__thumb\/assets\/img\/notes\.txt\?v=[0-9a-z]+-[0-9a-z]+$/) }); // versioned by size and time (MS-04d)
     const root = await j(await fetch(api('/sources/0?path=/')));
     expect(names(root.body)).toEqual(['assets', 'readme.txt', 'uploads']);
     expect(names((await j(await fetch(api('/sources/0?path=assets')))).body)).toEqual(['img']);

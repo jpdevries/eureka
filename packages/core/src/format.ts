@@ -92,6 +92,9 @@ export function formatDates(editedOn: number | string, locale: string, timeZone?
   };
 }
 
+/** The name an entry is shown and spoken by: its `title` when the source gives one, else its filename or folder name (02 HTML-67a). */
+export const displayName = (e: Entry): string => e.title || e.filename || e.foldername || '';
+
 export const dimensionsText = (e: Entry): string => (e.dimensions ? `${e.dimensions[0]}x${e.dimensions[1]}` : '');
 
 /** English fallback for the two description messages, used when no translator is supplied. */
@@ -102,6 +105,7 @@ export const englishTranslate: Translate = (id, v = {}) => {
     case 'item.pages': return `${v.n} ${v.n === 1 ? 'page' : 'pages'}`;
     case 'item.descriptionPages': return `${v.description}, ${v.pages}`;
     case 'item.descriptionCaption': return `${v.description}. ${v.caption}`;
+    case 'item.descriptionAlt': return `${v.description}. ${v.alt}`;
     case 'item.captionFor': return `${trackKindName(v.kind)} (${v.language}) for ${v.video}`;
     case 'item.captionForNoLanguage': return `${trackKindName(v.kind)} for ${v.video}`;
     case 'track.kind': return trackKindName(v.kind);
@@ -116,7 +120,7 @@ export interface RecordOptions { locale: string; timeZone?: string; t?: Translat
 
 /** Build the per-item display record (07 STATE-12). Deterministic for (entry, locale, timeZone). */
 export function buildDisplayRecord(entry: Entry, { locale, timeZone, t = englishTranslate }: RecordOptions): DisplayRecord {
-  const name = entry.filename ?? entry.foldername ?? '';
+  const name = displayName(entry);
   const ext = extname(entry.filename ?? entry.absoluteURL ?? '');
   const dates = formatDates(entry.editedOn, locale, timeZone);
   const sizeText = formatFileSize(entry.fileSize, locale);
@@ -131,8 +135,12 @@ export function buildDisplayRecord(entry: Entry, { locale, timeZone, t = english
   const sidecar = captionInfo(entry);
   const language = sidecar ? languageName(sidecar.srclang, locale) : undefined;
   const captionText = sidecar ? (language ? t('item.captionFor', { kind: sidecar.kind, language, video: entry.captionFor }) : t('item.captionForNoLanguage', { kind: sidecar.kind, video: entry.captionFor })) : '';
-  const description = captionText ? t('item.descriptionCaption', { description: paged, caption: captionText }) : paged;
-  const haystack = [name, dims, pagesText, captionText, sizeText, sizeText.replace(/\s+/g, ''), sizeRounded, sizeRounded.replace(/\s+/g, ''), dates.short, dates.long, dates.verbose].join(' ').toLowerCase();
+  const captioned = captionText ? t('item.descriptionCaption', { description: paged, caption: captionText }) : paged;
+  // the source's text alternative closes the description, so moving by row speaks it (02 HTML-64, 06 A11Y-03); a blank one or one that only repeats the name adds nothing
+  const alt = (entry.alt ?? '').trim();
+  const description = alt && alt !== name ? t('item.descriptionAlt', { description: captioned, alt }) : captioned;
+  const identifier = entry.filename ?? entry.foldername ?? '';
+  const haystack = [name, identifier === name ? '' : identifier, alt, dims, pagesText, captionText, sizeText, sizeText.replace(/\s+/g, ''), sizeRounded, sizeRounded.replace(/\s+/g, ''), dates.short, dates.long, dates.verbose].join(' ').toLowerCase();
   return {
     path: entry.path,
     kind: entry.filename ? mediaKind(entry.filename) : 'other',

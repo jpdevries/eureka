@@ -39,7 +39,7 @@ const get = async (u) => { const res = await fetch(origin + u); if (!res.ok) thr
 const getJson = async (u) => (await get(u)).json();
 
 // ---- crawl ------------------------------------------------------------------------------------------------------------
-const rel = (u) => u.replace(/^\//, ''); // entry URLs are stored relative to wherever the demo is hosted
+const rel = (u) => u.replace(/^\//, '').replace(/\?.*$/, ''); // entry URLs are stored relative to wherever the demo is hosted; the service worker serves by path, so a thumbnail's version query (11 MS-04d) is dropped
 const decode = (u) => decodeURIComponent(u);
 const data = { sources: await getJson(`${BASE}/media/sources/`), dirs: {}, files: {} };
 let bytes = 0;

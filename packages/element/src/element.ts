@@ -176,7 +176,7 @@ export class EurekaBrowser extends HTMLElement {
     if (config.history && !this.#historyOn) console.warn('[eureka] another <eureka-browser> on this page already keeps its location in the URL; this one does not (07 STATE-53).');
     if (this.#historyOn) historyOwner = this;
     this.#urlWhere = null;
-    const stored = loadPersisted(this.#storage, prefix);
+    const stored = loadPersisted(this.#storage, prefix, { location: config.rememberLocation }); // 01 CON-11a
     const linked = this.#historyOn ? this.#locationFromUrl(stored.location?.source ?? config.mediaSource) : null;
     const persisted = linked ? { ...stored, location: linked } : stored; // a linked location wins over the persisted one (STATE-53, as STATE-40)
     const hydrated = this.#readHydration(prefix);

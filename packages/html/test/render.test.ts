@@ -608,3 +608,28 @@ describe('windowed listing (10 PERF-12b, 02 HTML-60b)', () => {
   });
 });
 
+
+describe('display name and text alternative (02 HTML-64, HTML-66c, HTML-67a)', () => {
+  const recipe = { filename: '3kabc.json', directory: 'assets/img', path: 'assets/img/3kabc.json', absoluteURL: '/x/3kabc.json', absolutePreviewURL: '/sources/x/__thumb/assets/img/3kabc.json?v=1', editedOn: t0, fileSize: 2048, title: 'One Pan Mexican Quinoa', alt: 'By alice.example. 30 minutes, serves 4.' };
+  const page: PageInput = { ...input, entries: [recipe] };
+  it('the preview image carries the alt, and the name cell and every label say the title', () => {
+    for (const out of [renderEnhanced(page), renderLevel0(page)]) {
+      expect(out).toContain('<img class="eureka__media-text" src="/sources/x/__thumb/assets/img/3kabc.json?v=1" alt="By alice.example. 30 minutes, serves 4." loading="lazy" decoding="async" width="320" height="400">');
+      expect(out).toMatch(/aria-label="One Pan Mexican Quinoa weighs 2\u00a0KB, and was edited on [^"]+\. By alice\.example\. 30 minutes, serves 4\."/);
+      expect(out).toMatch(/<td class="eureka__td-filename"[^>]*>(<label[^>]*>)?One Pan <wbr>Mexican <wbr>Quinoa/);
+      expect(out).not.toMatch(/eureka__td-filename"[^>]*>(<label[^>]*>)?3kabc/);
+    }
+    const enhanced = renderEnhanced(page);
+    expect(enhanced).toContain('aria-label="Actions for One Pan Mexican Quinoa"');
+    expect(enhanced).toContain('aria-label="Choose One Pan Mexican Quinoa"');
+    expect(enhanced).toMatch(/data-action="download"[^>]*>|download="3kabc\.json"/); // the download keeps the filename
+    expect(enhanced).toMatch(/id="[^"]*row__3kabc[^"]*"/); // ids stay derived from the filename (HTML-64)
+    expect(renderLevel0(page)).toMatch(/<input type="radio"[^>]*value="3kabc\.json"/); // the form still submits the filename (03 NOJS-14)
+  });
+  it('without a title or an alt nothing changes', () => {
+    const { title: _t, alt: _a, ...plain } = recipe;
+    const out = renderEnhanced({ ...input, entries: [plain] });
+    expect(out).toContain('alt="" loading="lazy" decoding="async" width="320" height="400">');
+    expect(out).toContain('aria-label="Actions for 3kabc.json"');
+  });
+});

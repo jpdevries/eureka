@@ -29,8 +29,13 @@ export interface MediaSource extends Source {
   zip(dir: string, filenames: string[]): Promise<Readable>;
   /** Serve a file for `absoluteURL` requests (optionally a byte range), or null when outside the source. */
   open(p: string, range?: { start: number; end?: number }): Promise<{ stream: Readable; size: number; contentType: string; start?: number; end?: number } | null>;
-  /** The text thumbnail of a text-like file (02 HTML-66c), or null for other files. Cached by size and mtime. */
-  thumbnail?(p: string): Promise<{ svg: string; etag: string } | null>;
+  /**
+   * The text thumbnail of a text-like file (02 HTML-66c), or null for other files. Cached by size and mtime.
+   * `maxAge` (seconds) says how long this one rendering may be kept without asking again, whatever its URL: a source
+   * that had to draw a lesser picture for now (a photo it could not fetch) returns a short one so the next request
+   * can get the better picture (11 MS-04d). Absent, the handler decides from the URL.
+   */
+  thumbnail?(p: string): Promise<{ svg: string; etag: string; maxAge?: number } | null>;
   /**
    * A rendered preview of any file the backend can picture (11 MS-04a): a raster at about `width` pixels in `format`
    * (JPEG by default), served at `/sources/{name}/__preview/{path}?w=&f=`. Returns `{ notModified }` when `ifNoneMatch` equals the current etag, null when

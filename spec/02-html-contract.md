@@ -283,7 +283,12 @@ DOM order is the reading order and the tab order.
   visually-hidden element, or via `aria-label` as v2 did) MUST follow the
   message `item.description`: "{filename} displays at {w}x{h}, weighs
   {size}, and was edited on {long date with time zone}", omitting the
-  dimensions clause when unknown.
+  dimensions clause when unknown. `{filename}` is the entry's display
+  name (HTML-67a). When the entry carries a non-blank `alt` that is not
+  just that name, the description ends with it, as `item.descriptionAlt`:
+  "{description}. {alt}". A row is one stop in the grid and its name is
+  what is spoken on arrival, so a text alternative that lived only on the
+  picture inside the row would not be heard by someone moving row by row.
 - **HTML-65** Cells, in order: Choose (multiple mode only; a checkbox
   labelled "Choose {filename}"), Select (Level 0 only; the radio of
   NOJS-14), Media, Name, Actions, Dimensions, File Size, Edited On. Cell
@@ -340,8 +345,12 @@ DOM order is the reading order and the tab order.
   cell shows it as `<img class="eureka__media-text" alt="" loading="lazy"
   decoding="async" width="320" height="400">`; the row already names the
   file, so the image is decorative (WCAG 1.4.5 is satisfied by the file
-  itself being one Expand away). Without a preview the cell shows the
-  type icon and filename (`p.eureka__text-placeholder`). With
+  itself being one Expand away). When the entry carries `alt`, the image
+  carries it instead of the empty string: a source that draws its own
+  picture of a record (a card with a name and a list) says in `alt` what
+  the picture shows. The same holds for the previews of HTML-66d. Without
+  a preview the cell shows the type icon and the display name
+  (`p.eureka__text-placeholder`). With
   `thumbnails: "client"` the element renders missing previews itself,
   in the worker, from a `Range` request for the file's first 8 KB,
   only once the row is near the viewport, at most four at a time, never
@@ -460,9 +469,25 @@ DOM order is the reading order and the tab order.
   rest); whether a chosen `embed` item hands `eureka-choose` the watch
   URL or the embed URL (both, on the entry); and the keyboard model
   inside the frame, which the provider owns.
-- **HTML-67** Name cell: the filename with a `<wbr>` after every 8
-  characters so long names wrap. When renaming inline it becomes
-  editable; Enter commits, Escape cancels, empty names are rejected.
+- **HTML-67** Name cell: the display name (HTML-67a) with a `<wbr>`
+  after every 8 characters so long names wrap. When renaming inline it
+  becomes editable; Enter commits, Escape cancels, empty names are
+  rejected.
+- **HTML-67a Display name.** An entry MAY carry `title` (entry schema):
+  the name a person knows it by, where the filename or folder name is
+  only a key (a video's title for `Pancakes.youtube`, 11 MS-59; a
+  record's first line for `3kabc.json`, 11 MS-91). The display name is
+  `title` when present and non-empty, else the filename or folder name.
+  It is what the name cell shows, what the description (HTML-64) and
+  every label that names the item say ("Choose {name}", "Actions for
+  {name}", the hidden name inside each action, "Open {name}" on a
+  folder), what the placeholder of an unpictured file shows, what the
+  filter matches (together with the filename and the `alt`, 07 STATE-10)
+  and what sorting by name orders by. The filename stays the identifier:
+  ids (HTML-64), `data-path`, the values the Level 0 form submits (03
+  NOJS-14), the `download` name, the selected-paths list, Rename and the
+  `type:` and `ext:` qualifiers all use it, and `eureka-choose` reports
+  the entry unchanged.
 - **HTML-68** Actions cell: a `role="toolbar"` labelled "Actions for
   {filename}" containing, in order and each only when allowed: Expand
   (link to `absoluteURL` with `target` set to the row's id, a named

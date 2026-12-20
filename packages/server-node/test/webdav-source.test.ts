@@ -61,7 +61,7 @@ describe('WebDAV media source over a fake server (11 MS-60..MS-65)', () => {
     const wide = (root.body as Array<Record<string, unknown>>).find((e) => e.filename === 'Wide Banner (final).png')!;
     expect(wide).toMatchObject({ dimensions: [1, 1], fileSize: PNG.length, absoluteURL: '/sources/cloud/Wide%20Banner%20(final).png', absolutePreviewURL: '/sources/cloud/__preview/Wide%20Banner%20(final).png', editedOn: Date.parse('2026-11-02T12:00:00Z') });
     expect((wide.renditions as Array<{ width: number }>).map((r) => r.width)).toEqual([220]);
-    expect((root.body as Array<Record<string, unknown>>).find((e) => e.filename === 'readme.txt')!.absolutePreviewURL).toBe('/sources/cloud/__thumb/readme.txt');
+    expect((root.body as Array<Record<string, unknown>>).find((e) => e.filename === 'readme.txt')!.absolutePreviewURL).toMatch(/^\/sources\/cloud\/__thumb\/readme\.txt\?v=[0-9a-z]+-[0-9a-z]+$/); // versioned by size and time (MS-04d)
     const trips = await j(await fetch(api('/sources/0?path=trips')));
     expect(names(trips.body)).toEqual(['2026', 'loop.gif', 'notes.md', 'pixel.png']);
     expect((trips.body as Array<Record<string, unknown>>).find((e) => e.filename === 'loop.gif')).toMatchObject({ animated: true });

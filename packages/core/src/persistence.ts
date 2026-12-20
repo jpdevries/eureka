@@ -19,7 +19,7 @@ function readJSON(storage: StorageLike, key: string): unknown {
 }
 
 /** Read and validate persisted state; anything malformed is dropped (STATE-31). */
-export function loadPersisted(storage: StorageLike | null | undefined, prefix: string): Persisted {
+export function loadPersisted(storage: StorageLike | null | undefined, prefix: string, { location = true }: { /** False leaves the stored location unread (01 CON-11a). */ location?: boolean } = {}): Persisted {
   if (!storage) return {};
   const out: Persisted = {};
   const v = readJSON(storage, prefix + KEYS.view);
@@ -32,7 +32,7 @@ export function loadPersisted(storage: StorageLike | null | undefined, prefix: s
     if (typeof o.hints === 'boolean') view.hints = o.hints;
     if (Object.keys(view).length) out.view = view;
   }
-  const loc = readJSON(storage, prefix + KEYS.location);
+  const loc = location ? readJSON(storage, prefix + KEYS.location) : undefined;
   if (loc && typeof loc === 'object') { const o = loc as Record<string, unknown>; if ((typeof o.source === 'string' || typeof o.source === 'number') && typeof o.path === 'string') out.location = { source: o.source, path: o.path }; }
   const open = readJSON(storage, prefix + KEYS.treeOpen);
   if (Array.isArray(open) && open.every((x) => typeof x === 'string')) out.treeOpen = open as string[];
@@ -47,7 +47,7 @@ export function persist(storage: StorageLike | null | undefined, prefix: string,
   const { mode, sort, panelOpen, chooseMode, hints } = state.view;
   try {
     storage.setItem(prefix + KEYS.view, JSON.stringify({ mode, sort, panelOpen, chooseMode, hints }));
-    if (state.listing.source !== null) storage.setItem(prefix + KEYS.location, JSON.stringify({ source: state.listing.source, path: state.listing.path }));
+    if (state.listing.source !== null && state.config.rememberLocation) storage.setItem(prefix + KEYS.location, JSON.stringify({ source: state.listing.source, path: state.listing.path }));
     storage.setItem(prefix + KEYS.treeOpen, JSON.stringify(state.tree.open));
   } catch { /* quota or privacy mode: persistence is best effort */ }
 }
