@@ -5,7 +5,7 @@
 // scroll position and media playback survive updates.
 import {
   ancestors, basename, buildDisplayRecord, displayName, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeCards, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
-  type AltAcceptDetail, type AltErrorDetail, type AltStatusDetail, type AltSuggestionDetail, type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
+  type AltAcceptDetail, type AltErrorDetail, type AltStatusDetail, type AltSuggestionDetail, type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type ExpandDetail, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@markuptips/eureka-core';
 import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@markuptips/eureka-html';
 import { AltSuggestions } from './alt.js';
@@ -43,6 +43,10 @@ export class EurekaBrowser extends HTMLElement {
   #cardsProperty: Record<string, string> | undefined; // the `cards` property, which wins over config.cards (01 CON-12b)
   #cards: Record<string, string> = {}; // validated: card name → custom element tag
   #cardEntries = new WeakMap<Element, Entry>(); // the entry each card element was last handed (07 STATE-50b)
+  #previewsProperty: Record<string, string> | undefined; // the `previews` property, which wins over config.previews (01 CON-12c)
+  #previews: Record<string, string> = {}; // validated: card name → the custom element that is the Quick Preview's body
+  #keyOpenedPreview = false; // the preview was opened by a key that may still be down (05 KEY-B12)
+  #pressedBackdrop = false; // the pointer went down on the preview's backdrop, not inside the dialog
   #warned = new Set<string>();
   #config!: Config;
   #store!: Store;
@@ -95,7 +99,7 @@ export class EurekaBrowser extends HTMLElement {
   #winReplans = 0; // re-plans since the last scroll, so measuring can never loop
   #winWidth = 0;
   #sizeObserver: ResizeObserver | null = null;
-  #alt: AltSuggestions | null = null; // alt text suggestions (01 CON-12c), when the host turned them on
+  #alt: AltSuggestions | null = null; // alt text suggestions (01 CON-12d), when the host turned them on
   #altEdited = false; // the person typed in the alt text field since the last draft, which a new draft must not overwrite
   #altWhere = ''; // source||path the alt jobs belong to; moving elsewhere cancels them
 
@@ -117,6 +121,11 @@ export class EurekaBrowser extends HTMLElement {
       delete (this as unknown as { cards?: Record<string, string> }).cards;
       this.#cardsProperty = v;
     }
+    if (Object.prototype.hasOwnProperty.call(this, 'previews')) {
+      const v = (this as unknown as { previews: Record<string, string> }).previews;
+      delete (this as unknown as { previews?: Record<string, string> }).previews;
+      this.#previewsProperty = v;
+    }
   }
 
   // ---- host API (07 STATE-52) ------------------------------------------------------
@@ -128,6 +137,22 @@ export class EurekaBrowser extends HTMLElement {
   /** Host-defined cards (01 CON-12b): an entry's `card` name → the tag of a custom element the host defines. Setting them re-renders without restarting the instance. */
   get cards(): Record<string, string> | undefined { return this.#cardsProperty; }
   set cards(v: Record<string, string> | undefined) { this.#cardsProperty = v; if (this.#started) { this.#applyCards(); this.#render(); } }
+  /** Host-defined previews (01 CON-12c): an entry's `card` name → the tag of the custom element that is the Quick Preview's body. Applied the next time a preview opens or redraws. */
+  get previews(): Record<string, string> | undefined { return this.#previewsProperty; }
+  set previews(v: Record<string, string> | undefined) { this.#previewsProperty = v; if (this.#started) { this.#applyPreviews(); this.#render(); } }
+  /**
+   * Move focus to the row of the entry at `path` in the current listing, rendering it first in a windowed listing, and
+   * say whether it did (07 STATE-52c). For a host that showed something of its own for an item (`eureka-expand`
+   * cancelled) and is handing focus back: the row it started from may have been redrawn since.
+   */
+  focusItem(path: string): boolean {
+    if (!this.#started) return false;
+    const row = this.#rowFor(path);
+    if (row) return this.#focusRow(row);
+    if (!this.#windower.active || !selectVisibleItems(this.#store.getState()).some((i) => i.path === path)) return false;
+    this.#revealRow(path, true);
+    return true;
+  }
   /** The card element of the entry at `path` in the current listing, or null: no card, a mode that shows none, or a row a windowed listing has not rendered (07 STATE-52a). */
   cardFor(path: string): HTMLElement | null {
     for (const el of this.querySelectorAll<HTMLElement>('.eureka__td-media > .eureka__card')) if (el.dataset.path === path) return el;
@@ -149,6 +174,24 @@ export class EurekaBrowser extends HTMLElement {
   setView(mode: ViewMode): void { if (this.#started && VIEW_MODES.includes(mode)) this.#store.dispatch({ type: 'view/setMode', mode }); }
   /** Re-fetches the current folder in place: rows, filter, focus and selection stay (07 STATE-22). */
   async refresh(): Promise<void> { await this.#refresh(false); }
+  /**
+   * Does what Escape would do at this moment and says whether anything was dismissed (05 KEY-B5a): the topmost dialog,
+   * else the row menu, else the filter's text while the filter has focus, else the checked items. For a host whose own
+   * dialog hears Escape before this element can (a listener in the capture phase on the document): call it there and
+   * keep the host dialog open when it returns true.
+   */
+  dismiss(): boolean {
+    if (!this.#started) return false;
+    const dialog = Array.from(this.querySelectorAll<HTMLDialogElement>('dialog.eureka__modal[open]')).pop();
+    if (dialog) { dialog.close(); return true; }
+    if (this.#contextTarget !== null) { this.#closeContextMenu(true); return true; }
+    const active = this.ownerDocument.activeElement;
+    if (this.#clearFocusedFilter(active)) return true;
+    const state = this.#store.getState();
+    if (state.view.filter || (active instanceof Element && this.contains(active) && active.matches(TEXT_FIELD)) || !(state.selection.checked.length || state.selection.inverted)) return false;
+    this.#store.dispatch({ type: 'selection/clear' });
+    return true;
+  }
   /** Choose the effective selection (single: focused item; multiple: checked items). */
   choose(): void { this.#choose(); }
 
@@ -206,6 +249,7 @@ export class EurekaBrowser extends HTMLElement {
     this.#t = createTranslator(locale, embedded ?? {});
     this.#applyActions();
     this.#applyCards();
+    this.#applyPreviews();
     this.#setupAlt(locale);
 
     // A default server location yields to the visitor's persisted one; a requested location (POST navigate, ?path=) wins (07 STATE-40).
@@ -257,7 +301,8 @@ export class EurekaBrowser extends HTMLElement {
 
   /** Validate the host actions and bind their shortcut slots after the built-ins (01 CON-12a, 05 KEY-A1a); warn once per problem. */
   #applyActions(): void {
-    const overrides = this.#config.keymap ? { overrides: this.#config.keymap } : {};
+    // with the Quick Preview off, Space in single mode selects as before: its preview binding is left out (05 KEY-B10)
+    const overrides = { ...(this.#config.keymap ? { overrides: this.#config.keymap } : {}), ...(this.#config.quickPreview ? {} : { without: ['KEY-21a'] }) };
     const { actions, warnings } = normalizeHostActions(this.#actionsProperty ?? this.#config.actions);
     const { bindings, warnings: keyWarnings } = hostActionBindings(actions, createKeymap(overrides));
     for (const w of [...warnings, ...keyWarnings]) if (!this.#warned.has(w)) { this.#warned.add(w); console.warn(w); }
@@ -272,12 +317,20 @@ export class EurekaBrowser extends HTMLElement {
     this.#cards = cards;
   }
 
+  /** Validate the host's previews (01 CON-12c); warn once per problem. */
+  #applyPreviews(): void {
+    const { cards, warnings } = normalizeCards(this.#previewsProperty ?? this.#config.previews, 'previews');
+    for (const w of warnings) if (!this.#warned.has(w)) { this.#warned.add(w); console.warn(w); }
+    this.#previews = cards;
+  }
+
   /**
    * Hand each card element its entry (07 STATE-50b): once its tag is defined, so the assignment reaches the class's
-   * setter, and again only when a refresh brought a different object for the same path.
+   * setter, and again only when a refresh brought a different object for the same path. The Quick Preview's host
+   * element gets its entry the same way (02 HTML-97b).
    */
   #handCards(state: State): void {
-    const cards = this.querySelectorAll<HTMLElement>('.eureka__td-media > .eureka__card');
+    const cards = this.querySelectorAll<HTMLElement>('.eureka__td-media > .eureka__card, .eureka__preview__body > .eureka__preview__content');
     if (!cards.length) return;
     const byPath = new Map<string, Entry>();
     for (const e of state.listing.entries) byPath.set(e.path, e);
@@ -309,7 +362,7 @@ export class EurekaBrowser extends HTMLElement {
     return true;
   }
 
-  // ---- alt text suggestions (01 CON-12c, 02 HTML-93, 07 STATE-50c) ---------------------------------------------
+  // ---- alt text suggestions (01 CON-12d, 02 HTML-93, 07 STATE-50d) ---------------------------------------------
   /** When `altText` is on, the controller loads eureka-alt.js once the browser is idle (10 PERF-29), which validates it. */
   #setupAlt(locale: string): void {
     this.#alt?.destroy(); this.#alt = null; this.#altWhere = '';
@@ -363,7 +416,7 @@ export class EurekaBrowser extends HTMLElement {
   }
 
   /**
-   * Save (07 STATE-50c): a cancelable `eureka-alt-accept`, then `callbacks.altAccept` unless a listener cancelled it.
+   * Save (07 STATE-50d): a cancelable `eureka-alt-accept`, then `callbacks.altAccept` unless a listener cancelled it.
    * Pessimistic like rename (STATE-21): the entry changes only once every promise has resolved; a failure keeps the
    * dialog open with the text and an alert.
    */
@@ -443,10 +496,15 @@ export class EurekaBrowser extends HTMLElement {
   #render(): void {
     this.#queued = false;
     if (!this.#started) return;
-    const state = this.#store.getState();
+    let state = this.#store.getState();
+    if (state.dialog?.kind === 'preview' && !this.#fileAt(state.dialog.target)) { // the previewed item left the listing (a refresh): close before drawing, so the listing is not left inert (02 HTML-97)
+      this.#store.dispatch({ type: 'dialog/close' });
+      this.#focusNext ??= () => this.#rowFor(this.#store.getState().selection.focused) ?? this.#rows()[0];
+      state = this.#store.getState();
+    }
     const next = new Map<string, string>();
     const listingWindow = this.#planWindow(state);
-    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, cards: this.#cards, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs, ...(this.#alt?.view ? { alt: this.#alt.view } : {}) };
+    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, cards: this.#cards, previews: this.#previews, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs, ...(this.#alt?.view ? { alt: this.#alt.view } : {}) };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
     this.#rowMarkup = next;
@@ -550,6 +608,8 @@ export class EurekaBrowser extends HTMLElement {
     on('pointerdown', () => this.#setKeyboard(false), { capture: true });
     on('contextmenu', (e) => this.#onContextMenu(e));
     on('keydown', (e) => this.#onKeyDown(e));
+    on('keyup', (e) => this.#onKeyUp(e));
+    on('pointerdown', (e) => { this.#pressedBackdrop = e.target instanceof HTMLDialogElement && e.target.matches('.eureka__preview-modal'); });
     on('dblclick', (e) => this.#onDblClick(e));
     on('toggle', (e) => this.#onToggle(e), { capture: true });
     on('close', (e) => this.#onDialogClose(e), { capture: true });
@@ -569,6 +629,15 @@ export class EurekaBrowser extends HTMLElement {
   #root(): HTMLElement | null { return this.querySelector<HTMLElement>(':scope > .eureka'); }
   #rows(): HTMLTableRowElement[] { return Array.from(this.querySelectorAll<HTMLTableRowElement>('tbody > tr[data-path]')); }
   #filterInput(): HTMLInputElement | null { return this.querySelector<HTMLInputElement>('input[name="eureka__filter"]'); }
+  /** Escape in the filter while it holds text clears it, in every engine (05 KEY-B5a); false when `target` is not that field or it is empty. */
+  #clearFocusedFilter(target: EventTarget | null): boolean {
+    const filter = this.#filterInput();
+    if (!filter || target !== filter || filter.value === '') return false;
+    filter.value = '';
+    this.#store.dispatch({ type: 'view/setFilter', text: '' });
+    this.#announceCount();
+    return true;
+  }
   #folderAt(path: string | undefined): Entry | undefined { return path === undefined ? undefined : this.#store.getState().listing.entries.find((e) => e.path === path && !(typeof e.filename === 'string' && e.filename.length > 0)); }
   #fileAt(path: string | undefined): FileEntry | undefined { return path === undefined ? undefined : (this.#store.getState().listing.entries.find((e) => e.path === path && typeof e.filename === 'string') as FileEntry | undefined); }
   #sourceId(v: SourceId | string): SourceId {
@@ -586,6 +655,7 @@ export class EurekaBrowser extends HTMLElement {
     }
     const textarea = target.closest<HTMLTextAreaElement>('textarea[data-select-all]');
     if (textarea) { textarea.select(); return; }
+    if (target instanceof HTMLDialogElement && target.matches('.eureka__preview-modal')) { if (this.#pressedBackdrop) target.close(); return; } // a press on the backdrop closes the preview, which holds no input to lose (02 HTML-97)
     const el = target.closest<HTMLElement>('[data-action]');
     if (!el) { // a plain click on a file row selects it in single mode (STATE-11); focus follows through focusin
       const row = target.closest<HTMLTableRowElement>('tr[data-path]:not([data-kind="folder"])');
@@ -605,7 +675,18 @@ export class EurekaBrowser extends HTMLElement {
       case 'create-directory': this.#openDialog('createDirectory', undefined, el); break;
       case 'upload': e.preventDefault(); this.#pickFiles(); break;
       case 'dismiss': this.#dismiss(el.dataset.id ?? ''); break;
-      case 'choose': { const item = this.#fileAt(el.dataset.path); if (item) this.#choose([item]); else this.#choose(); break; }
+      case 'choose': {
+        const item = this.#fileAt(el.dataset.path);
+        const preview = el.closest<HTMLDialogElement>('dialog.eureka__preview-modal');
+        if (preview && item) { this.#store.dispatch({ type: 'selection/select', path: item.path }); preview.close(); } // Choose in the preview selects and chooses, as Enter on the row does (02 HTML-97)
+        if (item) this.#choose([item]); else this.#choose();
+        break;
+      }
+      case 'expand': // 02 HTML-97: a plain activation opens the Quick Preview; a modifier key leaves the link to the browser (a new tab, a download)
+        if (!this.#config.quickPreview || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) break;
+        e.preventDefault();
+        this.#openPreview(el.dataset.path ?? el.closest<HTMLElement>('tr[data-path]')?.dataset.path);
+        break;
       case 'crop': this.#openDialog('crop', el.dataset.path, el); break;
       case 'alt': if (this.#alt?.view && this.#fileAt(el.dataset.path)) this.#openDialog('altText', el.dataset.path, el); break; // 02 HTML-68b
       case 'alt-download': { const item = this.#fileAt(el.dataset.path); this.#alt?.download(() => { if (item && this.#alt?.target === item.path && item.alt === undefined) this.#alt.suggest(item); }); break; } // the click is the gesture Chrome needs (design §4.3)
@@ -626,7 +707,7 @@ export class EurekaBrowser extends HTMLElement {
         if (r?.onClick) { e.preventDefault(); r.onClick(state.listing.source ?? '', state.listing.path); }
         break;
       }
-      default: break; // expand, download: plain links
+      default: break; // download: a plain link
     }
   }
 
@@ -713,12 +794,61 @@ export class EurekaBrowser extends HTMLElement {
   }
 
   #onDialogClose(e: Event): void {
-    if ((e.target as Element).matches?.('dialog.eureka__modal')) this.#store.dispatch({ type: 'dialog/close' });
+    if (!(e.target as Element).matches?.('dialog.eureka__modal')) return;
+    const d = this.#store.getState().dialog;
+    this.#store.dispatch({ type: 'dialog/close' });
+    if (d?.kind === 'preview' && d.target !== undefined) this.#focusAfterPreview(d.target);
+  }
+
+  /**
+   * Open the Quick Preview of the file at `path` (02 HTML-97), after a cancelable `eureka-expand` (07 STATE-50c): a
+   * host that cancels shows its own. In single mode the item becomes the selected one, as a click on its row makes it.
+   */
+  #openPreview(path: string | undefined): boolean {
+    const item = this.#fileAt(path);
+    if (!item) return false;
+    const state = this.#store.getState();
+    const detail: ExpandDetail = { source: state.listing.source, entries: [item] };
+    if (!this.dispatchEvent(new CustomEvent('eureka-expand', { detail, bubbles: true, cancelable: true }))) return true;
+    if (state.view.chooseMode === 'single') this.#store.dispatch({ type: 'selection/select', path: item.path });
+    this.#dialogOpener = null; // focus returns to the item's row, looked up by path when the preview closes (06 A11Y-73)
+    this.#store.dispatch({ type: 'dialog/open', kind: 'preview', target: item.path });
+    return true;
+  }
+
+  /** Focus after the preview closes (06 A11Y-73): the row of the item it showed, or the nearest row when the item is gone. */
+  #focusAfterPreview(path: string): void {
+    // after the render that lifts `inert` from the listing: a row cannot take focus before it
+    if (this.#windower.active && !this.#rowFor(path) && selectVisibleItems(this.#store.getState()).some((i) => i.path === path)) { this.#revealRow(path, true); return; }
+    this.#focusNext = () => {
+      const row = this.#rowFor(path) ?? this.#rowFor(this.#store.getState().selection.focused) ?? this.#rows()[0];
+      row?.scrollIntoView({ block: 'nearest' });
+      return row;
+    };
+    this.#queueRender();
+  }
+
+  /** A key released (05 KEY-B12): the Space that opened the preview comes up on Close, which must not take it for a press. */
+  #onKeyUp(e: KeyboardEvent): void {
+    if (e.key !== ' ' || !this.#keyOpenedPreview) return;
+    this.#keyOpenedPreview = false;
+    if ((e.target as Element).closest?.('dialog.eureka__preview-modal')) e.preventDefault();
   }
 
   #onKeyDown(e: KeyboardEvent): void {
     const target = e.target as HTMLElement;
-    if (target.closest('dialog.eureka__modal')) return; // our dialogs own their keys; Escape is native. A host dialog around the whole browser does not count
+    if (!e.repeat) this.#keyOpenedPreview = false; // a new press: the key that opened a preview has come up
+    if (target.closest('dialog.eureka__modal')) {
+      if (e.key === 'Escape') e.stopPropagation(); // our dialogs own their keys; Escape is native, and ours alone: a host dialog around the browser must not hear it too (05 KEY-B5a)
+      else if (e.repeat && (e.key === ' ' || e.key === 'Enter') && target.closest('dialog.eureka__preview-modal')) e.preventDefault(); // a held key acts once: it does not shut the preview it opened (05 KEY-B12)
+      return;
+    }
+    if (e.repeat && (e.key === ' ' || e.key === 'Enter') && target.closest('tr[data-path], a[data-action="expand"]')) { e.preventDefault(); return; } // nor reopen one it shut, nor choose or tick again and again
+    if (e.key === ' ' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && this.#config.quickPreview && target.matches('a[data-action="expand"]')) { // Space on the Expand link activates it, as on a button (05 KEY-B12)
+      e.preventDefault(); e.stopPropagation();
+      if (this.#openPreview(target.dataset.path ?? target.closest<HTMLElement>('tr[data-path]')?.dataset.path)) this.#keyOpenedPreview = true;
+      return;
+    }
     if (target.closest('.eureka__context-menu')) { this.#onMenuKeyDown(e); return; }
     const row = target.closest<HTMLTableRowElement>('tr[data-path]');
     const toolbar = target.closest<HTMLElement>('[data-row-actions]');
@@ -735,12 +865,13 @@ export class EurekaBrowser extends HTMLElement {
       if (first) { e.preventDefault(); first.focus(); }
       return;
     }
+    if (e.key === 'Escape' && !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && this.#clearFocusedFilter(target)) { e.preventDefault(); e.stopPropagation(); return; } // 05 KEY-B5a
     if (!row && !toolbar && this.#pageListing(e, target)) return; // the Page keys, Home and End outside the rows page the listing body (05 KEY-B1b)
     const inTextField = target.matches(TEXT_FIELD);
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-    const m = this.#keymap.match(e, { inRow: !!row, inTextField, isMac });
-    if (!m) return;
     const state = this.#store.getState();
+    const m = this.#keymap.match(e, { inRow: !!row, inTextField, isMac, chooseMode: state.view.chooseMode });
+    if (!m) return;
     const item = this.#fileAt(row?.dataset.path);
     const folder = row?.dataset.kind === 'folder' ? this.#folderAt(row.dataset.path) : undefined; // a subfolder item (02 HTML-62)
     const rows = this.#rows();
@@ -765,11 +896,16 @@ export class EurekaBrowser extends HTMLElement {
       case 'chooseMultiple': if (this.#config.allowChooseMultiple) this.#store.dispatch({ type: 'view/setChooseMode', mode: 'multiple' }); else handled = false; break;
       case 'invertSelection': if (state.view.chooseMode === 'multiple') this.#store.dispatch({ type: 'selection/invert' }); else handled = false; break;
       case 'deselectAll':
-        if (state.dialog || (e.key === 'Escape' && (state.view.filter || inTextField))) { handled = false; break; }
+        // nothing checked: the key is not ours, so a host dialog around the browser can close on it (05 KEY-B5a)
+        if (state.dialog || (e.key === 'Escape' && (state.view.filter || inTextField)) || !(state.selection.checked.length || state.selection.inverted)) { handled = false; break; }
         this.#store.dispatch({ type: 'selection/clear' }); break;
       // row scope
       case 'chooseItem': if (item && target === row) { if (state.view.chooseMode === 'single') this.#store.dispatch({ type: 'selection/select', path: item.path }); this.#choose([item]); } else if (folder && target === row && state.listing.source !== null) void this.navigate(state.listing.source, folder.path); else handled = false; break; // Enter opens a folder (05 KEY-B7)
-      case 'expandItem': if (item) { const name = this.#ids.item('row', item.filename); window.open(item.absoluteURL, name.startsWith('_') ? `e${name}` : name); } else handled = false; break; // the row's named context (HTML-68): a repeat Expand reuses the tab, which `noopener` would prevent
+      case 'expandItem': // 05 KEY-B10
+        if (!item) handled = false;
+        else if (this.#config.quickPreview) { if (this.#openPreview(item.path)) this.#keyOpenedPreview = true; }
+        else { const name = this.#ids.item('row', item.filename); window.open(item.absoluteURL, name.startsWith('_') ? `e${name}` : name); } // the row's named context (HTML-68): a repeat Expand reuses the tab, which `noopener` would prevent
+        break;
       case 'openContextMenu': if (row && item && MENU_MODES.has(state.view.mode)) this.#openContextMenu(row); else handled = false; break;
       case 'toggleAnimation': if (item?.animated) this.#toggleAnimation(item.path); else handled = false; break;
       case 'downloadItem': { const link = item && this.#config.allowDownload ? row?.querySelector<HTMLAnchorElement>('a[data-action="download"]') : null; if (link) link.click(); else handled = false; break; }

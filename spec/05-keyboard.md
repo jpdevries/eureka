@@ -130,6 +130,30 @@ around it.
 - **KEY-B5** Opening a dialog moves focus into it; closing it returns
   focus to the control that opened it (native `<dialog>` behaviour).
   Escape closes the topmost dialog.
+- **KEY-B5a Escape belongs to the innermost layer** (a host dialog
+  around the browser). Escape acts on the first of these that applies
+  and on nothing else: the topmost dialog of the instance closes
+  (KEY-B5); the row menu closes (KEY-B9); the filter, while it has focus
+  and holds text, is cleared, by the element and so in every engine
+  (only some browsers clear a search field themselves), with focus
+  staying in it and the new count announced; the checked items are
+  unchecked (KEY-14: with the filter empty and focus outside a text
+  field). When the instance uses the key it MUST stop the key's
+  propagation, and cancel it unless closing is the browser's own doing
+  (a native dialog). When none of the four applies the instance MUST
+  leave the key alone, neither cancelled nor stopped. A host that shows
+  the browser in a dialog of its own therefore closes on an Escape
+  nothing inside used and stays open on one something did: a native `<dialog>` because the
+  browser closes only the topmost and does not close on a cancelled
+  key, a scripted one because the key never bubbles to it. Before
+  3.0.0-alpha.25 the instance cancelled every Escape on a row, so a
+  native host dialog could not be closed from the listing, and let
+  Escape in its own dialogs bubble, so a scripted one closed with them.
+  A host dialog that hears keys before the instance can (a listener in
+  the capture phase on the document, as some dialog libraries use)
+  calls `dismiss()` (07 STATE-52b) from its own Escape handler and
+  stays open when that returns true. The instance does not listen on
+  the window to get there first: KEY-A2 stands.
 - **KEY-B6a** Go to folder (KEY-07a, `Alt+Shift+G`; 02 HTML-11a)
   moves focus to the "Go to folder" input and selects its text. Finder's
   Shift+Command+G is Find Previous in every browser and Control+Shift+G
@@ -163,11 +187,30 @@ around it.
   download handling applies (the `download` attribute, HTML-68).
 - **KEY-B11** Play/Pause (KEY-31, `Alt+P`) toggles playback of the
   focused animated item (02 HTML-66b); it does nothing on a still item.
-- **KEY-B10** Expand (KEY-21) opens the item in the row's named browsing
-  context, the same name the Expand link targets (02 HTML-68), so the
-  keyboard and the link share one tab per item.
+- **KEY-B10** Expand (KEY-21, `Alt+Space`) opens the Quick Preview of
+  the focused item (02 HTML-97). In single mode Space alone does the
+  same (KEY-21a), as in a file manager's quick look; in multiple mode
+  Space stays the checkbox (KEY-24), which is what Space is on a
+  checkbox everywhere. With `quickPreview` off (01) KEY-21a is not
+  bound, Space in single mode selects the item as before, and KEY-21
+  opens the item in the row's named browsing context, the same name the
+  Expand link targets (02 HTML-68), so the keyboard and the link share
+  one tab per item. On Windows `Alt+Space` is also the window's system
+  menu; whether the page hears it first is untested, and a host there
+  can rebind `expandItem` (KEY-A1).
+- **KEY-B12 Keys and the Quick Preview.** Focus starts on Close, so
+  Space or Enter closes the preview at once: Space on a row and Space
+  again is open and shut. Escape closes it (KEY-B5). A held key acts
+  once: the key repeats of Space and Enter do not shut a preview they
+  opened, and on a row or on the Expand link they do nothing, so a held
+  key neither reopens a preview it shut nor chooses or ticks again and
+  again. The Space that opened the preview is released on Close, which
+  MUST NOT take that for a press. Space on the Expand link activates
+  it, as on a button, since it opens a dialog. Keys inside the body
+  belong to the body: a video's own keys, the scroller's, a host
+  element's.
 - **KEY-B7** Double-click or double-tap on a media cell chooses the item;
-  Enter on the focused row selects and chooses it; on a folder row (02 HTML-62) Enter opens the folder instead, since a folder is never chosen. In single mode Space (KEY-24) selects the focused row without choosing it, so a keyboard user can mark an item, keep arrowing, and commit with Choose; in multiple mode Space toggles the checkbox. The grid is one tab stop in every mode (02 HTML-63): Tab enters it at the remembered row, arrows move inside, and the only further stop belonging to an item is its toolbar (table, list) or its tile menu button (thumb, grid, masonry; 02 HTML-71a). There MUST be no action that
+  Enter on the focused row selects and chooses it; on a folder row (02 HTML-62) Enter opens the folder instead, since a folder is never chosen. In single mode Space (KEY-21a) opens the Quick Preview of the focused row, which selects it without choosing it, so a keyboard user can still mark an item, keep arrowing, and commit with Choose (with `quickPreview` off, Space selects and a second Space unselects, KEY-24); in multiple mode Space toggles the checkbox. The grid is one tab stop in every mode (02 HTML-63): Tab enters it at the remembered row, arrows move inside, and the only further stop belonging to an item is its toolbar (table, list) or its tile menu button (thumb, grid, masonry; 02 HTML-71a). There MUST be no action that
   is available only by double-click.
 
 ## 3. Visible focus

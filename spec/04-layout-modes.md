@@ -28,6 +28,16 @@ Wide (`≥ 40em`):
 
 - **LAY-10** Root is a column flexbox. Order: notifications, browse
   content (flex 1), path bar, choose bar. Padding `.5rem`.
+- **LAY-10a** The mount element (`.eureka-root`) is a column flexbox
+  whenever the instance or its custom element is its child, at every
+  width, and the stylesheet sets that itself. A host bounds the root's
+  block size (a height, a flex item with `min-block-size: 0`, the
+  `eureka-root--fill` class) and need not lay it out: the instance then
+  shrinks to the root and the listing body scrolls (LAY-12). The rule
+  cannot live inside the container query of LAY-01, because a query
+  never styles its own container; before 3.0.0-alpha.25 it did, never
+  applied, and every host had to repeat `display: flex` on the root or
+  be left with a listing as tall as its rows inside a root that was not.
 - **LAY-11** Browse content is a row flexbox: source panel fixed
   `14rem` wide (`flex: 0 0 14rem`, margin-inline-end `.5rem`), stage
   `flex: 1 1 100%` as a column: stage header (auto height), toolbar, table
@@ -37,6 +47,15 @@ Wide (`≥ 40em`):
   `overflow-y: auto`, `flex: 1 1 0`. The header therefore stays visible
   while rows scroll. v2 added `padding-right: 16px` to the header when
   the body scrolled; v3 uses `scrollbar-gutter: stable` on both.
+- **LAY-12a** The listing body MUST NOT set `overscroll-behavior`. It
+  is a scroll container whether or not it has anything to scroll (a
+  short listing; a root that grows with its content, where the page
+  scrolls), and a scroll container that contains its overscroll keeps
+  the wheel and the swipe even then, so the pointer over the listing
+  could not scroll the page or a host's bounded root. Scrolling past the
+  listing's end therefore chains to whatever scrolls next, as it does
+  for any scrolling box; a host that wants its page held still behind a
+  modal does that on the modal.
 - **LAY-13** The source panel is a column flexbox: source selector, tree
   (flex 1, scrolls), drop area (square-ish, grows), tree bar (icon row).
 
@@ -168,6 +187,22 @@ column), `media`, `name`, `actions`, `dimensions`, `file-size`,
   the guessed height, and depended on `round()` arithmetic that engines
   rejected. v2's Masonry.js (shortest-column placement) did not guarantee
   order either.
+- **LAY-34a** In masonry the table is the scroll container and holds
+  the width of its wrapper; the listing body takes the height of its
+  content (`flex: none; overflow: visible`). Two reasons, one for each
+  frame. In the wide frame the body is otherwise a scroll container with
+  a definite height (LAY-12), and a multi-column box with a definite
+  height fills it and then adds columns in the inline direction: 200
+  items ran ten frames wide and could be reached only by scrolling
+  sideways. Below the breakpoint the table is `display: table` and as
+  wide as its content asks, so one tile with a wide minimum (a host
+  card, 02 HTML-66i) doubled across two columns pushed the listing off
+  the screen; `inline-size: 100%` with `table-layout: fixed` keeps the
+  table to its wrapper, and a tile that is too wide overflows its own
+  column, not the page. The rules apply to both tiers, so the scroll
+  container does not depend on which the engine takes. Nothing may
+  assume the body is what scrolls: paging keys and scroll anchoring look
+  up the nearest scroll container from a row (05 KEY-B1b).
 - **LAY-40** Focused rows, the actions toolbar and the search input
   show a 1px outline in `--active`. `tr:target` outlines the media with
   `#32AB9A` 3px (used by in-page links to an item).

@@ -209,6 +209,33 @@ Everything below holds for every driver.
   an upload with a file outside it with 415 before storing any of that
   request, matching by extension, by the declared type, or by the type
   the extension is known for.
+- **MS-09b A page on another origin.** The handler's `allowOrigin`
+  (the CLI's `--allow-origin`) lists the origins whose pages may read
+  the server from elsewhere, or `*` for any. With it set, every response
+  the handler writes carries the CORS headers, not only the API's JSON:
+  the file bytes (ranges included), text thumbnails, rendered previews,
+  bundled assets and errors, because a host page fetches a chosen file
+  to copy it and draws thumbnails into a canvas. A listed origin is
+  echoed in `Access-Control-Allow-Origin` with `Vary: Origin`, also on
+  answers to origins not listed, so a shared cache never hands one
+  origin's answer to another; `*` is sent as itself.
+  `Access-Control-Expose-Headers` names `Accept-Ranges`,
+  `Content-Length`, `Content-Range` and `ETag`. A preflight to one of
+  the handler's own routes is answered 204 with the API's methods, the
+  headers it asked for and a ten-minute `Access-Control-Max-Age`.
+  Unset, no CORS header is sent. The option adds no sign-in: it says
+  which pages a browser lets read the answers, not who may ask, and a
+  listed origin may also write wherever the source allows writing
+  (MS-09).
+- **MS-09c Public URL.** The handler's `publicUrl` (the CLI's
+  `--public-url`) is how browsers reach the server: an http(s) URL,
+  with a path when a proxy adds one. With it set, every root-relative
+  URL in a listing (`absoluteURL`, `absolutePreviewURL`, each rendition's
+  `url`, each track's `src`) is answered absolute under it, so a page on
+  another origin does not resolve them against itself. URLs that already
+  name a host (a CDN, MS-24) are left alone, the thumbnail version of
+  MS-04d stays on, and the server-rendered page keeps its relative URLs.
+  Anything else as `publicUrl` is refused when the handler is made.
 - **MS-08** Backend failures surface as errors with an HTTP `status`
   (400s for the client's mistakes, 502 for a provider that misbehaved,
   403 for refused credentials) and a message that does not include the
@@ -629,6 +656,81 @@ minutes per IP, answered 429).
   it needs without parsing the path. As with YouTube (MS-59) the fields
   travel through the API, the worker and `eureka-choose` unchanged.
   Nothing in the row reads them.
+
+### 4.3.1 AT Protocol index (`createAtprotoIndexSource`)
+
+One collection across many repositories as a read-only source: every
+recipe, every post of a lexicon, whoever published it, with the newest
+first. The protocol has no network-wide listing (a PDS lists its own
+repositories and a relay streams events), so somebody has to have been
+listening; the host names that index and the driver shapes what it
+yields as folders. It is a separate driver from §4.3 because nothing
+but the entries is shared: there is no repository to describe, no PDS
+to ask and no blob to serve.
+
+- **MS-94 Model.** `createAtprotoIndexSource({ collection, index })`
+  takes one NSID and an index. The root lists `recent`, the newest
+  `recent` records (default 200) of every repository, and one folder per
+  repository, named by its handle when the index gives one and by its
+  DID otherwise (also when another repository already holds that
+  handle); `recent: 0` leaves the first out. In a repository's folder a
+  record is `{rkey}.json`, as in §4.3. In `recent` it is
+  `{rkey}.{repository}.json`, because two repositories may hold the same
+  key (`self`) and a listing's filenames are unique; the same record
+  therefore has two paths, and a host that stores a choice stores its
+  `at://` URI (MS-97). The tree is those folders with `children: []`;
+  nothing nests. One source lists one collection: a host that wants two
+  lexicons mounts two sources. Every capability is `false` (MS-09).
+- **MS-95 The index.** `index` is a function, asked
+  `{ collection, limit, cursor }` and answering
+  `{ records, cursor }`, or the URL of an endpoint asked
+  `GET {url}?collection=&limit=&cursor=` (parameters added to any the
+  URL already has) with the same body. The body is the output of
+  `com.atproto.repo.listRecords`, which is the protocol's own shape for
+  "records of a collection": each row has `uri`, `cid` and `value`. A row
+  MAY add what an index knows and a repository does not say: `handle`,
+  `createdAt` or `indexedAt` (ISO 8601 or milliseconds), and `did` when
+  the URI's authority is a handle. An index that answers in another
+  shape is adapted with a function. The driver reads the index as data
+  it does not trust for shape: a row is kept only when its URI is
+  `at://{did}/{collection}/{rkey}` for the configured collection, the
+  DID, the key and the content id are well formed and `value` is an
+  object; a `handle` that is not a handle is ignored; anything else is
+  dropped silently, as is a record already seen (pages may overlap). The
+  entry's URI is rebuilt from the DID. What the index vouches for, the
+  driver does not check: that the record exists, that the handle belongs
+  to the DID. A host that names an index trusts it for both.
+- **MS-96 Paging and cache.** The index is read newest first, `pageSize`
+  rows a request (default 100), following the cursor up to `maxRecords`
+  (default 5 000), and stops at a page with no cursor or no rows or a
+  cursor it has seen before. An index can take seconds a page, so the
+  first read publishes twice: `recent` answers as soon as `recent`
+  records are in, while the root, the tree and the repositories' folders
+  wait for the whole read; a host that opens on `recent` (01 CON-11a)
+  shows its first listing after the first pages. The whole read is
+  reused for `cacheTtl` (default five minutes); after that it is served
+  as it is while it is read again, so only the first read makes anyone
+  wait, and a read that fails leaves the last one in place. A failed
+  first read is 502, 503 when the index answered 429, and the message
+  never carries the index's own words (MS-08).
+- **MS-97 Entries, and what is deliberately absent.** A record's entry
+  is the one of MS-91: `title`, `card` (the NSID), the JSON as bytes and
+  as a text thumbnail versioned by content id, times from the index's
+  `createdAt`, then `indexedAt`, then the record's `createdAt`, then a
+  TID key. Its `atproto` object carries `did`, `cid`, `uri`,
+  `collection` and `rkey` as in MS-93, plus `handle` when the index gave
+  one and `blobs`, the blob references the record makes (`cid`,
+  `mimeType`, `size`, and `alt` and `aspectRatio` where the parent
+  object has them), as data. A repository's folder entry carries
+  `atproto.did` and `handle`. The driver fetches nothing but the index:
+  it resolves no DID, asks no PDS and serves no blob, and a record the
+  index did not yield does not open. In §4.3 the host names the one
+  repository the server talks to; here the DIDs come from whoever
+  published a record, and resolving one (`did:web` above all) or
+  fetching a blob from the PDS its document names would have the server
+  request an address a stranger chose. A host that wants a record's
+  picture builds it from `blobs` against a service it trusts, or draws
+  it in a card (01 CON-12b).
 
 ## 5. WebDAV (`createWebDavSource`)
 

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Alt text suggestions in the real element (01 CON-12c, 02 HTML-68b/HTML-93, 07 STATE-50c), with a mock backend.
+// Alt text suggestions in the real element (01 CON-12d, 02 HTML-68b/HTML-93, 07 STATE-50d), with a mock backend.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AltAvailability, AltTextBackend, PartialConfig } from '@markuptips/eureka-core';
 import { define, type EurekaBrowser } from '../src/index.js';
@@ -192,7 +192,7 @@ describe('alt text suggestions', () => {
     expect(el.querySelector('[data-announcer]')!.textContent).toBe('Marked sea-stack.jpg as decorative');
   });
 
-  it('hands a host card the entry with its new alt text, and keeps the card out of the dialog (07 STATE-50b, STATE-50c)', async () => {
+  it('hands a host card the entry with its new alt text, and keeps the card out of the dialog (07 STATE-50b, STATE-50d)', async () => {
     if (!customElements.get('alt-test-card')) customElements.define('alt-test-card', class extends HTMLElement { entry?: { alt?: string }; });
     const { backend } = mockBackend({ answer: 'Boats moored in a harbour.' });
     const el = mount({ altText: { backend }, cards: { 'demo.photo': 'alt-test-card' }, callbacks: { altAccept: async () => {} } });

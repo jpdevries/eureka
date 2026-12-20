@@ -20,7 +20,7 @@
 </main>
 <script type="module">
   const el = document.querySelector('eureka-browser');
-  // Alt text suggestions (spec 01 CON-12c): on-device in desktop Chrome with the Prompt API; hidden elsewhere.
+  // Alt text suggestions (spec 01 CON-12d): on-device in desktop Chrome with the Prompt API; hidden elsewhere.
   // The demo's media source cannot store alt text, so accepted text lives in this page until it reloads.
   el.config = {
     altText: true,
@@ -65,6 +65,32 @@
     flip() { for (const face of this.shadowRoot.querySelectorAll('.face')) face.hidden = !face.hidden; }
   });
   el.cards = { 'app.bsky.feed.post': 'bsky-post-card' };
+
+  // A host-defined preview (spec 01 CON-12c, 02 HTML-97b): the body of the Quick Preview that Expand opens (Space on a
+  // row in single mode, Alt+Space in both) for the same records, in every mode, table and list included. Eureka draws
+  // the dialog, its title and its buttons and hands this element the entry. Unlike a card it may hold a link: it sits
+  // in a modal, not in the grid.
+  customElements.define('bsky-post-preview', class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).innerHTML = `<style>
+        :host { display: block; max-inline-size: 40rem; margin-inline: auto; }
+        .text { margin: 0; font-size: 1.375rem; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+        .meta { margin: 1rem 0 0; opacity: 0.8; overflow-wrap: anywhere; }
+        a { color: inherit; }
+      </style>
+      <p class="text"></p><p class="meta"><time></time> · <a target="_blank" rel="noopener noreferrer">Open on Bluesky</a></p><p class="meta uri"></p>`;
+    }
+    set entry(entry) {
+      const root = this.shadowRoot, when = new Date(entry.editedOn), at = entry.atproto ?? {};
+      root.querySelector('.text').textContent = entry.title ?? entry.filename; // textContent: a record is written by anyone
+      root.querySelector('time').dateTime = when.toISOString();
+      root.querySelector('time').textContent = when.toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' });
+      root.querySelector('a').href = `https://bsky.app/profile/${encodeURIComponent(at.did ?? '')}/post/${encodeURIComponent(at.rkey ?? '')}`;
+      root.querySelector('.uri').textContent = at.uri ?? '';
+    }
+  });
+  el.previews = { 'app.bsky.feed.post': 'bsky-post-preview' };
   el.actions = [{ id: 'turn-over', label: 'Turn over', keys: ['Alt+Shift+O'], appliesTo: (entry) => entry.card === 'app.bsky.feed.post', run: (entries) => { for (const e of entries) el.cardFor(e.path)?.flip(); } }];
 </script>
 <script type="module" src="/assets/js/eureka-browser.js"></script>

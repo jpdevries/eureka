@@ -1,4 +1,4 @@
-// Alt text suggestions in the element (01 CON-12c, 02 HTML-68b/HTML-93, 07 STATE-50c). This part ships in the element
+// Alt text suggestions in the element (01 CON-12d, 02 HTML-68b/HTML-93, 07 STATE-50d). This part ships in the element
 // bundle and stays small: it loads eureka-alt.js (10 PERF-29) when the browser is idle, keeps the view the renderer
 // reads, and reports to the host. Drafts are only ever suggestions: nothing is saved until a person presses Save.
 import type { AltAvailability, AltErrorDetail, AltErrorKind, AltStatusDetail, AltSuggestionDetail, AltTextOptions, Config, FileEntry, SourceId } from '@markuptips/eureka-core';
@@ -147,7 +147,7 @@ export class AltSuggestions {
   /** Feedback for the dialog's status line; cleared by the next draft or when the dialog closes. */
   notify(text: string): void { this.#notice = text; this.#host.render(); }
 
-  /** Save is in flight (07 STATE-50c): the dialog's buttons wait; a failure shows as an alert and keeps the text. */
+  /** Save is in flight (07 STATE-50d): the dialog's buttons wait; a failure shows as an alert and keeps the text. */
   setSaving(on: boolean, error: string | null = null): void { this.#saving = on; this.#error = error; this.#host.render(); }
   /** The draft became the item's alt text; it is not a suggestion any more. */
   accepted(path: string): void { this.#drafts.delete(path); }

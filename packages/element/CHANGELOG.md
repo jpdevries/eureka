@@ -1,5 +1,130 @@
 # @markuptips/eureka
 
+## 3.0.0-alpha.28
+
+### Minor Changes
+
+- [#242](https://github.com/markuptips/eureka/pull/242) [`d181e80`](https://github.com/markuptips/eureka/commit/d181e809edbe4de0095da47f2396021f3522a9f1) Thanks [@jpdevries](https://github.com/jpdevries)! - Quick Preview (02 HTML-97): Expand opens a modal over the listing with the item large, in place of a browser tab.
+
+  Through alpha.27 Expand opened the file in a tab, which for a record (a recipe, a post) shows JSON. Now, at Level 1+,
+  a plain activation of Expand opens a native modal `<dialog>` named by the item. Eureka draws the dialog: the title,
+  Close, Choose (single mode), Play or Pause for an animated item, "Open in a new tab" and Download. The body is:
+
+  - the host's element, for an entry whose `card` is in the new `previews` map (01 CON-12c): `previews: {
+"exchange.recipe.recipe": "recipe-preview" }` in the configuration, or the element's `previews` property (React:
+    the `previews` prop). It works in every mode, table and list included, is handed `entry` as a card is, and unlike a
+    card may hold links and buttons. Eureka's own view is its fallback until the tag is defined;
+  - Eureka's own view otherwise (HTML-97a): the picture from the file itself, the video or audio with controls, or the
+    source's preview picture, and below it the details the table's columns show.
+
+  Keys (05 KEY-B10, KEY-B12): Space on a row opens the preview in single mode, where it used to select without
+  choosing; opening the preview selects the item, so marking one and committing with Choose still works. Multiple mode
+  keeps Space for the checkbox. Alt+Space opens the preview in both modes. Focus starts on Close, so Space again shuts
+  it; Escape and a press on the backdrop do too, and focus returns to the item's row, looked up by path. A held key
+  acts once: key repeats of Space and Enter are ignored on rows and in the preview.
+
+  For hosts: `eureka-expand` (07 STATE-50c), a cancelable event with `detail { source, entries }`, fires before a
+  preview opens; cancel it to show a dialog of your own and hand focus back with the new `focusItem(path)` method
+  (STATE-52c). `dismiss()` closes the preview first. The Expand control stays a link, now with `data-action="expand"`
+  in the contract, `data-path` and `aria-haspopup="dialog"`: a click with a modifier key still opens the tab.
+  `quickPreview: false` (attribute `no-quick-preview`, React `noQuickPreview`) gives the earlier behaviour back,
+  Space included. Level 0 is unchanged.
+
+  Changed in passing: the shortcuts dialog shows one row per action with the chords live in the current choose mode,
+  and `shortcut.expandItem` now reads "Preview the item" (`shortcut.expandItem.tab` keeps the old text for
+  `quickPreview: false`). Catalogues in other languages need both strings and `openInNewTab`.
+
+  Not done here, and written into the spec as proposed (HTML-97c): text files shown as text, Previous and Next inside
+  the preview, and a checkbox there in multiple mode. Not tested: a screen reader, and Alt+Space on Windows, where it
+  is also the window's system menu.
+
+### Patch Changes
+
+- Updated dependencies [[`d181e80`](https://github.com/markuptips/eureka/commit/d181e809edbe4de0095da47f2396021f3522a9f1), [`d181e80`](https://github.com/markuptips/eureka/commit/d181e809edbe4de0095da47f2396021f3522a9f1)]:
+  - @markuptips/eureka-core@3.0.0-alpha.28
+  - @markuptips/eureka-html@3.0.0-alpha.28
+  - @markuptips/eureka-css@3.0.0-alpha.28
+
+## 3.0.0-alpha.27
+
+### Patch Changes
+
+- Updated dependencies [[`743f589`](https://github.com/markuptips/eureka/commit/743f58924655644b0082d509c24b6c8de91e2caf)]:
+  - @markuptips/eureka-css@3.0.0-alpha.27
+  - @markuptips/eureka-core@3.0.0-alpha.27
+  - @markuptips/eureka-html@3.0.0-alpha.27
+
+## 3.0.0-alpha.26
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.26
+  - @markuptips/eureka-html@3.0.0-alpha.26
+  - @markuptips/eureka-css@3.0.0-alpha.26
+
+## 3.0.0-alpha.25
+
+### Minor Changes
+
+- [#236](https://github.com/markuptips/eureka/pull/236) [`422521a`](https://github.com/markuptips/eureka/commit/422521a80178e5c4fe0f3fb3c97aefe30130bae8) Thanks [@jpdevries](https://github.com/jpdevries)! - Three fixes for a host that shows the browser in its own dialog, from another origin.
+
+  **Server: `allowOrigin` and `publicUrl`** (11 MS-09b, MS-09c; `--allow-origin` and `--public-url` on the CLI).
+  `allowOrigin` lists the origins whose pages may read the server (or `*`) and puts the CORS headers on every response,
+  the file bytes, thumbnails and previews included, and answers preflights. `publicUrl` is how browsers reach the server:
+  root-relative URLs in listings are answered absolute under it. Neither is on unless set.
+
+  **Stylesheet: the root lays itself out** (04 LAY-10a, LAY-12a). The rule that makes `.eureka-root` a column sat inside
+  the container query the root itself is the container of, so it never applied and every host had to repeat
+  `display: flex; flex-direction: column` or get a listing that did not scroll. It now applies at every width: bound the
+  root's block size and the listing scrolls inside it. The listing body no longer sets `overscroll-behavior: contain`,
+  which kept the wheel from the page or the root whenever the listing itself had nothing to scroll; scrolling past the
+  listing's end now chains to whatever scrolls next. The default document of `@markuptips/eureka-html` drops its own copy
+  of the root's `display: flex`.
+
+  **Element: Escape belongs to the innermost layer** (05 KEY-B5a, 07 STATE-52b). Escape inside one of the browser's own
+  dialogs no longer bubbles to a host dialog; Escape in the filter clears its text in every browser; and an Escape with
+  nothing to dismiss (no dialog, no menu, an empty filter, nothing checked) is no longer cancelled, so a native
+  `<dialog>` around the browser can be closed from the listing. New `dismiss()` does what Escape would do and returns
+  whether anything was dismissed, for dialog libraries that hear the key before the element can.
+
+### Patch Changes
+
+- Updated dependencies [[`422521a`](https://github.com/markuptips/eureka/commit/422521a80178e5c4fe0f3fb3c97aefe30130bae8)]:
+  - @markuptips/eureka-core@3.0.0-alpha.25
+  - @markuptips/eureka-html@3.0.0-alpha.25
+  - @markuptips/eureka-css@3.0.0-alpha.25
+
+## 3.0.0-alpha.24
+
+### Minor Changes
+
+- [#234](https://github.com/markuptips/eureka/pull/234) [`6fccd62`](https://github.com/markuptips/eureka/commit/6fccd62a81be963b43ed1b77c19a697aaef6c8b1) Thanks [@jpdevries](https://github.com/jpdevries)! - Host-defined cards (01 CON-12b, 02 HTML-66i): draw an entry with an element of your own in place of its picture.
+
+  The source says what kind of thing an entry is with a name, `card` (11 MS-04f): data, never markup. The host maps
+  names to custom elements it defines, `cards: { "exchange.recipe.recipe": "recipe-card" }`, in the configuration (it
+  is JSON) or as the element's `cards` property (React: the `cards` prop). In thumb, grid and masonry modes, at Level
+  1+, the tile then holds `<recipe-card class="eureka__card" data-card data-path>` around the picture it would have
+  shown. The picture is the fallback until the tag is defined; after that the element's children are the host's and a
+  redraw leaves them alone. The element is handed the entry as its `entry` property once the tag is defined, and again
+  when a refresh brings a different object (07 STATE-50b). The card has the picture's box (the entry's proportions,
+  4 / 5 when unknown) and is a size container, so nothing moves when it upgrades.
+
+  The row is unchanged: its description, focus, choosing and keys are those of any row, and a card adds no tab stop.
+  What a card can do is a host action, which reaches it with the new `cardFor(path)` method (07 STATE-52a). Table and
+  list keep the picture, as does Level 0.
+
+  The AT Protocol source sets `card` to the record's collection NSID, so a host draws a lexicon by naming it.
+  `normalizeCards`, `cardTagFor` and `CARD_MODES` are exported from the core. The demo's client-only page draws Bluesky
+  posts as cards that turn over.
+
+### Patch Changes
+
+- Updated dependencies [[`6fccd62`](https://github.com/markuptips/eureka/commit/6fccd62a81be963b43ed1b77c19a697aaef6c8b1)]:
+  - @markuptips/eureka-core@3.0.0-alpha.24
+  - @markuptips/eureka-html@3.0.0-alpha.24
+  - @markuptips/eureka-css@3.0.0-alpha.24
+
 ## 3.0.0-alpha.23
 
 ### Minor Changes

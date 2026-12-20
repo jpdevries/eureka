@@ -251,3 +251,83 @@ describe('host-defined cards (01 CON-12b, 02 HTML-66i, 07 STATE-50b, STATE-52a)'
     warn.mockRestore();
   });
 });
+
+describe('Escape belongs to the innermost layer (05 KEY-B5a)', () => {
+  /** A host "dialog" that closes on any Escape it hears while bubbling, as most hand-written modals do. */
+  const host = () => {
+    const heard: KeyboardEvent[] = [];
+    const wrap = document.createElement('div');
+    wrap.addEventListener('keydown', (e) => { if (e.key === 'Escape') heard.push(e); });
+    return { heard, wrap };
+  };
+  const escape = (target: Element) => { const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); target.dispatchEvent(e); return e; };
+  const ready = async (h: ReturnType<typeof host>) => {
+    const el = mount((e) => { h.wrap.append(e); return h.wrap; });
+    await until(() => el.querySelectorAll('tr[data-path]').length === 2);
+    return el;
+  };
+
+  it('leaves an Escape nothing inside uses to the host: not cancelled, not stopped', async () => {
+    const h = host(); const el = await ready(h);
+    const row = el.querySelector<HTMLElement>('tr[data-path="a.svg"]')!;
+    row.focus();
+    const e = escape(row);
+    expect(e.defaultPrevented).toBe(false);
+    expect(h.heard).toHaveLength(1);
+    expect(el.dismiss()).toBe(false);
+  });
+
+  it('keeps an Escape that clears the checked items', async () => {
+    const h = host(); const el = await ready(h);
+    el.store!.dispatch({ type: 'view/setChooseMode', mode: 'multiple' });
+    el.store!.dispatch({ type: 'selection/toggle', path: 'a.svg', checked: true });
+    const row = el.querySelector<HTMLElement>('tr[data-path="a.svg"]')!;
+    row.focus();
+    const e = escape(row);
+    expect(e.defaultPrevented).toBe(true);
+    expect(h.heard).toHaveLength(0);
+    expect(el.state!.selection.checked).toEqual([]);
+    escape(row); // nothing left to clear: the next one is the host's
+    expect(h.heard).toHaveLength(1);
+    el.store!.dispatch({ type: 'selection/toggle', path: 'a.svg', checked: true });
+    expect(el.dismiss()).toBe(true); // the same step for a host that hears the key first
+    expect(el.state!.selection.checked).toEqual([]);
+    expect(el.dismiss()).toBe(false);
+  });
+
+  it('clears the filter on Escape while it has focus and holds text, then lets go', async () => {
+    const h = host(); const el = await ready(h);
+    const type = (text: string) => { const f = el.querySelector<HTMLInputElement>('input[name="eureka__filter"]')!; f.focus(); f.value = text; f.dispatchEvent(new Event('input', { bubbles: true })); return f; };
+    type('notes');
+    await until(() => el.querySelectorAll('tr[data-path]').length === 1);
+    const e = escape(el.querySelector('input[name="eureka__filter"]')!);
+    expect(e.defaultPrevented).toBe(true);
+    expect(h.heard).toHaveLength(0);
+    expect(el.state!.view.filter).toBe('');
+    await until(() => el.querySelectorAll('tr[data-path]').length === 2);
+    expect(el.querySelector<HTMLInputElement>('input[name="eureka__filter"]')!.value).toBe('');
+    escape(el.querySelector('input[name="eureka__filter"]')!); // empty now
+    expect(h.heard).toHaveLength(1);
+    type('a.');
+    expect(el.dismiss()).toBe(true);
+    expect(el.state!.view.filter).toBe('');
+  });
+
+  it('keeps Escape inside its own dialog from the host, and dismiss() closes that dialog first', async () => {
+    const h = host(); const el = await ready(h);
+    el.store!.dispatch({ type: 'view/setChooseMode', mode: 'multiple' });
+    el.store!.dispatch({ type: 'selection/toggle', path: 'a.svg', checked: true });
+    const row = el.querySelector<HTMLElement>('tr[data-path="notes.txt"]')!;
+    row.focus();
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true }));
+    await until(() => !!el.querySelector('dialog.eureka__modal[open]'));
+    const e = escape(el.querySelector('dialog.eureka__modal input')!);
+    expect(h.heard).toHaveLength(0);
+    expect(e.defaultPrevented).toBe(false); // closing stays the browser's own doing
+    expect(el.dismiss()).toBe(true);
+    await until(() => !el.querySelector('dialog.eureka__modal[open]') && el.state!.dialog === null);
+    expect(el.state!.selection.checked).toEqual(['a.svg']); // one layer per call
+    expect(el.dismiss()).toBe(true);
+    expect(el.state!.selection.checked).toEqual([]);
+  });
+});

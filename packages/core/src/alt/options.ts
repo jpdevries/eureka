@@ -1,4 +1,4 @@
-// The `altText` option (01 CON-12c): validated like host actions (CON-12a), bad parts dropped with a warning, never thrown.
+// The `altText` option (01 CON-12d): validated like host actions (CON-12a), bad parts dropped with a warning, never thrown.
 import { extname } from '../paths.js';
 import { mediaKind } from '../format.js';
 import type { FileEntry } from '../types.js';

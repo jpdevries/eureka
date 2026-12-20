@@ -39,3 +39,16 @@ build step is involved. This is how v2 worked and it is kept unchanged.
 - **THEME-08** A documented v2 token MUST keep its name and meaning for
   the life of spec 3.x. Undocumented v2 tokens (marked in the registry)
   are now documented and equally stable.
+- **THEME-09** Host resets. Where the layout depends on a property, the
+  stylesheet declares it and does not lean on the user-agent default,
+  because a host's reset may have changed that default and a property
+  the stylesheet never names is lost to any rule, in any layer. An icon
+  (`svg.icon`) is `display: inline-block`: resets commonly make every
+  `svg` a block (Tailwind's preflight does), which put a sort arrow on
+  its own line under its label. Declaring a property is not winning it:
+  layers are ordered by first appearance, so a reset in a layer that
+  comes after Eureka's still overrides it, as unlayered host CSS always
+  does (THEME-02). A host with a layered reset orders the layers so that
+  `eureka` follows the reset, for example
+  `@layer theme, base, eureka, components, utilities;` before either
+  stylesheet loads.

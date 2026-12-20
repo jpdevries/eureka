@@ -223,7 +223,7 @@ const data = {
       "v2": [
         "alt+z"
       ],
-      "notes": "Escape deselects only when no dialog is open and the filter is empty"
+      "notes": "Escape deselects only when no dialog is open and the filter is empty; with nothing checked the key is left to the host (KEY-B5a)"
     },
     {
       "id": "KEY-15",
@@ -256,7 +256,19 @@ const data = {
       "v2": [
         "alt+space"
       ],
-      "notes": "Space alone toggles the checkbox in multiple mode"
+      "notes": "Opens the Quick Preview (02 HTML-97); with quickPreview off, the item in the row's tab (KEY-B10)"
+    },
+    {
+      "id": "KEY-21a",
+      "action": "expandItem",
+      "scope": "row",
+      "keys": [
+        " "
+      ],
+      "v2": [],
+      "mode": "single",
+      "when": "single choice active and quickPreview on",
+      "notes": "Space previews in single mode; in multiple mode it stays the checkbox (KEY-24)"
     },
     {
       "id": "KEY-22",
@@ -311,7 +323,8 @@ const data = {
         " "
       ],
       "v2": [],
-      "when": "multiple choice active"
+      "when": "multiple choice active; in single mode with quickPreview off it selects the item",
+      "notes": "In single mode KEY-21a comes first"
     },
     {
       "id": "KEY-25",

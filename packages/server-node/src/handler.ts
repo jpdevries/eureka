@@ -51,6 +51,17 @@ export interface HandlerOptions {
   treeDepth?: number;
   /** Extra headers on API responses (CORS for a separate front end, for example). */
   responseHeaders?: Record<string, string>;
+  /**
+   * Origins whose pages may read this server from elsewhere: a list (or a comma-separated string), or `*` for any
+   * (11 MS-09b). Every response then carries the CORS headers, the file bytes included, and preflights are answered.
+   * Unset: no CORS headers, as before.
+   */
+  allowOrigin?: string | string[];
+  /**
+   * How browsers reach this server (`https://media.example.com`, with a path when a proxy adds one): root-relative
+   * URLs in API answers become absolute under it, so a page on another origin can load them (11 MS-09c).
+   */
+  publicUrl?: string;
   log?: (line: string) => void;
   /** Render previews for files no source can picture, through an adapter such as `createSharpThumbnailer()` (11 MS-70). Off unless set. */
   thumbnails?: ThumbnailOptions;
@@ -77,12 +88,40 @@ export function versionThumbnails<T>(body: T): T {
   }) as T;
 }
 
+/**
+ * Root-relative URLs of a list of entries made absolute under `base` (11 MS-09c): the file, its preview, its renditions
+ * and its text tracks. URLs that already name a host (a CDN, `publicBaseUrl`) are left alone, as is anything that is not a list of entries.
+ */
+export function absoluteUrls<T>(body: T, base: string): T {
+  if (!Array.isArray(body)) return body;
+  const abs = <U>(u: U): U | string => (typeof u === 'string' && u.startsWith('/') && !u.startsWith('//') ? base + u : u);
+  return body.map((e: unknown) => {
+    const entry = e as Partial<Entry> | null;
+    if (!entry || typeof entry !== 'object' || typeof entry.absoluteURL !== 'string') return e;
+    return {
+      ...entry, absoluteURL: abs(entry.absoluteURL),
+      ...(entry.absolutePreviewURL !== undefined ? { absolutePreviewURL: abs(entry.absolutePreviewURL) } : {}),
+      ...(Array.isArray(entry.renditions) ? { renditions: entry.renditions.map((r) => ({ ...r, url: abs(r.url) })) } : {}),
+      ...(Array.isArray(entry.tracks) ? { tracks: entry.tracks.map((t) => ({ ...t, src: abs(t.src) })) } : {})
+    };
+  }) as T;
+}
+
+/** The origins of `allowOrigin` as a set, trailing slashes dropped; null when the option is unset (11 MS-09b). */
+function allowedOrigins(input: string | string[] | undefined): Set<string> | null {
+  if (input === undefined) return null;
+  return new Set((Array.isArray(input) ? input : input.split(',')).map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean));
+}
+
 export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
   const basePath = '/' + (opts.basePath ?? '/').replace(/^\/+|\/+$/g, '');
   const apiRoot = (basePath === '/' ? '' : basePath) + '/' + (opts.mediaPath ?? 'media').replace(/^\/+|\/+$/g, '');
   const treeDepth = clampDepth(opts.treeDepth ?? DEFAULT_TREE_DEPTH);
   const maxUpload = opts.maxUploadBytes ?? 256 * 1024 * 1024;
   const log = opts.log ?? (() => {});
+  const origins = allowedOrigins(opts.allowOrigin);
+  const publicUrl = opts.publicUrl === undefined ? null : opts.publicUrl.trim().replace(/\/+$/, '');
+  if (publicUrl !== null && !/^https?:\/\/[^/]/i.test(publicUrl)) throw new TypeError(`publicUrl must be an http(s) URL, got ${JSON.stringify(opts.publicUrl)}`);
   const sources = opts.thumbnails ? opts.sources.map((s) => withThumbnails(s, { log, ...opts.thumbnails! })) : opts.sources; // 11 MS-70
   const bySourceId = (id: string) => sources.find((s) => String(s.id) === id);
   const sourceList = (): Source[] => sources.map((s) => ({ id: s.id, name: s.name, ...(s.capabilities ? { capabilities: s.capabilities } : {}), ...(s.accept?.length ? { accept: s.accept } : {}) }));
@@ -91,7 +130,7 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
   /** Every upload passes the source's `accept` list, or none is stored (415 names the first that does not). */
   const accepted = (source: MediaSource, files: Array<{ filename: string; contentType?: string }>) => { const bad = files.find((f) => !acceptsFile(source, f.filename, f.contentType)); if (bad) throw new PathError(`${bad.filename} is not a file type the ${source.name} source accepts (${source.accept!.join(', ')})`, 415); };
 
-  const json = (res: ServerResponse, body: unknown, status = 200) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...opts.responseHeaders }); res.end(JSON.stringify(versionThumbnails(body))); };
+  const json = (res: ServerResponse, body: unknown, status = 200) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...opts.responseHeaders }); res.end(JSON.stringify(publicUrl === null ? versionThumbnails(body) : absoluteUrls(versionThumbnails(body), publicUrl))); };
   const html = (res: ServerResponse, body: string, status = 200) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(body); };
   const fail = (res: ServerResponse, err: unknown) => {
     const e = err as { status?: number; message?: string };
@@ -224,6 +263,18 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
 
   return async function handle(req, res) {
     const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+    if (origins) { // a page on another origin (11 MS-09b): set before any route writes its head, so the bytes carry them too
+      const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+      if (origins.has('*')) res.setHeader('access-control-allow-origin', '*');
+      else { res.setHeader('vary', 'Origin'); if (origin && origins.has(origin)) res.setHeader('access-control-allow-origin', origin); }
+      res.setHeader('access-control-expose-headers', 'Accept-Ranges, Content-Length, Content-Range, ETag');
+      const ours = url.pathname === apiRoot || url.pathname.startsWith(apiRoot + '/') || sources.some((s) => url.pathname.startsWith(`/sources/${encodeURIComponent(s.name)}/`)) || !!opts.assetFiles?.[url.pathname];
+      if (ours && req.method === 'OPTIONS' && req.headers['access-control-request-method']) { // a preflight
+        const asked = req.headers['access-control-request-headers'];
+        res.writeHead(204, { 'access-control-allow-methods': 'GET, HEAD, PUT, POST, DELETE', 'access-control-allow-headers': typeof asked === 'string' && asked ? asked : 'Content-Type', 'access-control-max-age': '600' });
+        res.end(); return true;
+      }
+    }
     try {
       if (url.pathname === apiRoot || url.pathname.startsWith(apiRoot + '/')) { await api(req, res, url); return true; }
       // files of each source, at their urlPrefix

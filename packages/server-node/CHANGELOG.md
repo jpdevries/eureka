@@ -1,5 +1,118 @@
 # @markuptips/eureka-server
 
+## 3.0.0-alpha.28
+
+### Patch Changes
+
+- Updated dependencies [[`d181e80`](https://github.com/markuptips/eureka/commit/d181e809edbe4de0095da47f2396021f3522a9f1), [`d181e80`](https://github.com/markuptips/eureka/commit/d181e809edbe4de0095da47f2396021f3522a9f1)]:
+  - @markuptips/eureka-core@3.0.0-alpha.28
+  - @markuptips/eureka-html@3.0.0-alpha.28
+  - @markuptips/eureka-css@3.0.0-alpha.28
+  - @markuptips/eureka@3.0.0-alpha.28
+
+## 3.0.0-alpha.27
+
+### Patch Changes
+
+- Updated dependencies [[`743f589`](https://github.com/markuptips/eureka/commit/743f58924655644b0082d509c24b6c8de91e2caf)]:
+  - @markuptips/eureka-css@3.0.0-alpha.27
+  - @markuptips/eureka@3.0.0-alpha.27
+  - @markuptips/eureka-core@3.0.0-alpha.27
+  - @markuptips/eureka-html@3.0.0-alpha.27
+
+## 3.0.0-alpha.26
+
+### Minor Changes
+
+- [#238](https://github.com/markuptips/eureka/pull/238) [`2803580`](https://github.com/markuptips/eureka/commit/2803580e3eba0c4eae4a672d1504910229ac9871) Thanks [@jpdevries](https://github.com/jpdevries)! - `createAtprotoIndexSource`: one AT Protocol collection across many repositories, read-only (11 §4.3.1, MS-94..MS-97).
+
+  The protocol has no network-wide listing, so the host names an index: the URL of an endpoint that answers
+  `GET ?collection=&limit=&cursor=` with the body of `com.atproto.repo.listRecords` (`{ records: [{ uri, cid, value }],
+cursor }`; a row may add `handle`, `createdAt` or `indexedAt`, and `did`), or a function for any other shape. The
+  source lists `recent/`, the newest records of every repository (200 by default), and one folder per repository, named
+  by its handle when the index gives one and by its DID otherwise. Entries are those of the single-repository source
+  (`title`, `card`, the JSON as bytes and as a text thumbnail, the `atproto` object) plus `atproto.handle` and
+  `atproto.blobs`, the record's blob references as data.
+
+  The first read answers `recent/` as soon as enough records are in and the rest when the index is all read; after
+  `cacheTtl` the index is served stale while it is read again. The source fetches nothing but the index: it resolves no
+  DID and serves no blob, because those addresses come from whoever published a record.
+
+  On the CLI: `--atproto-index <url> --atproto-index-collection <nsid>`, with `--atproto-index-name` and
+  `--atproto-index-recent`.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka@3.0.0-alpha.26
+  - @markuptips/eureka-core@3.0.0-alpha.26
+  - @markuptips/eureka-html@3.0.0-alpha.26
+  - @markuptips/eureka-css@3.0.0-alpha.26
+
+## 3.0.0-alpha.25
+
+### Minor Changes
+
+- [#236](https://github.com/markuptips/eureka/pull/236) [`422521a`](https://github.com/markuptips/eureka/commit/422521a80178e5c4fe0f3fb3c97aefe30130bae8) Thanks [@jpdevries](https://github.com/jpdevries)! - Three fixes for a host that shows the browser in its own dialog, from another origin.
+
+  **Server: `allowOrigin` and `publicUrl`** (11 MS-09b, MS-09c; `--allow-origin` and `--public-url` on the CLI).
+  `allowOrigin` lists the origins whose pages may read the server (or `*`) and puts the CORS headers on every response,
+  the file bytes, thumbnails and previews included, and answers preflights. `publicUrl` is how browsers reach the server:
+  root-relative URLs in listings are answered absolute under it. Neither is on unless set.
+
+  **Stylesheet: the root lays itself out** (04 LAY-10a, LAY-12a). The rule that makes `.eureka-root` a column sat inside
+  the container query the root itself is the container of, so it never applied and every host had to repeat
+  `display: flex; flex-direction: column` or get a listing that did not scroll. It now applies at every width: bound the
+  root's block size and the listing scrolls inside it. The listing body no longer sets `overscroll-behavior: contain`,
+  which kept the wheel from the page or the root whenever the listing itself had nothing to scroll; scrolling past the
+  listing's end now chains to whatever scrolls next. The default document of `@markuptips/eureka-html` drops its own copy
+  of the root's `display: flex`.
+
+  **Element: Escape belongs to the innermost layer** (05 KEY-B5a, 07 STATE-52b). Escape inside one of the browser's own
+  dialogs no longer bubbles to a host dialog; Escape in the filter clears its text in every browser; and an Escape with
+  nothing to dismiss (no dialog, no menu, an empty filter, nothing checked) is no longer cancelled, so a native
+  `<dialog>` around the browser can be closed from the listing. New `dismiss()` does what Escape would do and returns
+  whether anything was dismissed, for dialog libraries that hear the key before the element can.
+
+### Patch Changes
+
+- Updated dependencies [[`422521a`](https://github.com/markuptips/eureka/commit/422521a80178e5c4fe0f3fb3c97aefe30130bae8)]:
+  - @markuptips/eureka-core@3.0.0-alpha.25
+  - @markuptips/eureka-html@3.0.0-alpha.25
+  - @markuptips/eureka-css@3.0.0-alpha.25
+  - @markuptips/eureka@3.0.0-alpha.25
+
+## 3.0.0-alpha.24
+
+### Minor Changes
+
+- [#234](https://github.com/markuptips/eureka/pull/234) [`6fccd62`](https://github.com/markuptips/eureka/commit/6fccd62a81be963b43ed1b77c19a697aaef6c8b1) Thanks [@jpdevries](https://github.com/jpdevries)! - Host-defined cards (01 CON-12b, 02 HTML-66i): draw an entry with an element of your own in place of its picture.
+
+  The source says what kind of thing an entry is with a name, `card` (11 MS-04f): data, never markup. The host maps
+  names to custom elements it defines, `cards: { "exchange.recipe.recipe": "recipe-card" }`, in the configuration (it
+  is JSON) or as the element's `cards` property (React: the `cards` prop). In thumb, grid and masonry modes, at Level
+  1+, the tile then holds `<recipe-card class="eureka__card" data-card data-path>` around the picture it would have
+  shown. The picture is the fallback until the tag is defined; after that the element's children are the host's and a
+  redraw leaves them alone. The element is handed the entry as its `entry` property once the tag is defined, and again
+  when a refresh brings a different object (07 STATE-50b). The card has the picture's box (the entry's proportions,
+  4 / 5 when unknown) and is a size container, so nothing moves when it upgrades.
+
+  The row is unchanged: its description, focus, choosing and keys are those of any row, and a card adds no tab stop.
+  What a card can do is a host action, which reaches it with the new `cardFor(path)` method (07 STATE-52a). Table and
+  list keep the picture, as does Level 0.
+
+  The AT Protocol source sets `card` to the record's collection NSID, so a host draws a lexicon by naming it.
+  `normalizeCards`, `cardTagFor` and `CARD_MODES` are exported from the core. The demo's client-only page draws Bluesky
+  posts as cards that turn over.
+
+### Patch Changes
+
+- Updated dependencies [[`6fccd62`](https://github.com/markuptips/eureka/commit/6fccd62a81be963b43ed1b77c19a697aaef6c8b1)]:
+  - @markuptips/eureka-core@3.0.0-alpha.24
+  - @markuptips/eureka-html@3.0.0-alpha.24
+  - @markuptips/eureka-css@3.0.0-alpha.24
+  - @markuptips/eureka@3.0.0-alpha.24
+
 ## 3.0.0-alpha.23
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 // Level 1: layout modes at wide and narrow widths (spec/04). Runs in the
 // "enhanced" (desktop) and "enhanced-narrow" (phone) projects.
-import { test, expect, openDirectory, rows, rowNamed, focusRow, setView, control, isVisuallyHidden, v3only } from '../helpers.mjs';
+import { test, expect, openDirectory, rows, rowNamed, focusRow, setView, control, isVisuallyHidden, v3only, spaceSelect } from '../helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await openDirectory(page, 'assets/img'); });
 
@@ -34,6 +34,40 @@ test('LAY-34 masonry packs items in columns without JavaScript', async ({ page }
   expect(Math.abs(boxes[0].height - boxes[1].height)).toBeGreaterThan(20);
   const fit = await rowNamed(page, 'tall-tree.png').locator('img').evaluate((img) => getComputedStyle(img).objectFit);
   expect(fit).not.toBe('cover');
+});
+
+// 04 LAY-34a: the masonry fallback is a multi-column box; with a fixed height it would add columns sideways, and inside an auto-layout table it is as wide as its tiles ask.
+test('LAY-34a masonry scrolls down, never sideways, and keeps to the width of its frame', async ({ page }, testInfo) => {
+  v3only('masonry tiers');
+  const narrow = testInfo.project.name.includes('narrow');
+  await openDirectory(page, 'assets/img/redwoods'); // 24 items: more than one screen of tiles
+  await setView(page, 'masonry');
+  if (narrow) await page.addStyleTag({ content: '.eureka__row:first-child .eureka__td-media > * { min-inline-size: 880px; }' }); // a tile with a wide minimum, as a host card can have
+  const table = page.locator('.eureka__table');
+  await expect.poll(() => table.evaluate((t) => t.tBodies[0].rows.length)).toBeGreaterThan(20);
+  const box = await table.evaluate((t) => {
+    const frame = t.closest('.eureka__table-wrapper').getBoundingClientRect(), own = t.getBoundingClientRect();
+    const rights = [...t.tBodies[0].rows].slice(1).map((r) => r.getBoundingClientRect().right);
+    return { tableWidth: own.width, frameWidth: frame.width, sideways: t.scrollWidth - t.clientWidth, bodySideways: t.tBodies[0].scrollWidth - t.tBodies[0].clientWidth, furthest: Math.max(...rights) - own.right, scrolls: t.scrollHeight > t.clientHeight + 1, overflowY: getComputedStyle(t).overflowY };
+  });
+  expect(box.tableWidth).toBeLessThanOrEqual(box.frameWidth + 1);
+  expect(box.furthest, 'every tile but the wide one sits inside the table').toBeLessThanOrEqual(1);
+  if (narrow) return; // below 40em the page scrolls, not the table
+  expect(box.sideways).toBeLessThanOrEqual(1);
+  expect(box.bodySideways).toBeLessThanOrEqual(1);
+  expect(box).toMatchObject({ scrolls: true, overflowY: 'auto' });
+  expect(await table.evaluate((t) => { t.scrollTop = t.scrollHeight; return t.scrollTop; })).toBeGreaterThan(0);
+});
+
+// 08 THEME-09: an icon's display is the stylesheet's, so a host reset that makes every svg a block does not break a label and its icon apart.
+test('THEME-09 an icon declares its own display', async ({ page }, testInfo) => {
+  v3only('v3 stylesheet');
+  test.skip(testInfo.project.name.includes('narrow'), 'the header row is visually hidden below 40em');
+  await setView(page, 'table');
+  const icon = page.locator('.eureka__sort-button svg.icon').first();
+  expect(await icon.evaluate((svg) => getComputedStyle(svg).display)).toBe('inline-block');
+  const sameLine = await icon.evaluate((svg) => { const b = svg.closest('button').getBoundingClientRect(), i = svg.getBoundingClientRect(); return i.top >= b.top - 1 && i.bottom <= b.bottom + 1 && b.height < 2.5 * i.height; });
+  expect(sameLine).toBe(true);
 });
 
 test('LAY-21 the actions row appears only on the focused row and spans the row', async ({ page }) => {
@@ -70,6 +104,33 @@ test('LAY-12 the listing body scrolls independently when wide', async ({ page },
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBeTruthy();
 });
 
+// 04 LAY-10a: a host bounds the root's block size and nothing else; the column that lets the listing scroll inside it is the stylesheet's.
+test('LAY-10a the root lays itself out as a column, so a bounded root scrolls its listing', async ({ page }, testInfo) => {
+  v3only('the root column is the v3 stylesheet\'s');
+  test.skip(testInfo.project.name.includes('narrow'), 'narrow layout scrolls the root or the page whole');
+  const root = await page.evaluate(() => {
+    const el = document.querySelector('.eureka-root');
+    const host = [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } }).flatMap((r) => (r.cssRules ? [...r.cssRules] : [r])).filter((r) => r.selectorText === '.eureka-root' && !r.parentRule?.name).map((r) => r.style.display);
+    const cs = getComputedStyle(el);
+    return { display: cs.display, direction: cs.flexDirection, hostDisplay: host.filter(Boolean), fits: el.scrollHeight <= el.clientHeight + 1 };
+  });
+  expect(root.hostDisplay, 'the page under test must not set the root\'s display itself').toEqual([]);
+  expect(root).toMatchObject({ display: 'flex', direction: 'column', fits: true });
+});
+
+// 04 LAY-12a: a listing body with nothing to scroll must not keep the wheel from the page (or the root) that does scroll.
+test('LAY-12a the wheel over a listing that does not scroll moves the page', async ({ page }, testInfo) => {
+  v3only('v2 has no listing body that scrolls on its own here');
+  test.skip(testInfo.project.name.includes('narrow'), 'below 40em the listing body is never a scroll container');
+  await page.addStyleTag({ content: 'html, body, main { block-size: auto !important; } .eureka-root { overflow: visible !important; flex: none !important; }' }); // a root that grows with its content
+  const body = page.locator('.eureka__table tbody');
+  await expect.poll(() => body.evaluate((tb) => tb.scrollHeight <= tb.clientHeight + 1 && document.documentElement.scrollHeight > innerHeight + 200)).toBe(true);
+  const box = await rows(page).nth(2).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+});
+
 // 04 LAY-15a: below 40em the choose bar sticks to the bottom while it can act, and arrowing never hides the focused row under it (WCAG 2.4.11).
 // The listing is the 24 redwoods, several screens long at phone width; the 5,000-item folder makes every traced action snapshot a huge DOM.
 const chooseButton = page => page.getByRole('button', { name: /^Choose(?! Items)/ }).last();
@@ -93,7 +154,7 @@ test('LAY-15a on a phone the choose bar stays in reach of a long listing without
   await expect(choose).toBeDisabled();
   expect(await barInView(page)).toBe(false);
   await rows(page).first().focus();
-  await page.keyboard.press('Space');
+  await spaceSelect(page);
   await expect(choose).toBeEnabled();
   await expect.poll(() => barInView(page)).toBe(true);
   for (let i = 1; i <= 12; i++) {
@@ -109,7 +170,7 @@ test('LAY-15a wide layout: the choose bar stays in the frame and never sticks', 
   v3only('sticky choose bar below 40em only (04 LAY-15a)');
   test.skip(testInfo.project.name.includes('narrow'), 'the wide layout');
   await rows(page).first().focus();
-  await page.keyboard.press('Space');
+  await spaceSelect(page);
   const choose = chooseButton(page);
   await expect(choose).toBeEnabled();
   expect(await choose.evaluate((button) => getComputedStyle(button.parentElement).position)).toBe('static');

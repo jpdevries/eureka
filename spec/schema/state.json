@@ -226,7 +226,8 @@
                 "move",
                 "copy",
                 "shortcuts",
-                "altText"
+                "altText",
+                "preview"
               ]
             },
             "target": {
@@ -772,7 +773,7 @@
             },
             "alt": {
               "type": "string",
-              "description": "The saved alt text; empty when marked decorative (01 CON-12c, STATE-50c)"
+              "description": "The saved alt text; empty when marked decorative (01 CON-12d, STATE-50d)"
             }
           }
         },
@@ -893,7 +894,8 @@
                 "confirmDelete",
                 "move",
                 "copy",
-                "shortcuts"
+                "shortcuts",
+                "preview"
               ]
             },
             "target": {

@@ -1,7 +1,7 @@
 export { createFilesystemSource, isAnimated, sniffAnimated, PathError, DEFAULT_TREE_DEPTH, clampDepth, capabilitiesFor, acceptsFile, transferTarget, type MediaSource, type PreviewResult, type FilesystemSourceOptions } from './fs-source.js';
 export { createS3Source, type S3SourceOptions } from './s3-source.js';
 export { S3Client, S3Error, signV4, uriEncode, type S3ClientOptions, type S3Credentials } from './s3/client.js';
-export { createEurekaHandler, versionThumbnails, escapeHtml, treeAlong, requestLanguage, type HandlerOptions, type PageContext, type ChooseContext, type NodeHandler } from './handler.js';
+export { createEurekaHandler, versionThumbnails, absoluteUrls, escapeHtml, treeAlong, requestLanguage, type HandlerOptions, type PageContext, type ChooseContext, type NodeHandler } from './handler.js';
 export { parseMultipart, parseForm, sanitizeFilename, type Multipart, type MultipartFile } from './multipart.js';
 export { startServer, type StartOptions } from './server.js';
 export { createDefaultRenderer, renderFragment, cssAssets, elementAssets, i18nAssets, i18nDir, loadCatalog, type DefaultRendererOptions, type FragmentOptions } from './render.js';
@@ -21,4 +21,5 @@ export { transferItem, renameItem } from './transfer.js';
 export { createYouTubeSource, type YouTubeSourceOptions, type YouTubeEntry, type YouTubeEntryDetails } from './youtube-source.js';
 export { YouTubeClient, YouTubeError, parseDuration, type YouTubeClientOptions, type YouTubeVideo, type YouTubePlaylist, type YouTubeChannel, type ThumbnailSet } from './youtube/client.js';
 export { createAtprotoSource, extensionFor, titleOf, type AtprotoSourceOptions, type AtprotoEntry, type AtprotoDetails } from './atproto-source.js';
+export { createAtprotoIndexSource, type AtprotoIndexSourceOptions, type AtprotoIndex, type AtprotoIndexPage, type AtprotoIndexRecord } from './atproto-index-source.js';
 export { AtprotoClient, PdsClient, AtprotoError, blobRefs, tidTime, isDid, isHandle, type AtprotoClientOptions, type DidDocument, type RepoDescription, type RepoRecord, type BlobRef } from './atproto/client.js';

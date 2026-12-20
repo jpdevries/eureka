@@ -21,7 +21,7 @@ export function mergeConfig(...parts: Array<PartialConfig | null | undefined>): 
 const sourceId = (v: string) => (/^\d+$/.test(v) ? Number(v) : v);
 
 /** Attributes understood by the element (kebab-case). Boolean `no-*` attributes switch features off. */
-export const ATTRIBUTES = ['api', 'lang', 'source', 'path', 'mode', 'storage-prefix', 'uid', 'assets', 'base-path', 'worker', 'i18n', 'tree-open', 'history', 'no-storage', 'no-remember-location', 'no-uploads', 'no-dnd', 'no-rename', 'no-delete', 'no-move', 'no-download', 'no-crop', 'no-masonry', 'no-fullscreen', 'no-welcome', 'no-choose', 'no-choose-multiple', 'confirm-delete', 'always-welcome', 'learn-more', 'thumbnails', 'tree-depth', 'no-list-folders', 'hide-caption-files', 'windowing', 'no-windowing', 'alt-text'] as const;
+export const ATTRIBUTES = ['api', 'lang', 'source', 'path', 'mode', 'storage-prefix', 'uid', 'assets', 'base-path', 'worker', 'i18n', 'tree-open', 'history', 'no-storage', 'no-remember-location', 'no-uploads', 'no-dnd', 'no-rename', 'no-delete', 'no-move', 'no-download', 'no-quick-preview', 'no-crop', 'no-masonry', 'no-fullscreen', 'no-welcome', 'no-choose', 'no-choose-multiple', 'confirm-delete', 'always-welcome', 'learn-more', 'thumbnails', 'tree-depth', 'no-list-folders', 'hide-caption-files', 'windowing', 'no-windowing', 'alt-text'] as const;
 
 export function configFromAttributes(el: Element): PartialConfig {
   const c: PartialConfig = {};
@@ -51,6 +51,7 @@ export function configFromAttributes(el: Element): PartialConfig {
   if (has('no-delete')) c.allowDelete = false;
   if (has('no-move')) c.allowMove = false;
   if (has('no-download')) { c.allowDownload = false; c.allowDownloadMultiple = false; }
+  if (has('no-quick-preview')) c.quickPreview = false; // 02 HTML-97
   if (has('no-crop')) c.allowCrop = false;
   if (has('no-masonry')) c.allowMasonry = false;
   if (has('no-list-folders')) c.listFolders = false;
@@ -65,7 +66,7 @@ export function configFromAttributes(el: Element): PartialConfig {
   const depth = Number(get('tree-depth')); if (Number.isInteger(depth) && depth >= 1) c.treeDepth = depth;
   const above = Number(get('windowing')); if (has('windowing') && Number.isInteger(above) && above >= 0) c.windowing = above; // 10 PERF-12a
   if (has('no-windowing')) c.windowing = false;
-  if (has('alt-text')) c.altText = true; // 01 CON-12c: on with the defaults; functions and backends come through the config property
+  if (has('alt-text')) c.altText = true; // 01 CON-12d: on with the defaults; functions and backends come through the config property
   return c;
 }
 

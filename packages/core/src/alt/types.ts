@@ -1,4 +1,4 @@
-// Alt text suggestions (01 CON-12c): the shapes a host configures and a backend implements. Pure types.
+// Alt text suggestions (01 CON-12d): the shapes a host configures and a backend implements. Pure types.
 import type { FileEntry, SourceId } from '../types.js';
 
 /** A backend's readiness, as Chrome's Prompt API reports it; anything else is treated as 'unavailable'. */
@@ -55,7 +55,7 @@ export interface AltTextCache {
   delete?(key: string): void | Promise<void>;
 }
 
-/** The `altText` option (01 CON-12c). Everything but the functions can come from JSON. */
+/** The `altText` option (01 CON-12d). Everything but the functions can come from JSON. */
 export interface AltTextOptions {
   /** 'auto' (default) tries the built-in backends; a function or an object is the host's own backend. */
   backend: 'auto' | 'prompt-api' | AltTextBackend | AltTextDescribe;
@@ -78,10 +78,10 @@ export interface AltTextOptions {
   getContext?: (entry: FileEntry) => string | undefined | Promise<string | undefined>;
 }
 
-/** What the element reports through `altStatus` / `eureka-alt-status` (07 STATE-50c). */
+/** What the element reports through `altStatus` / `eureka-alt-status` (07 STATE-50d). */
 export interface AltStatusDetail { backend: string | null; label: string | null; locality: 'device' | 'remote' | null; availability: AltAvailability; progress?: number }
 
-/** `eureka-alt-accept` (07 STATE-50c): cancelable; `waitUntil` lets a listener hold the dialog open until it has saved. */
+/** `eureka-alt-accept` (07 STATE-50d): cancelable; `waitUntil` lets a listener hold the dialog open until it has saved. */
 export interface AltAcceptDetail { source: SourceId | null; entry: FileEntry; text: string; decorative: boolean; edited: boolean; waitUntil(p: Promise<unknown>): void }
 export interface AltSuggestionDetail { source: SourceId | null; entry: FileEntry; text: string; backend: string; cached: boolean }
 export interface AltRejectDetail { source: SourceId | null; entry: FileEntry; text: string }

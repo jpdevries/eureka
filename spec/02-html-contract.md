@@ -566,7 +566,9 @@ DOM order is the reading order and the tab order.
   the entry unchanged.
 - **HTML-68** Actions cell: a `role="toolbar"` labelled "Actions for
   {filename}" containing, in order and each only when allowed: Expand
-  (link to `absoluteURL` with `target` set to the row's id, a named
+  (`data-action="expand"`; at Level 1+ with `quickPreview` on it opens
+  the Quick Preview of HTML-97 and also carries `aria-haspopup="dialog"`
+  and `data-path`; a link to `absoluteURL` with `target` set to the row's id, a named
   browsing context per item, so expanding the same item again reuses its
   tab instead of opening another; the name gets an `e` prefix in the
   unlikely case the id starts with `_`, which is reserved; no
@@ -601,7 +603,7 @@ DOM order is the reading order and the tab order.
   order and form: the row menu of HTML-71 (`role="menuitem"` buttons
   with the same data attributes) and the path bar's copy of the toolbar
   (HTML-81). Nothing marks them as foreign; the host chose the verb.
-- **HTML-68b** Alt text (01 CON-12c, Level 1+): on image rows, while a
+- **HTML-68b** Alt text (01 CON-12d, Level 1+): on image rows, while a
   suggestion backend can run in the browser, the toolbar holds `<button
   type="button" class="eureka__action eureka__alt-btn" data-action="alt"
   data-path="{path}" aria-haspopup="dialog">` after Rename, with id
@@ -707,7 +709,7 @@ DOM order is the reading order and the tab order.
   `aria-haspopup="dialog"`), each opening HTML-91a for the chosen items
   (07 STATE-11).
 - **HTML-91** Modals (create directory, rename, crop, confirm delete,
-  move and copy, shortcuts) are `<dialog>`
+  move and copy, shortcuts, the Quick Preview of HTML-97) are `<dialog>`
   elements opened with `showModal()`, with an `<h2>` title, a form, and
   Cancel plus a primary action button whose names include their object
   ("Create directory {name}", "Rename {old} to {new}"). While a dialog is
@@ -819,11 +821,95 @@ DOM order is the reading order and the tab order.
   `view.hints` false (persisted, 07 STATE-30), the instance root carries
   `data-hints="false"`, and every `<kbd>` hint is `display: none` in
   every state, the context menu included, until it is ticked again.
+- **HTML-97 Quick Preview (Level 1+).** Expand shows the item large in
+  a modal over the listing. Through 3.0.0-alpha.27 Expand only opened
+  the file in a tab, which for a record shows JSON. With `quickPreview`
+  on (01, the default), a plain activation of Expand (a click or Enter
+  on the row's link, the path bar's copy or the row menu's item, Space
+  on the link, or the shortcut of 05 KEY-21) opens
+  `<dialog class="eureka__modal eureka__preview-modal"
+  data-dialog="preview" data-path="{path}"
+  aria-labelledby="{title id}">` with `showModal()`, after the
+  `eureka-expand` event of 07 STATE-50c. In order it holds:
+  1. A header: an `<h2>` with the entry's display name (HTML-67a) and a
+     Close button ("Close", `data-action="dialog-cancel"`), which takes
+     focus on open (05 KEY-B12).
+  2. The body, `div.eureka__preview__body` (`role="group"`, labelled by
+     the title, `tabindex="0"`): the dialog's only scroller, and a tab
+     stop so that it scrolls from the keyboard. It holds Eureka's own
+     view (HTML-97a) or the host's element (HTML-97b).
+  3. A bar of controls, each only when allowed and each named with the
+     item ("Choose {name}"): Choose (single mode, `allowChoose`; it
+     selects and chooses the item, as Enter on the row does, and the
+     dialog closes); Play or Pause for an animated item (HTML-66b);
+     "Open in a new tab", a link with the `href` and `target` of the
+     row's Expand link, so it reuses the item's tab (HTML-68); and
+     Download (`allowDownload`).
+
+  The Expand control stays a link: a click with a modifier key or with
+  another button is left to the browser, so opening in a new tab,
+  copying the address and the browser's own link menu keep working, and
+  Level 0 and Level 1 share one piece of markup. The dialog fits the
+  viewport with a margin and only its body scrolls. The page behind is
+  dimmed by the backdrop, as for every modal; a pointer press on the
+  backdrop closes the preview, which holds no input to lose. Closing
+  removes the dialog from the document. When the previewed item leaves
+  the listing (a refresh that no longer holds it) the preview closes.
+  Folders have no Expand and no preview. Level 0 is unchanged: Expand
+  is the plain link.
+- **HTML-97a Eureka's own view.** For an entry with no host preview
+  element the body holds `div.eureka__preview__media` with, by kind:
+  - an image the browser decodes: an `<img>` of the file itself
+    (`absoluteURL`, not the thumbnail), with `srcset` from `renditions`
+    and a `sizes` that describes the dialog (HTML-66a), `width` and
+    `height` from `dimensions`, scaled down to fit and never enlarged;
+    `alt` follows HTML-66;
+  - video and audio: the element of HTML-66 with `controls`, the poster
+    and the text tracks (HTML-66d, HTML-66g); nothing plays on open;
+  - an animated item: its still, which the bar's Play and Pause control
+    starts and stops (HTML-66b);
+  - anything else: what its row shows (the source's preview picture
+    with the entry's `alt`, HTML-66c to HTML-66e, else the type icon and
+    the display name).
+
+  Below it, a `dl.eureka__preview__details` of what the table's columns
+  show: the filename when the title is a display name (HTML-67a), the
+  dimensions (and pages), the file size and the edited date, each only
+  when known.
+- **HTML-97b The host's preview element.** For an entry whose `card`
+  is in `previews` (01 CON-12c) the body holds `<{tag}
+  class="eureka__preview__content" data-card="{card}"
+  data-path="{path}">{the view of HTML-97a}</{tag}>`, in every mode.
+  - The view of HTML-97a is the fallback: it shows until the tag is
+    defined, and for good when the host's script never arrives.
+  - Eureka writes the tag, the three attributes and the first children
+    once. After that the subtree and every other attribute are the
+    host's, as for a card (HTML-66i): a redraw changes nothing in it.
+    The element is handed its `entry` as a card is (07 STATE-50b) and
+    MAY load more itself. One element stands for one entry: a preview
+    of another item is a new element.
+  - Unlike a card, it MAY hold focusable content: it sits in a modal,
+    not in the grid. Its headings start at `<h3>`, under the dialog's
+    title. Meeting WCAG inside it is the host's job.
+  - It MUST NOT stop the propagation of Escape unless it used the key
+    (05 KEY-B5a).
+- **HTML-97c (proposed, not built) A second step.** Three additions
+  are designed and deferred: a text-like file shown as text (its first
+  64 KB in a `<pre>`, set as text and never parsed as HTML) in place of
+  the picture of its first lines; Previous and Next controls with
+  ArrowLeft and ArrowRight, over the files of the listing as filtered
+  and sorted; and, in multiple mode, a checkbox in the bar kept in step
+  with the row's. Considered and not adopted: a PDF viewer in the
+  dialog (HTML-66d keeps the browser's viewer in its own tab), rendered
+  Markdown or HTML (the client never parses a string from a source as
+  HTML, 01 CON-12b), host actions in the bar (their `run` finds the
+  tile's card, not the dialog's element), Rename, Move and Delete there
+  (the state holds one dialog), and the preview in the page URL.
 - **HTML-92** Create directory form: a text input labelled "Create a new
   Directory in {cd}". Rename form: a text input labelled "New name"
   prefilled with the current name. Crop form: see 06 for its controls;
   it is Level 2.
-- **HTML-93** Alt text dialog (01 CON-12c): `<dialog class="eureka__modal
+- **HTML-93** Alt text dialog (01 CON-12d): `<dialog class="eureka__modal
   eureka__alt-modal">` titled "Alt text for {name}" (HTML-67a). Two states:
   - **Before the model is on the device** (availability `downloadable`
     or `downloading`): what will be used ("Eureka can suggest alt text
@@ -876,6 +962,7 @@ Informative mapping used by the stylesheet. Hosts MAY style these.
 | `.eureka__td-media`, `.eureka__td-filename`, `.eureka__context-row`, `.eureka__dimensions`, `.eureka__file-size`, `.eureka__edited-on` | row cells |
 | `.eureka__media-skeleton`, `.eureka__media-skeleton__name` | an undecodable image's tile and its name (HTML-66e) |
 | `.eureka__card` | the host's card element in a tile (HTML-66i) |
+| `.eureka__preview-modal`, `.eureka__preview__body`, `.eureka__preview__media`, `.eureka__preview__details`, `.eureka__preview__content` | the Quick Preview, its scroller, Eureka's own view and the host's element (HTML-97) |
 | `.eureka__pages` | the page count after the dimensions of a multi-page original (11 MS-76) |
 | `.eureka__loaded` | an image that has painted; the element sets it (04 LAY-51) |
 | `.eureka__media-link`, `.eureka__media-link__host`, `.eureka__media-favicon`, `.eureka__media-embed` | a web link's row: the link, its host, its favicon, its inline preview (HTML-66f, planned) |

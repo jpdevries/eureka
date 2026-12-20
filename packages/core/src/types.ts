@@ -94,7 +94,7 @@ export interface DisplayRecord {
   haystack: string;
 }
 
-export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy' | 'altText';
+export type DialogKind = 'createDirectory' | 'rename' | 'crop' | 'confirmDelete' | 'shortcuts' | 'move' | 'copy' | 'altText' | 'preview';
 
 export interface Intervals { fetchDirectoryContents: false | number; updateSourceTree: false | number; searchBarPlaceholder: false | number }
 
@@ -135,6 +135,8 @@ export interface Config {
   confirmBeforeDelete: boolean;
   allowDownload: boolean;
   allowDownloadMultiple: boolean;
+  /** Expand opens the Quick Preview, a modal over the listing (02 HTML-97). False: Expand opens the file in the row's tab. Level 1+ only. */
+  quickPreview: boolean;
   allowCrop: boolean;
   allowMasonry: boolean;
   /** Text thumbnails (02 HTML-66c): 'server' shows previews the API supplies; 'client' also renders them in the worker for text files without one; 'none' shows icons. */
@@ -153,7 +155,7 @@ export interface Config {
   callbacks: {
     choose?: (items: FileEntry | FileEntry[]) => void;
     close?: () => void;
-    /** Save accepted alt text (07 STATE-50c). Its promise holds the dialog open; Save is offered only when this is set. */
+    /** Save accepted alt text (07 STATE-50d). Its promise holds the dialog open; Save is offered only when this is set. */
     altAccept?: (entry: FileEntry, text: string, detail: Omit<AltAcceptDetail, 'waitUntil'>) => void | Promise<unknown>;
     altReject?: (entry: FileEntry, detail: AltRejectDetail) => void;
     altSuggestion?: (entry: FileEntry, text: string, detail: AltSuggestionDetail) => void;
@@ -166,7 +168,9 @@ export interface Config {
   actions?: HostAction[];
   /** Host-defined cards: an entry's `card` name → the tag of a custom element the host defines (01 CON-12b); Level 1+ only. */
   cards?: Record<string, string>;
-  /** Alt text suggestions (01 CON-12c), off by default; `true` or an object turns them on. Level 1+ only. */
+  /** Host-defined previews: an entry's `card` name → the tag of the custom element that is the Quick Preview's body (01 CON-12c); Level 1+ only. */
+  previews?: Record<string, string>;
+  /** Alt text suggestions (01 CON-12d), off by default; `true` or an object turns them on. Level 1+ only. */
   altText: boolean | Partial<AltTextOptions>;
 }
 
@@ -198,6 +202,7 @@ export const defaultConfig: Config = Object.freeze({
   confirmBeforeDelete: false,
   allowDownload: true,
   allowDownloadMultiple: true,
+  quickPreview: true,
   allowCrop: true,
   allowMasonry: true,
   thumbnails: 'server',

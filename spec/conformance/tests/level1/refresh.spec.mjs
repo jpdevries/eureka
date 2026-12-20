@@ -1,6 +1,6 @@
 // Level 1 Refresh (spec/02 HTML-11b, 05 KEY-07b/KEY-B6b, 07 STATE-22): a change made elsewhere shows up without leaving the
 // folder, and the refresh keeps the filter, focus and selection instead of navigating.
-import { test, expect, openDirectory, rows, rowNamed, focusRow, chord, pngFile, axeCheck, dismissNotification, v3only } from '../helpers.mjs';
+import { test, expect, openDirectory, rows, rowNamed, focusRow, chord, pngFile, axeCheck, dismissNotification, v3only, chooseModeRadio } from '../helpers.mjs';
 
 const API = '/assets/components/eureka/media/sources/0';
 const refreshButton = (page) => page.getByRole('toolbar', { name: 'Listing controls' }).getByRole('button', { name: /^Refresh/ });
@@ -58,9 +58,10 @@ test('KEY-07b KEY-B6b the shortcut refreshes; the filter stays, and a focused ro
 
 test('STATE-22 a refresh keeps the checked items that are still there', async ({ page }) => {
   await openDirectory(page, 'assets/img');
-  await page.keyboard.press(chord('chooseMultiple'));
+  await chooseModeRadio(page, 'multiple').check(); // the shortcut needs focus inside the instance; the radio does not
   const first = await focusRow(page, 'schildpad.jpg');
   await first.press(' ');
+  await expect(first.getByRole('checkbox')).toBeChecked();
   await expect(first).toHaveAttribute('aria-selected', 'true');
   await uploadElsewhere(page, 'another.png');
   await refreshButton(page).click();

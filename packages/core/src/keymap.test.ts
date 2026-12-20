@@ -34,6 +34,19 @@ describe('keymap', () => {
     expect(km.match(ev('/'), { inRow: false, inTextField: false })?.binding.action).toBe('focusFilter');
     expect(km.match(ev('Escape'), { inRow: false, inTextField: true })?.binding.action).toBe('deselectAll');
   });
+  it('binds Space to the preview in single mode only, and leaves a named binding out (05 KEY-21a, KEY-24)', () => {
+    const km = createKeymap();
+    const row = { inRow: true, inTextField: false };
+    expect(km.match(ev(' '), { ...row, chooseMode: 'single' })?.binding.action).toBe('expandItem');
+    expect(km.match(ev(' '), { ...row, chooseMode: 'multiple' })?.binding.action).toBe('toggleItemChecked');
+    expect(km.match(ev(' ', { alt: true }), { ...row, chooseMode: 'multiple' })?.binding.action).toBe('expandItem');
+    expect(km.match(ev(' '), { inRow: false, inTextField: false, chooseMode: 'single' })).toBeNull(); // rows only
+    expect(km.describe('single').filter((d) => d.action === 'expandItem').map((d) => d.chords)).toEqual([['Alt+ '], [' ']]);
+    expect(km.describe('multiple').filter((d) => d.action === 'expandItem').map((d) => d.chords)).toEqual([['Alt+ ']]);
+    const off = createKeymap({ without: ['KEY-21a'] }); // quickPreview: false
+    expect(off.match(ev(' '), { ...row, chooseMode: 'single' })?.binding.action).toBe('toggleItemChecked');
+    expect(off.describe('single').filter((d) => d.action === 'expandItem')).toHaveLength(1);
+  });
   it('applies host overrides and legacy bindings', () => {
     const km = createKeymap({ overrides: { focusFilter: ['Control+K'] } });
     expect(km.match(ev('k', { ctrl: true }), { inRow: false, inTextField: false })?.binding.action).toBe('focusFilter');

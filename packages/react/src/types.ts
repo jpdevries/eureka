@@ -1,4 +1,4 @@
-import type { AltAcceptDetail, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@markuptips/eureka-core';
+import type { AltAcceptDetail, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, ExpandDetail, FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@markuptips/eureka-core';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import type { EurekaBrowserElement } from './define.js';
 
@@ -44,13 +44,15 @@ export interface EurekaBrowserAttributes {
   /** No Move to… / Copy to…, bulk move or dragging rows onto folders (02 HTML-91a). */
   noMove?: boolean;
   noDownload?: boolean;
+  /** Expand opens the file in a tab, not the Quick Preview (02 HTML-97). */
+  noQuickPreview?: boolean;
   noCrop?: boolean;
   noMasonry?: boolean;
   /** Folders only in the tree, not as items in the listing. */
   noListFolders?: boolean;
   /** Leave caption sidecars paired with a video out of the listing; the video keeps its tracks. */
   hideCaptionFiles?: boolean;
-  /** Alt text suggestions with the defaults (01 CON-12c); pass `config.altText` for a backend or options. */
+  /** Alt text suggestions with the defaults (01 CON-12d); pass `config.altText` for a backend or options. */
   altText?: boolean;
   noFullscreen?: boolean;
   noWelcome?: boolean;
@@ -64,7 +66,7 @@ export interface EurekaBrowserAttributes {
 
 export interface EurekaNavigateDetail { source: SourceId; path: string }
 export interface EurekaErrorDetail { message: string; cause?: unknown }
-export type { HostAction, HostActionDetail };
+export type { HostAction, HostActionDetail, ExpandDetail };
 
 export interface EurekaBrowserProps extends EurekaBrowserAttributes {
   /** Anything attributes cannot express (headers, intervals, handlers, keymap...). Memoize it: a new object restarts the instance. */
@@ -79,6 +81,13 @@ export interface EurekaBrowserProps extends EurekaBrowserAttributes {
    * element's `cards` property. Keep the object stable between renders (a constant or `useMemo`).
    */
   cards?: Record<string, string>;
+  /**
+   * Host-defined previews (01 CON-12c): an entry's `card` name to the tag of the custom element that is the Quick
+   * Preview's body, set as the element's `previews` property. Keep the object stable between renders.
+   */
+  previews?: Record<string, string>;
+  /** A Quick Preview is about to open (07 STATE-50c `eureka-expand`). Call `event.preventDefault()` to show your own; hand focus back with the element's `focusItem(path)`. */
+  onExpand?: (detail: ExpandDetail, event: CustomEvent<ExpandDetail>) => void;
   /** A host action was activated (07 STATE-50a `eureka-action`). Call `event.preventDefault()` to skip the action's own `run`. */
   onAction?: (detail: HostActionDetail, event: CustomEvent<HostActionDetail>) => void;
   /** The chosen items (07 STATE-50 `eureka-choose`). One item in single-choose mode. */
@@ -88,7 +97,7 @@ export interface EurekaBrowserProps extends EurekaBrowserAttributes {
   onError?: (detail: EurekaErrorDetail, event: CustomEvent<EurekaErrorDetail>) => void;
   /** Once per render of the browser (`eureka-statechange`). Prefer `useEurekaState` for reading state. */
   onStateChange?: (state: State, event: CustomEvent<{ state: State }>) => void;
-  /** Alt text suggestions (07 STATE-50c): the backend's availability and download progress (`eureka-alt-status`). */
+  /** Alt text suggestions (07 STATE-50d): the backend's availability and download progress (`eureka-alt-status`). */
   onAltStatus?: (detail: AltStatusDetail, event: CustomEvent<AltStatusDetail>) => void;
   /** A draft is ready for review (`eureka-alt-suggestion`). It is not saved. */
   onAltSuggestion?: (detail: AltSuggestionDetail, event: CustomEvent<AltSuggestionDetail>) => void;

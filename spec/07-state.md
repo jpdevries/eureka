@@ -30,7 +30,7 @@ interface State {
              filter: string; panelOpen: boolean; chooseMode: 'single'|'multiple'; fullscreen: boolean;
              hints: boolean };
   pending: { uploading: boolean; deleting: string[]; renaming: string | null; moving: string[]; creating: boolean; cropping: boolean };
-  dialog:  null | { kind: 'createDirectory'|'rename'|'crop'|'confirmDelete'|'move'|'copy'|'shortcuts'|'altText'; target?: string; targets?: string[]; input?: string };
+  dialog:  null | { kind: 'createDirectory'|'rename'|'crop'|'confirmDelete'|'move'|'copy'|'shortcuts'|'altText'|'preview'; target?: string; targets?: string[]; input?: string };
   notifications: Notification[];                    // { id, message, kind: 'info'|'danger', sticky, learnMore?, createdAt }
   locale:  { tag: string; catalogStatus: Status };
 }
@@ -83,10 +83,12 @@ Computed, never stored:
 - **STATE-11** `chosenEntries`: in single mode, `[selected]` when an item
   is selected, else `[focused]` when set; in multiple mode, `checked` or,
   when `inverted`, every visible file not in `checked`. This is what
-  `callbacks.choose` receives. `selection.selected` is set by Space on
-  the focused row or a click on a file row, cleared by Space again, by
+  `callbacks.choose` receives. `selection.selected` is set by opening the
+  item's Quick Preview (02 HTML-97; Space on the focused row, 05
+  KEY-21a) or by a click on a file row, and cleared by
   navigation, by a listing that no longer holds it, and by switching to
-  multiple mode; Enter on a row selects and commits that row, Choose
+  multiple mode (with `quickPreview` off, Space on the focused row sets
+  it and Space again clears it); Enter on a row selects and commits that row, Choose
   commits the selected item or, with none, the focused one.
 - **STATE-12** `displayRecord(entry)`: the per-item strings (sizes, dates,
   icon, description) produced once per entry per locale, in the worker
@@ -119,7 +121,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 | `items/uploading {files}` · `items/uploaded {entries}` · `items/uploadFailed {error}` | pending flag; replace entries; notify |
 | `items/deleting {paths}` · `items/deleted {paths, entries?}` | optimistic removal from entries and selection; refreshed entries when the server returns them |
 | `items/renaming {path}` · `items/renamed {from, to, entries}` | replace entries; move `focused`/`checked` from `from` to `to` |
-| `items/altChanged {path, alt}` | set that entry's `alt` (empty for decorative) after the host saved it (STATE-50c); the element then rebuilds its display record (`listing/records`), since the description and the filter carry the `alt` (02 HTML-64) |
+| `items/altChanged {path, alt}` | set that entry's `alt` (empty for decorative) after the host saved it (STATE-50d); the element then rebuilds its display record (`listing/records`), since the description and the filter carry the `alt` (02 HTML-64) |
 | `items/moving {paths, to, copy}` · `items/moved {paths, to, copy, entries?}` · `items/moveFailed {paths, error, entries?}` | pessimistic (STATE-21): `moving` lists the paths until the server answers. `moved` replaces the entries with the server's listing when given, else drops moved paths; a move clears them from `focused`, `selected` and `checked`, and in the tree (when loaded) a moved folder's node, its loaded branch and its `open` state go under `to` with rewritten paths; a copied folder appears under `to` as an unloaded node (11 MS-43); the dialog closes. `moveFailed` clears `moving` for those paths and replaces the entries when the failure came with a fresh listing (02 HTML-91a) |
 | `directory/created {path}` | insert folder into tree and listing |
 | `dialog/open {kind, target?, targets?}` · `dialog/close` · `dialog/input {value}` | set `dialog`; `targets` names the items of a bulk move or copy (02 HTML-90b), `target` the one item of a row action; `input` is the text of the dialog's field |
@@ -211,7 +213,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   `customElements.whenDefined(tag)` has resolved, so the assignment
   reaches the class's setter and not an own property of an element not
   yet upgraded. It sets it again when a refresh, or saved alt text
-  (STATE-50c), brings a different object for the same path, and at no
+  (STATE-50d), brings a different object for the same path, and at no
   other time. There is no attribute
   form and no event: the card is a child of the row, and its own
   `connectedCallback` and `disconnectedCallback` are the lifecycle. A
@@ -227,7 +229,20 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   or the host's map changes so that another tag, or none, applies, the
   element is replaced. A card that throws is the host's failure: it is not caught,
   and the tile keeps whatever the card had drawn.
-- **STATE-50c** Alt text suggestions (01 CON-12c) report through
+- **STATE-50c `eureka-expand`.** Before a Quick Preview opens, by any
+  route of 02 HTML-97, the element dispatches `eureka-expand`: a
+  bubbling, cancelable `CustomEvent` whose `detail` is `{ source,
+  entries }`, with `entries` holding the one entry as the API returned
+  it (the shape of `eureka-action`, STATE-50a). When a listener calls
+  `preventDefault()` no preview opens and nothing else changes: the
+  host shows its own. The detail carries no element, because the row
+  may be redrawn before the host is done; the host hands focus back
+  with `focusItem(path)` (STATE-52c). A click the browser handles
+  itself (a modifier key, another button) dispatches nothing, and
+  neither does Expand with `quickPreview` off. The preview is the
+  `preview` kind of `dialog` (§2), with `target` the entry's path;
+  opening it in single mode sets `selection.selected` (STATE-11).
+- **STATE-50d** Alt text suggestions (01 CON-12d) report through
   events and the matching `callbacks`, never through state: drafts,
   availability and progress are the element's own, and only a saved
   value reaches the store (`items/altChanged`). Events, all bubbling:
@@ -295,14 +310,28 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   `@markuptips/eureka-core`, but not from `<eureka-browser>`.
 - **STATE-52** The element exposes imperative methods mirroring the
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
-  `refresh()` (in place, STATE-22), `choose()`, and a read-only `state`
-  getter.
+  `refresh()` (in place, STATE-22), `choose()`, `dismiss()` (STATE-52b),
+  `focusItem(path)` (STATE-52c),
+  and a read-only `state` getter.
 - **STATE-52a** `cardFor(path)` returns the card
   element (02 HTML-66i) of the entry at `path` in the current listing,
   or `null` when the entry has no card, the mode shows none, or a
   windowed listing has not rendered its row. A host action's `run`
   uses it to reach the card its entries name (`detail.entries[n].path`,
   STATE-50a).
+- **STATE-52b** `dismiss()` does what Escape would do at that moment
+  (05 KEY-B5a) and returns whether anything was dismissed: the topmost
+  dialog of the instance is closed (the Quick Preview is one), else the row menu, else the filter's
+  text is cleared while the filter has focus, else the checked items are
+  unchecked; one step a call, `false` when there was nothing. It is for
+  a host dialog that hears Escape before the element does: the host
+  calls it in its own Escape handler and keeps its dialog open on
+  `true`.
+- **STATE-52c** `focusItem(path)` moves focus to the row of the entry
+  at `path` in the current listing, rendering it first in a windowed
+  listing (10 PERF-12c), and returns whether it did: `false` for a path
+  the listing does not show. It is for a host that showed something of
+  its own for an item and is handing focus back.
 - **STATE-53** Location in the URL (issue #101). With `history` on (01;
   the `history` attribute or option, off by default, Level 1+), the
   element keeps its place in the page's own URL, for hosts that run the

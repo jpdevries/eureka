@@ -62,6 +62,14 @@
     "callbacks": { "type": "object", "description": "Functions: choose(items), close(). Not JSON; validated by presence only." },
     "handlers": { "type": "object", "description": "Functions: createFile(sourceId, cd) -> {href, target, onClick?}." },
     "api": { "description": "Optional REST client replacement (07 STATE-51)." },
+    "quickPreview": { "type": "boolean", "default": true, "description": "Expand opens the Quick Preview, a modal over the listing (02 HTML-97). False: Expand opens the file in the row's tab. Level 1+ only." },
+    "previews": {
+      "type": "object",
+      "default": {},
+      "description": "Host-defined previews (01 CON-12c): an entry's `card` name to the tag of the custom element that is the Quick Preview's body. Level 1+ only.",
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9.-]*$", "maxLength": 317 },
+      "additionalProperties": { "type": "string", "pattern": "^[a-z][a-z0-9._]*-[a-z0-9._-]*$" }
+    },
     "cards": {
       "type": "object",
       "default": {},
@@ -89,13 +97,13 @@
     },
     "altText": {
       "default": false,
-      "description": "Alt text suggestions (01 CON-12c). true or an object turns them on; Level 1+ only. Functions (a host backend, shouldGenerate, getContext, cache) cannot appear in JSON.",
+      "description": "Alt text suggestions (01 CON-12d). true or an object turns them on; Level 1+ only. Functions (a host backend, shouldGenerate, getContext, cache) cannot appear in JSON.",
       "oneOf": [
         { "type": "boolean" },
         {
           "type": "object",
           "properties": {
-            "backend": { "enum": ["auto", "prompt-api"], "default": "auto", "description": "Or, outside JSON, a function or backend object (01 CON-12c)" },
+            "backend": { "enum": ["auto", "prompt-api"], "default": "auto", "description": "Or, outside JSON, a function or backend object (01 CON-12d)" },
             "concurrency": { "type": "integer", "minimum": 1, "default": 1 },
             "maxLength": { "type": "integer", "minimum": 20, "default": 125 },
             "language": { "type": "string", "description": "BCP 47 tag of the drafts. Default: the instance locale." },

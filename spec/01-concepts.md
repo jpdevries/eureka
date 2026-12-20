@@ -89,6 +89,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `allowMove` | `true` | Move to… and Copy to… on rows, in the row menu and as bulk actions, and dragging rows onto folders (CON-04, 02 HTML-91a); Level 1+ only |
 | `confirmBeforeDelete` | `false` | Confirm dialog before deleting |
 | `allowDownload` | `true` | Download action on rows |
+| `quickPreview` | `true` | Expand opens the Quick Preview, a modal over the listing (02 HTML-97); `false` (element attribute `no-quick-preview`): Expand opens the file in the row's tab, as it did through 3.0.0-alpha.27. Level 1+ only |
 | `allowDownloadMultiple` | `true` | Bulk zip download |
 | `allowCrop` | `true` | Crop action for raster images (Level 2) |
 | `allowMasonry` | `true` | Offer the masonry mode |
@@ -108,7 +109,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `handlers.createFile(sourceId, cd)` | optional | Returns `{href, target, onClick?}` for a "Create File" affordance |
 | `actions` | `[]` | Host-defined actions on rows and the choose bar (CON-12a); Level 1+ only |
 | `cards` | `{}` | Host-defined cards: a map from an entry's `card` name to the tag of a custom element the host defines (CON-12b); Level 1+ only |
-| `altText` | `false` | Alt text suggestions (CON-12c): `true` or an options object turns them on; Level 1+ only |
+| `altText` | `false` | Alt text suggestions (CON-12d): `true` or an options object turns them on; Level 1+ only |
 | `api` | REST client | Optional adapter replacing the REST calls (07 §7); supersedes v2 "decorated actions" |
 
 - **CON-04** A source MAY declare `capabilities` (`upload`,
@@ -208,11 +209,30 @@ defaults live in `schema/config.json`; the table is the human index.
   toolbar, the row menu and the keymap. Level 0 renders no card: no
   custom element upgrades without script, and the picture is what the
   card falls back to anyway.
-- **CON-12c** Alt text suggestions (Level 1+ only, off by default).
+- **CON-12c Host-defined previews (Level 1+ only).** Expand shows an
+  item large, in the Quick Preview (02 HTML-97). For a record (a recipe,
+  a post) the file's bytes are JSON, and a picture of it cannot be read
+  or selected. `previews` is a second map beside `cards`, from a card
+  name (11 MS-04f) to the tag of a custom element the host defines,
+  which becomes the body of that entry's preview (02 HTML-97b). It is
+  set through the configuration or the element's `previews` property,
+  which wins and takes effect the next time a preview is drawn. Names
+  and tags are validated as in CON-12b, and a bad pair is dropped with
+  a console warning, never thrown. An entry whose `card` is absent or
+  not in the map gets Eureka's own view (02 HTML-97a).
+  - It is a map of its own because a preview needs no tile: table and
+    list draw no card, and a host may preview a kind it draws no card
+    for.
+  - It names an element of its own because the two have opposite
+    rules. A card keeps to a fixed box and holds nothing focusable; a
+    preview body grows with its content, scrolls, and may hold links
+    and buttons. The same tag MAY appear in both maps; in the dialog it
+    carries the class `eureka__preview__content`, not `eureka__card`.
+- **CON-12d** Alt text suggestions (Level 1+ only, off by default).
   With `altText` set to `true` (the `alt-text` attribute) or an object,
   the instance offers to draft alternative text for images: a model
   writes a draft, a person reviews it, and only the person's Save
-  changes anything (02 HTML-93, 07 STATE-50c). Drafts are never saved,
+  changes anything (02 HTML-93, 07 STATE-50d). Drafts are never saved,
   shown as an item's `alt`, or announced as fact on their own. The
   object's fields: `backend` (`'auto'`, default, or `'prompt-api'`, the
   browser's on-device model; or the host's own, a function

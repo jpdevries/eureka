@@ -6,7 +6,7 @@ import type { EurekaBrowserAttributes, EurekaBrowserProps } from './types.js';
 /** React prop → element attribute. Strings are written as given; `true` writes an empty attribute; `false`/undefined write nothing. */
 const ATTRIBUTE_OF: Record<keyof EurekaBrowserAttributes, string> = {
   api: 'api', assets: 'assets', lang: 'lang', source: 'source', path: 'path', mode: 'mode', storagePrefix: 'storage-prefix', uid: 'uid', basePath: 'base-path', worker: 'worker', i18n: 'i18n', learnMore: 'learn-more',
-  treeOpen: 'tree-open', history: 'history', noStorage: 'no-storage', noRememberLocation: 'no-remember-location', noUploads: 'no-uploads', noDnd: 'no-dnd', noRename: 'no-rename', noDelete: 'no-delete', noMove: 'no-move', noDownload: 'no-download', noCrop: 'no-crop', noMasonry: 'no-masonry', noFullscreen: 'no-fullscreen', noWelcome: 'no-welcome', noChoose: 'no-choose', noChooseMultiple: 'no-choose-multiple', confirmDelete: 'confirm-delete', alwaysWelcome: 'always-welcome', thumbnails: 'thumbnails', treeDepth: 'tree-depth', noListFolders: 'no-list-folders', hideCaptionFiles: 'hide-caption-files', windowing: 'windowing', noWindowing: 'no-windowing', altText: 'alt-text'
+  treeOpen: 'tree-open', history: 'history', noStorage: 'no-storage', noRememberLocation: 'no-remember-location', noUploads: 'no-uploads', noDnd: 'no-dnd', noRename: 'no-rename', noDelete: 'no-delete', noMove: 'no-move', noDownload: 'no-download', noQuickPreview: 'no-quick-preview', noCrop: 'no-crop', noMasonry: 'no-masonry', noFullscreen: 'no-fullscreen', noWelcome: 'no-welcome', noChoose: 'no-choose', noChooseMultiple: 'no-choose-multiple', confirmDelete: 'confirm-delete', alwaysWelcome: 'always-welcome', thumbnails: 'thumbnails', treeDepth: 'tree-depth', noListFolders: 'no-list-folders', hideCaptionFiles: 'hide-caption-files', windowing: 'windowing', noWindowing: 'no-windowing', altText: 'alt-text'
 };
 
 export function attributesFromProps(props: EurekaBrowserAttributes): Record<string, string> {
@@ -30,13 +30,13 @@ type Listener = (e: Event) => void;
  * handling never has to guess between a property and an attribute.
  */
 export function EurekaBrowser(props: EurekaBrowserProps) {
-  const { config, actions, cards, onAction, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
+  const { config, actions, cards, previews, onAction, onExpand, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
   const elementRef = useRef<EurekaBrowserElement | null>(null);
   useImperativeHandle(ref, () => elementRef.current as EurekaBrowserElement, []);
 
   // Handlers are read through a ref so that a new arrow function per render does not re-bind listeners.
-  const handlers = useRef({ onAction, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError });
-  handlers.current = { onAction, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError };
+  const handlers = useRef({ onAction, onExpand, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError });
+  handlers.current = { onAction, onExpand, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError };
 
   useEffect(() => { if (define) void defineEurekaBrowser(tag); }, [define, tag]);
 
@@ -46,6 +46,7 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
     const on = (name: string, call: (e: CustomEvent) => void): [string, Listener] => [name, (e) => call(e as CustomEvent)];
     const bindings: Array<[string, Listener]> = [
       on('eureka-action', (e) => handlers.current.onAction?.(e.detail, e)),
+      on('eureka-expand', (e) => handlers.current.onExpand?.(e.detail, e)),
       on('eureka-choose', (e) => handlers.current.onChoose?.(e.detail.items, e)),
       on('eureka-close', (e) => handlers.current.onClose?.(e)),
       on('eureka-navigate', (e) => handlers.current.onNavigate?.(e.detail, e)),
@@ -60,7 +61,7 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
     return () => { for (const [name, fn] of bindings) el.removeEventListener(name, fn); };
   }, []);
 
-  // onAltAccept is the save (07 STATE-50c): it becomes `callbacks.altAccept`, which is what makes the dialog offer Save.
+  // onAltAccept is the save (07 STATE-50d): it becomes `callbacks.altAccept`, which is what makes the dialog offer Save.
   // Read through the handlers ref, so only adding or removing it restarts the instance, never a new arrow function.
   const saves = !!onAltAccept && !config?.callbacks?.altAccept;
   const effective = useMemo<PartialConfig | undefined>(() => (saves
@@ -87,6 +88,13 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
     if (!el) return;
     if (el.cards !== cards) el.cards = cards;
   }, [cards]);
+
+  // `previews` likewise (01 CON-12c): card name to the custom element that is the Quick Preview's body.
+  useEffect(() => {
+    const el = elementRef.current as (EurekaBrowserElement & { previews?: Record<string, string> }) | null;
+    if (!el) return;
+    if (el.previews !== previews) el.previews = previews;
+  }, [previews]);
 
   const attrs = attributesFromProps(attributeProps);
   const domProps: Record<string, unknown> = { ...attrs, ref: elementRef };
