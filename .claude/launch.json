@@ -77,6 +77,21 @@
       ],
       "port": 3177,
       "url": "http://localhost:3177"
+    },
+    {
+      "name": "atproto",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "packages/server-node/dist/cli.js",
+        "--atproto-repo",
+        "bsky.app",
+        "--port",
+        "3106",
+        "--render",
+        "--enhance"
+      ],
+      "port": 3106,
+      "url": "http://localhost:3106"
     }
   ]
 }

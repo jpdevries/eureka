@@ -20,3 +20,5 @@ export { createNamedThumbnailer, THUMBNAILER_NAMES, type ThumbnailerName } from 
 export { transferItem, renameItem } from './transfer.js';
 export { createYouTubeSource, type YouTubeSourceOptions, type YouTubeEntry, type YouTubeEntryDetails } from './youtube-source.js';
 export { YouTubeClient, YouTubeError, parseDuration, type YouTubeClientOptions, type YouTubeVideo, type YouTubePlaylist, type YouTubeChannel, type ThumbnailSet } from './youtube/client.js';
+export { createAtprotoSource, extensionFor, titleOf, type AtprotoSourceOptions, type AtprotoEntry, type AtprotoDetails } from './atproto-source.js';
+export { AtprotoClient, PdsClient, AtprotoError, blobRefs, tidTime, isDid, isHandle, type AtprotoClientOptions, type DidDocument, type RepoDescription, type RepoRecord, type BlobRef } from './atproto/client.js';

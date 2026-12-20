@@ -208,6 +208,37 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   `zip`). A host may
   pass its own implementation as `config.api` to talk to a non-REST
   backend. This replaces v2's "decorated actions".
+- **STATE-51a (proposed, not built) Handing the element an API object.**
+  STATE-51 names `config.api`, but the element reads only
+  `endpoints.api` (a base URL) today and the engine builds a REST client
+  from it; the engine itself already accepts an `apiFor` factory
+  (`createEngine({ apiFor })`, which `createEngineClient` passes
+  through), so the gap is the element, not the engine. The smallest
+  supported way through it:
+  - `api` is a JavaScript property of the element (no attribute form: an
+    object cannot ride in markup), typed `EurekaApi`, set before the
+    element connects or re-set later (which restarts the engine the way
+    `basePath` does). Set, it wins over `endpoints.api`.
+  - With `api` set the engine runs inline (`workerUrl: null`), because
+    an object cannot cross into a Worker; the element passes
+    `apiFor: () => api` to `createEngineClient`. The worker build keeps
+    its REST client; a host that needs both a Worker and its own
+    transport serves the REST API from a service worker instead, which
+    the demo's GitHub Pages build does today (`apps/demo/static/sw.js`).
+  - Everything the element fetches outside the engine goes through the
+    object too: `zipRequest` for the bulk download (today built from
+    `endpoints.api` in `#zipRequest`), and the `__thumb` text thumbnails
+    when `thumbnails` is `server`. `EurekaApi` grows no method for
+    `absoluteURL` or `absolutePreviewURL`: those are URLs the host's
+    object chose when it built the entries, and `<img>`/`<a>` fetch them
+    as they stand.
+  - Nothing else changes: Level 0 still needs the REST endpoints
+    (03), and `eureka-choose` payloads are whatever the object's
+    `listDirectory` returned, extra fields included (11 MS-59, MS-93).
+  Until built, the inline path is reachable from a host that assembles
+  the pieces itself: `createEngineClient({ apiFor: () => myApi,
+  workerUrl: null, locale })` with the store and renderer from
+  `@markuptips/eureka-core`, but not from `<eureka-browser>`.
 - **STATE-52** The element exposes imperative methods mirroring the
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
   `refresh()` (in place, STATE-22), `choose()`, and a read-only `state`
