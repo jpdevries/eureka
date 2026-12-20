@@ -1,5 +1,13 @@
 # @markuptips/eureka-react
 
+## 3.0.0-alpha.26
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka@3.0.0-alpha.26
+  - @markuptips/eureka-core@3.0.0-alpha.26
+
 ## 3.0.0-alpha.25
 
 ### Patch Changes

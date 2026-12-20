@@ -1,5 +1,12 @@
 # @markuptips/eureka-html
 
+## 3.0.0-alpha.26
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @markuptips/eureka-core@3.0.0-alpha.26
+
 ## 3.0.0-alpha.25
 
 ### Patch Changes
