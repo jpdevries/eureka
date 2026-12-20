@@ -1,5 +1,41 @@
 # @markuptips/eureka-react
 
+## 3.0.0-alpha.22
+
+### Patch Changes
+
+- Updated dependencies [[`704cd3d`](https://github.com/markuptips/eureka/commit/704cd3d8954e48aed3c90c38d40086d20011da53)]:
+  - @markuptips/eureka-core@3.0.0-alpha.22
+  - @markuptips/eureka@3.0.0-alpha.22
+
+## 3.0.0-alpha.21
+
+### Patch Changes
+
+- Updated dependencies [[`ac202a5`](https://github.com/markuptips/eureka/commit/ac202a5ce3b60e1c8a8f18041a190bfa874b9681)]:
+  - @markuptips/eureka-core@3.0.0-alpha.21
+  - @markuptips/eureka@3.0.0-alpha.21
+
+## 3.0.0-alpha.20
+
+### Patch Changes
+
+- [#223](https://github.com/jpdevries/eureka/pull/223) [`af4187b`](https://github.com/jpdevries/eureka/commit/af4187b5c40a6c90614353cdbe5fddfc92d69735) Thanks [@jpdevries](https://github.com/jpdevries)! - First release published from CI with npm trusted publishing, so every package now carries a provenance attestation. The `eureka-server` bin entry is normalised to `dist/cli.js`.
+
+- Updated dependencies [[`af4187b`](https://github.com/jpdevries/eureka/commit/af4187b5c40a6c90614353cdbe5fddfc92d69735)]:
+  - @markuptips/eureka-core@3.0.0-alpha.20
+  - @markuptips/eureka@3.0.0-alpha.20
+
+## 3.0.0-alpha.19
+
+### Patch Changes
+
+- [#220](https://github.com/jpdevries/eureka/pull/220) [`a361777`](https://github.com/jpdevries/eureka/commit/a361777dbfe0bf21862a9c6098cc173d22f14738) Thanks [@jpdevries](https://github.com/jpdevries)! - The packages are published under the `@markuptips` scope (`@markuptips/eureka`, `@markuptips/eureka-core`, `@markuptips/eureka-html`, `@markuptips/eureka-css`, `@markuptips/eureka-react`, `@markuptips/eureka-server`, `@markuptips/eureka-data-grid`), following the organisation's rename from mrktps. Nothing was published under `@mrktps`; imports, `package.json` dependencies and the install instructions change scope, nothing else.
+
+- Updated dependencies [[`a361777`](https://github.com/jpdevries/eureka/commit/a361777dbfe0bf21862a9c6098cc173d22f14738)]:
+  - @markuptips/eureka@3.0.0-alpha.19
+  - @markuptips/eureka-core@3.0.0-alpha.19
+
 ## 3.0.0-alpha.18
 
 ### Patch Changes

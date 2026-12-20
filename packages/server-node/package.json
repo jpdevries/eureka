@@ -1,6 +1,6 @@
 {
   "name": "@markuptips/eureka-server",
-  "version": "3.0.0-alpha.18",
+  "version": "3.0.0-alpha.22",
   "description": "Reference Node implementation of the Eureka REST API over a filesystem media source",
   "keywords": [
     "eureka",
@@ -20,20 +20,20 @@
     "email": "mail@devries.jp",
     "url": "https://devries.jp/"
   },
-  "homepage": "https://github.com/jpdevries/eureka/tree/main/packages/server-node#readme",
+  "homepage": "https://github.com/markuptips/eureka/tree/main/packages/server-node#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jpdevries/eureka.git",
+    "url": "git+https://github.com/markuptips/eureka.git",
     "directory": "packages/server-node"
   },
   "bugs": {
-    "url": "https://github.com/jpdevries/eureka/issues"
+    "url": "https://github.com/markuptips/eureka/issues"
   },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "eureka-server": "./dist/cli.js"
+    "eureka-server": "dist/cli.js"
   },
   "exports": {
     ".": {
@@ -63,10 +63,10 @@
   "dependencies": {
     "image-size": "^1.2.0",
     "yazl": "^3.3.1",
-    "@markuptips/eureka-core": "3.0.0-alpha.18",
-    "@markuptips/eureka-html": "3.0.0-alpha.18",
-    "@markuptips/eureka": "3.0.0-alpha.18",
-    "@markuptips/eureka-css": "3.0.0-alpha.18"
+    "@markuptips/eureka-core": "3.0.0-alpha.22",
+    "@markuptips/eureka-html": "3.0.0-alpha.22",
+    "@markuptips/eureka": "3.0.0-alpha.22",
+    "@markuptips/eureka-css": "3.0.0-alpha.22"
   },
   "peerDependencies": {
     "sharp": ">=0.33"

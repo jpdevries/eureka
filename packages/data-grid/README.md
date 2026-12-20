@@ -4,9 +4,9 @@
 forms that sort, filter, group and page on their own; the element enhances that table in place with the same
 operations done in the browser, a live region that announces them, per-column facets, grouping with aggregates, a
 WAI-ARIA grid mode with keyboard editing and selection, a treegrid for grouped rows, and display-only redacted columns
-whose values never reach the browser. Part of [Eureka 3](https://github.com/jpdevries/eureka#readme).
+whose values never reach the browser. Part of [Eureka 3](https://github.com/markuptips/eureka#readme).
 
-[Try it live](https://jpdevries.github.io/eureka/data-grid/): table mode, grid mode, the frame layout, a redacted
+[Try it live](https://markuptips.github.io/eureka/data-grid/): table mode, grid mode, the frame layout, a redacted
 column and the TanStack engine, over 1,000 generated rows.
 
 ## How it works

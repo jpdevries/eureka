@@ -56,20 +56,6 @@
       "port": 3105
     },
     {
-      "name": "static-demo",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "3104",
-        "--bind",
-        "127.0.0.1",
-        "--directory",
-        "apps/demo"
-      ],
-      "port": 3104
-    },
-    {
       "name": "alt-spike",
       "runtimeExecutable": "node",
       "runtimeArgs": [
@@ -88,6 +74,23 @@
       ],
       "port": 3177,
       "url": "http://localhost:3177"
+    },
+    {
+      "name": "atproto",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "packages/server-node/dist/cli.js",
+        "--atproto-repo",
+        "bsky.app",
+        "--atproto-collections",
+        "app.bsky.feed.post,app.bsky.actor.profile",
+        "--port",
+        "3106",
+        "--render",
+        "--enhance"
+      ],
+      "port": 3106,
+      "url": "http://localhost:3106"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "name": "@markuptips/eureka-html",
-  "version": "3.0.0-alpha.18",
+  "version": "3.0.0-alpha.22",
   "description": "HTML layer of the Eureka media browser: pure functions from state to markup, for the server (Level 0) and the element",
   "keywords": [
     "eureka",
@@ -18,14 +18,14 @@
     "email": "mail@devries.jp",
     "url": "https://devries.jp/"
   },
-  "homepage": "https://github.com/jpdevries/eureka/tree/main/packages/html#readme",
+  "homepage": "https://github.com/markuptips/eureka/tree/main/packages/html#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jpdevries/eureka.git",
+    "url": "git+https://github.com/markuptips/eureka.git",
     "directory": "packages/html"
   },
   "bugs": {
-    "url": "https://github.com/jpdevries/eureka/issues"
+    "url": "https://github.com/markuptips/eureka/issues"
   },
   "type": "module",
   "main": "./dist/index.js",
@@ -56,6 +56,6 @@
     "test": "vitest run --root ../.."
   },
   "dependencies": {
-    "@markuptips/eureka-core": "3.0.0-alpha.18"
+    "@markuptips/eureka-core": "3.0.0-alpha.22"
   }
 }

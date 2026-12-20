@@ -14,6 +14,8 @@
   },
   "changesets": [
     "alpha12-requests",
+    "atproto-source",
+    "ci-publish-provenance",
     "data-grid-actions-focus",
     "data-grid-cell-types",
     "data-grid-css-fixes",
@@ -44,6 +46,7 @@
     "data-grid-windowing",
     "first-alpha-of-eureka-3",
     "paging-keys",
+    "scope-markuptips",
     "server-fragment-root",
     "server-host-layout",
     "server-upload-accept",
@@ -51,6 +54,7 @@
     "window-end-status",
     "window-page-text",
     "window-range-order",
-    "window-scale"
+    "window-scale",
+    "youtube-source"
   ]
 }

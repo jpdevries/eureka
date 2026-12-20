@@ -1,6 +1,6 @@
 {
   "name": "@markuptips/eureka",
-  "version": "3.0.0-alpha.18",
+  "version": "3.0.0-alpha.22",
   "description": "<eureka-browser>: the Eureka media browser as a framework-free custom element in light DOM, enhancing the server-rendered Level 0 form",
   "keywords": [
     "eureka",
@@ -18,14 +18,14 @@
     "email": "mail@devries.jp",
     "url": "https://devries.jp/"
   },
-  "homepage": "https://github.com/jpdevries/eureka/tree/main/packages/element#readme",
+  "homepage": "https://github.com/markuptips/eureka/tree/main/packages/element#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jpdevries/eureka.git",
+    "url": "git+https://github.com/markuptips/eureka.git",
     "directory": "packages/element"
   },
   "bugs": {
-    "url": "https://github.com/jpdevries/eureka/issues"
+    "url": "https://github.com/markuptips/eureka/issues"
   },
   "type": "module",
   "main": "./dist/index.js",
@@ -67,9 +67,9 @@
     "test": "vitest run --root ../.."
   },
   "dependencies": {
-    "@markuptips/eureka-core": "3.0.0-alpha.18",
-    "@markuptips/eureka-css": "3.0.0-alpha.18",
-    "@markuptips/eureka-html": "3.0.0-alpha.18"
+    "@markuptips/eureka-core": "3.0.0-alpha.22",
+    "@markuptips/eureka-css": "3.0.0-alpha.22",
+    "@markuptips/eureka-html": "3.0.0-alpha.22"
   },
   "devDependencies": {
     "esbuild": "^0.28.0"

@@ -1,6 +1,6 @@
 # Eureka demo site
 
-**Live:** [jpdevries.github.io/eureka](https://jpdevries.github.io/eureka/), the static build described below
+**Live:** [markuptips.github.io/eureka](https://markuptips.github.io/eureka/), the static build described below
 (client-only, no server). The full site with the server-rendered pages runs locally.
 
 The pages behind the plan's "demo site": the reference server from
@@ -58,9 +58,12 @@ publishes it on every push to `main`.
   inline, and linked from the navigation.
 
 What it cannot show is the server-rendered page and the no-JavaScript form
-protocol; those need `server.mjs`. Preview locally by serving this
-directory with any static server and opening `/dist-static/`, for example
-`python3 -m http.server 3104 --directory apps/demo`.
+protocol; those need `server.mjs`. Preview locally by serving the build
+with any static server, for example
+`python3 -m http.server 3105 --bind 127.0.0.1 --directory apps/demo/dist-static`
+(the `pages-static` preview in `.claude/launch.json`). Serve `dist-static`
+itself, never `apps/demo`: that folder also holds the gitignored `.env*`
+files and service-account key, and a static server would list them.
 
 ## Files
 

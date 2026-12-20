@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/brand/wordmark.svg?nc=2" alt="Eureka" width="420" height="96"></p>
 
-> **This is Eureka 3, in alpha. [Try the live demo](https://jpdevries.github.io/eureka/)**, which runs
+> **This is Eureka 3, in alpha. [Try the live demo](https://markuptips.github.io/eureka/)**, which runs
 > entirely in your browser. The plan is in
 > [docs/v3-modernization-plan.md](docs/v3-modernization-plan.md), the
 > framework-agnostic specification in [spec/](spec/README.md), the code
@@ -9,10 +9,11 @@
 > `<a11y-table>` data grid), the demo site in [apps/demo/](apps/demo/README.md)
 > (`npm run demo` locally; the static build is what the live demo serves), the upgrade path in
 > [docs/migrating-from-v2.md](docs/migrating-from-v2.md), and the release
-> flow in [docs/releasing.md](docs/releasing.md). The packages are at
-> `3.0.0-alpha.1`; prereleases publish under npm's `alpha` tag
-> (`npm install @markuptips/eureka@alpha`). Everything below describes
-> Eureka 2.0, which lives on the [`release-2.0`](https://github.com/jpdevries/eureka/tree/release-2.0)
+> flow in [docs/releasing.md](docs/releasing.md). The packages publish as
+> prereleases under npm's `alpha` tag (`npm install @markuptips/eureka@alpha`;
+> the current version is on [npm](https://www.npmjs.com/package/@markuptips/eureka)).
+> Everything below describes
+> Eureka 2.0, which lives on the [`release-2.0`](https://github.com/markuptips/eureka/tree/release-2.0)
 > branch (last release tagged `v0.0.129`) and remains the published
 > `eureka-browser` package.
 
@@ -21,7 +22,7 @@
 
 Eureka is a progressively enhanced flexible media browser. Connected to your media sources through a REST API, this accessible web component allows users to browse media sources, upload files, and choose media items.
 
-[🤗 Try the Eureka 3 demo](https://jpdevries.github.io/eureka/). The Eureka 2 demo is no longer online.
+[🤗 Try the Eureka 3 demo](https://markuptips.github.io/eureka/). The Eureka 2 demo is no longer online.
 
 > With `eureka.js` users will be saying "I found it!" in no time.
 &emsp;&emsp;&mdash; [@mrktps](https://twitter.com/mrktps)
@@ -32,7 +33,7 @@ Join the conversation in our public Gitter chat room.
 [![Join the chat at https://gitter.im/jpdevries/eureka](https://badges.gitter.im/Join%20Chat.svg)](https://gitter.im/jpdevries/eureka?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
 
 ## 📚 Wiki
-Don't forget to [browse the Wiki](https://github.com/jpdevries/eureka/wiki) for [more information on the REST API](https://github.com/jpdevries/eureka/wiki/REST-API), [patterns](https://github.com/jpdevries/eureka/wiki/Patterns), [screenshots](https://github.com/jpdevries/eureka/wiki/Screenshots) and&nbsp;more.
+Don't forget to [browse the Wiki](https://github.com/markuptips/eureka/wiki) for [more information on the REST API](https://github.com/markuptips/eureka/wiki/REST-API), [patterns](https://github.com/markuptips/eureka/wiki/Patterns), [screenshots](https://github.com/markuptips/eureka/wiki/Screenshots) and&nbsp;more.
 
 ## 🍻 Support
 The Eureka Media Browser and supporting resources are provided free as in&nbsp;beer.  
@@ -461,7 +462,7 @@ ls bower_components/eureka-browser/client/build/assets/js # bundled and unbundle
 ```
 
 #### HTML
-The `<EurekaMediaBrowser>` React component is styled by a standard CSS stylesheet. Include the CSS for the appropriate version of the media browser. Reference the theming section for [more information on styling Eureka](https://github.com/jpdevries/eureka#-theming).
+The `<EurekaMediaBrowser>` React component is styled by a standard CSS stylesheet. Include the CSS for the appropriate version of the media browser. Reference the theming section for [more information on styling Eureka](https://github.com/markuptips/eureka#-theming).
 
 ```html
 <link rel="stylesheet" type="text/css" media="screen" href="bower_components/eureka-browser/client/build/assets/css/eureka.0.0.20.min.css">
@@ -557,7 +558,7 @@ The server side rendering and HTML&ndash;first design patterns begin progressive
 Eureka is on Crowdin. Please [contribute to our translations](https://crowdin.com/project/eureka-browser) if you are&nbsp;able.
 
 ## ♿️ Accessibility Proclaimer
-Eureka strives for WCAG Level AA success criteria in all scenarios with some accessibility preference features leaning towards Level AAA. Please [log *any* a11y issues here](https://github.com/jpdevries/eureka/issues).
+Eureka strives for WCAG Level AA success criteria in all scenarios with some accessibility preference features leaning towards Level AAA. Please [log *any* a11y issues here](https://github.com/markuptips/eureka/issues).
 
 ## ✅ Getting Started
 We're going to use `yarn` so make sure that is installed.
@@ -569,7 +570,7 @@ npm install yarn -g
 To fire up a testing server run the following:
 
 ```bash
-git clone -b release-2.0 git://github.com/jpdevries/eureka.git
+git clone -b release-2.0 git://github.com/markuptips/eureka.git
 cd eureka
 yarn prestart
 yarn build
@@ -614,7 +615,7 @@ The development server, like any other React app created with `create-react-app`
 
 ## 🗄 REST API
 Eureka is hungry for remote media sources. It needs a REST API to feed it JSON&nbsp;data.  
-Find docs at the [REST API wiki page](https://github.com/jpdevries/eureka/wiki/REST-API).
+Find docs at the [REST API wiki page](https://github.com/markuptips/eureka/wiki/REST-API).
 
 ### 💄 Decorating Actions
 Eureka's core Redux actions assume you'll be using a REST API. If REST isn't really your thing, or you need to modify the Redux actions for some other reason, you can decorate the actions Eureka will use. This is done using a Higher Order Component that wraps `EurekaMediaBrowser` and injects a `decoratedActions` property which will be applied as a shallow merge on top of the default&nbsp;actions. Reference this [Gist example of decorating actions](https://gist.github.com/jpdevries/e967056bd31cf6f01df0e431df68283b) for an example.
@@ -622,7 +623,7 @@ Eureka's core Redux actions assume you'll be using a REST API. If REST isn't rea
 ## 📠 Server Side Rendering
 Eureka is progressively enhanced with React to be asynchronous and a richer experience in capable browsers that successfully execute scripts. But Eureka's support doesn't end at modern browsers because its design process doesn't start there. Eureka is a semantic and synchronous HTML form before it is an enhanced Virtual&nbsp;DOM.  
 
-Reference the [Server Side Rendering Wiki page](https://github.com/jpdevries/eureka/wiki/Server-Side-Rendering) for documentations and examples on achieving world wide&nbsp;support.
+Reference the [Server Side Rendering Wiki page](https://github.com/markuptips/eureka/wiki/Server-Side-Rendering) for documentations and examples on achieving world wide&nbsp;support.
 
 ### ⌨️ Keyboard Shortcuts
 Eureka uses JavaScript events to enrich the user experience of keyboard&nbsp;users.
@@ -652,7 +653,7 @@ Eureka uses JavaScript events to enrich the user experience of keyboard&nbsp;use
 
 
 ## 🎨 Theming
-Request additional theming options and share your themes by [opening an issue](https://github.com/jpdevries/eureka/issues/new) or [joining the discussion on&nbsp;Gitter](https://gitter.im/jpdevries/eureka?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge).
+Request additional theming options and share your themes by [opening an issue](https://github.com/markuptips/eureka/issues/new) or [joining the discussion on&nbsp;Gitter](https://gitter.im/jpdevries/eureka?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge).
 
 | Variable        | Description  |
 | ------------- | -----|
@@ -696,7 +697,7 @@ Eureka is enhanced by a Masonry Layout mode.
 <img src="http://j4p.us/1S1h282v2J0N/Screen%20Shot%202017-04-30%20at%208.51.21%20PM.png" />
 </details><br>
 
-If you are using Eureka as a UMD Module (probably not) you'll need [to load Masonry first](https://github.com/jpdevries/eureka/wiki/Loading-Patterns-(WIP)). If you would not like Masonry to be included in your bundle, add Masonry to your Webpack excludes. Eureka will only enable the Masonry Layout if Masonry is available.
+If you are using Eureka as a UMD Module (probably not) you'll need [to load Masonry first](https://github.com/markuptips/eureka/wiki/Loading-Patterns-(WIP)). If you would not like Masonry to be included in your bundle, add Masonry to your Webpack excludes. Eureka will only enable the Masonry Layout if Masonry is available.
 
 ```js
 externals: {

@@ -406,6 +406,184 @@ and what a listing gives for free.
 Dropbox is the cheaper of the two (path-based, free dimensions, Range on
 download); Box is Drive's model with unique names. Neither is scheduled.
 
+### 4.2 YouTube channel (`createYouTubeSource`)
+
+A read-only catalogue rather than a drive: nothing in it has bytes of
+its own, as a Drive-native document has none (MS-52). The host that
+wants it is a picker for videos hosted elsewhere (a recipe's video, a
+channel's how-tos), where the choice is a URL and a title and the host
+renders the player itself. The driver speaks the YouTube Data API v3
+over `fetch` with an API key, no client library; the key is sent to
+`googleapis.com` only and never reaches the page.
+
+- **MS-57 Model.** `createYouTubeSource({ channelId, apiKey })` takes a
+  channel id (`UC…`) or a handle (`@name`, resolved through
+  `channels.list?forHandle=`). The root lists the channel's uploads
+  (its `relatedPlaylists.uploads` playlist) and its public playlists as
+  folders, one level deep: a playlist holds videos and no folders, so
+  the tree is the playlists with `children: []` and `listTree` of a
+  playlist is `[]`. Every video is a pseudo-file named
+  `{title}.youtube` (`extension` changes it): the title sanitised as a
+  filename, `/` shown as U+2215 as in Drive (MS-50), duplicates within
+  a directory suffixed ` (2)`, ` (3)` in listing order (MS-40). Private
+  and deleted videos appear in a playlist's items without details and
+  are not listed. `absoluteURL` is the watch page
+  (`https://www.youtube.com/watch?v={id}`), `fileSize` is 0,
+  `editedOn` and `createdOn` are the publish time. Every capability is
+  `false` (MS-09) and the handler refuses mutations before the driver
+  is asked; `open` serves the video as an Internet shortcut
+  (`[InternetShortcut]` `URL=`, the format of MS-84) and `zip` writes
+  one `{title}.url` per chosen video, stored uncompressed. Pictures:
+  `absolutePreviewURL` points at the preview route and `preview(p, {
+  width, format })` proxies the thumbnail from `i.ytimg.com`, choosing
+  the smallest of the 16:9 sizes YouTube publishes for the video
+  (`medium` 320×180, `maxres` 1280×720 when it exists) that is at least
+  `width` wide, else the largest; `high` and `standard` letterbox a 4:3
+  frame and are never offered. `renditions` lists those same sizes
+  with `width`, `height` and `type: image/jpeg`, and `dimensions` is
+  the largest of them, so the row reserves a 16:9 box (04 LAY-51).
+  `f=webp` fetches the `vi_webp` variant and falls back to the JPEG
+  when YouTube has none at that size; the ETag is
+  `"yt-{videoId}-{size}-{format}"`, since a video's picture changes
+  only when the video is replaced. A video YouTube has not pictured (a
+  live stream that has not started) lists without a preview and shows
+  the icon; `.youtube` maps to the video glyph.
+- **MS-58 Quota, paging and cache.** Every `list` call costs one unit of
+  the project's daily quota (10 000 by default) whatever the page size,
+  so the driver always asks for 50. A cold root listing costs
+  `channels.list` (1) + `playlists.list` (1 per 50 playlists) +
+  `playlistItems.list` (1 per 50 videos) + `videos.list` (1 per 50
+  video ids): a channel of 2 000 uploads is about 82 units, a playlist of
+  30 videos 2 units. Pages follow `nextPageToken` in sequence (the token
+  chain allows nothing else) up to `maxVideos` (default 5 000) per
+  directory, after which the rest of a longer playlist is not shown;
+  the `videos.list` batches of 50 go four at a time. Video details are
+  cached by id across directories, and a miss (a private or deleted id)
+  is cached too, so listing a playlist whose videos the root already
+  listed costs its `playlistItems` pages alone. Listings, the playlist
+  set and the channel are reused for `cacheTtl` (default fifteen
+  minutes; the Drive driver's thirty seconds would spend the day's
+  quota on a busy picker, and a channel changes rarely); with no
+  mutations there is nothing to invalidate but time. Within the TTL a
+  listing costs nothing, and an exhausted quota (`quotaExceeded`,
+  `rateLimitExceeded`, 429) surfaces as 503, so the client says the
+  source is unavailable rather than that the credentials are refused;
+  `keyInvalid` and 401/403 are 403, an unknown channel 404 (MS-08).
+  Thumbnails come from `i.ytimg.com` without the key and cost no quota.
+- **MS-59 What the entry carries.** Beyond the common fields, every
+  `.youtube` entry has `title` (the video's title as YouTube has it,
+  before any filename sanitising), `duration` in seconds from the ISO
+  8601 `contentDetails.duration` (0 for a live stream with no end; the
+  field MS-80 names for posters), and a `youtube` object: `videoId`,
+  `channelId`, `channelTitle`, `playlistId` when listed through a
+  playlist, `captions` (the uploader provided caption tracks; automatic
+  ones do not count), `embeddable` (the uploader allows playback off
+  youtube.com, which a host that embeds checks) and `embedUrl`, the
+  privacy-enhanced player page
+  (`https://www.youtube-nocookie.com/embed/{id}`) for a host's own
+  `<iframe>`, which sets no cookies until the viewer plays. The entry
+  schema allows additional properties, so the fields travel through the
+  API, the worker and `eureka-choose` unchanged; a host reads them from
+  the chosen items. Nothing in the row reads them yet: the row shows the
+  picture and the name, Expand opens the watch page in its own browsing
+  context, and a player appears only where a host puts one. A row that
+  plays the video in place after an explicit activation is the `embed`
+  media kind proposed in 02 (HTML-66h), not built.
+
+### 4.3 AT Protocol repository (`createAtprotoSource`)
+
+One repository on the AT Protocol network (a Bluesky account, or any
+account on any PDS) as a read-only source. The repo's own structure is
+the folder model: a collection is a folder of records, and the blobs
+the records carry sit under `blobs/`. Everything the driver reads is
+public, so there is no key, no login and nothing to leak; the driver
+speaks XRPC over `fetch`, no client library. The host that wants it is
+a picker over somebody's posts and pictures, where the choice is a
+record (its JSON, its `at://` URI) or a blob (an image, a video).
+
+Against the checklist of §4.1: addressing is by `at://{did}/{collection}/{rkey}`
+and by blob CID; path → item is direct (the path *is* the key); auth
+is none; listing is `com.atproto.repo.listRecords` per collection and
+`com.atproto.sync.listBlobs` for the blobs, both cursor-paged;
+dimensions come free from the records that reference a blob
+(`aspectRatio`), as Dropbox's `media_info` does; bytes are
+`com.atproto.sync.getBlob`, `Range` forwarded; rate limits are the PDS's
+(the reference implementation allows about 3 000 requests per five
+minutes per IP, answered 429).
+
+- **MS-90 Model and identity.** `createAtprotoSource({ identifier })`
+  takes a handle (`alice.bsky.social`, with or without `@`) or a DID
+  (`did:plc:…`, `did:web:…`). A handle is resolved the two ways the
+  protocol defines, a `_atproto.{handle}` DNS TXT record then
+  `https://{handle}/.well-known/atproto-did`; with `pds` given, the PDS's
+  own `com.atproto.identity.resolveHandle` is asked instead. The DID
+  document (`plc.directory` for `did:plc`, `/.well-known/did.json` for
+  `did:web`) names the PDS (`#atproto_pds`), unless `pds` says so.
+  `describeRepo` then lists the collections. All of that happens once,
+  on the first request, and is reused for `cacheTtl`. The root lists
+  one folder per collection, named by its NSID (`app.bsky.feed.post`),
+  plus `blobs` (`blobs: false` leaves it out); `collections` is an
+  allowlist of NSIDs or `prefix.*` patterns so a host shows only the
+  lexicons it understands (`["app.bsky.feed.post", "app.bsky.actor.*"]`).
+  The tree is those folders with `children: []`; nothing nests, a path
+  with two slashes is 404, an unknown collection is 404. Every
+  capability is `false` (MS-09) and the handler refuses mutations before
+  the driver is asked; the driver throws 403 anyway.
+- **MS-91 Entries.** A record lists as `{rkey}.json` in its collection:
+  a record key is `[A-Za-z0-9._:~-]`, so it is its own filename and no
+  renaming or deduplication is needed (unlike Drive, MS-40). The path
+  is the key and stays stable; the *display* is `title`, the first line
+  of the first human-readable string the record carries (`displayName`,
+  `name`, `title`, `text`, `description`, in that order, cut at 120
+  characters), absent when there is none (a like, a follow). `fileSize`
+  is the length of the record's JSON (two-space indented, trailing
+  newline), which is what `absoluteURL` serves and the zip writes;
+  `editedOn`/`createdOn` are the record's `createdAt`, else the time a
+  TID key encodes, else 0. `absolutePreviewURL` is the text-thumbnail
+  route (`__thumb`, 02 HTML-66c), which renders the JSON. A blob lists as
+  `blobs/{cid}.{ext}`, the extension from the MIME type the referencing
+  record declares (`image/jpeg` → `.jpg`, `video/mp4` → `.mp4`; `.bin`
+  when no listed record references it), `fileSize` from the reference's
+  `size`, `dimensions` from the parent object's `aspectRatio` when the
+  lexicon has one (Bluesky images and video; a ratio in lowest terms is
+  fine, the row only reserves proportions, 04 LAY-51), `alt` from its
+  `alt`, and times from the newest record that references it. By default
+  `absoluteURL` is `{urlPrefix}/blobs/{cid}.{ext}` and the handler
+  streams `getBlob` with `Range` forwarded (a PDS that ignores `Range`
+  gets its whole blob sent as 200, which browsers accept); with
+  `directBlobs: true` entries link straight to the PDS's `getBlob` URL
+  and the server never proxies bytes, as `publicBaseUrl` does for S3.
+  Previews of images are the blobs themselves; the `thumbnails` adapter
+  (§6) renders them like any other file.
+- **MS-92 Paging and cache.** `listRecords` is paged 100 at a time
+  (the method's maximum), newest first as the PDS orders them, following
+  the cursor in sequence up to `maxRecords` (default 5 000) per
+  collection; `listBlobs` 1 000 at a time up to `maxBlobs` (default
+  5 000). A collection's listing is cached `cacheTtl` (default five
+  minutes: a feed changes by the minute, but a picker refreshes its
+  listing on every navigation and a PDS answers 429 when pressed); the
+  blob index, which joins `listBlobs` with every blob reference in the
+  listed collections, is cached as long and reuses the collections'
+  cached listings, so listing `blobs/` after the collections costs the
+  `listBlobs` pages alone. A record past `maxRecords` is not listed but
+  still opens: `open` asks `getRecord` for a key the listing lacks. With
+  no mutations there is nothing to invalidate but time. Errors map as
+  MS-08 asks: `RepoNotFound`, `RecordNotFound`, `BlobNotFound` and an
+  unresolvable handle are 404; 429 and a taken-down, suspended or
+  deactivated repo are 503; 5xx is 502; within the TTL a cached listing
+  is served whatever the PDS says.
+- **MS-93 What the entry carries.** Every entry has an `atproto`
+  object: `did` and `cid` always; on a record `uri` (its `at://` URI),
+  `collection` and `rkey`; on a blob `mimeType` (as declared by the
+  record, `application/octet-stream` for an unreferenced one) and
+  `refs`, the `at://` URIs of the listed records that reference it. The
+  URI is there because it is the stable name a host stores and resolves
+  later, which the path is not once the host shows a different
+  allowlist; a host that embeds a post or fetches a blob by CID has what
+  it needs without parsing the path. As with YouTube (MS-59) the fields
+  travel through the API, the worker and `eureka-choose` unchanged.
+  Nothing in the row reads them.
+
 ## 5. WebDAV (`createWebDavSource`)
 
 One driver for every server that speaks RFC 4918: Nextcloud and ownCloud,
@@ -671,3 +849,8 @@ with spec, fixtures and a demo check; the rest follow.
   the 30 s cache and mutations are the only refresh.
 - Google Cloud Storage lacks `DeleteObjects`: fall back per key when the
   provider answers 400/501.
+- The `embed` media kind (02 HTML-66h, proposed): a row for hosted video
+  that plays in place after activation, with a PeerTube driver beside
+  the YouTube one (§4.2) to prove the kind is not YouTube-shaped. Until
+  then a hosted video is a `.youtube` pseudo-file whose picture is the
+  row and whose player is the host's.

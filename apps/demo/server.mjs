@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createEurekaHandler, createFilesystemSource, createS3Source, createGoogleDriveSource, createWebDavSource, createServiceAccountToken, createRefreshTokenProvider, createNamedThumbnailer, DRIVE_SCOPE, DRIVE_READONLY_SCOPE, cssAssets, elementAssets, escapeHtml, i18nAssets, loadCatalog } from '@markuptips/eureka-server';
+import { createEurekaHandler, createFilesystemSource, createS3Source, createGoogleDriveSource, createWebDavSource, createYouTubeSource, createAtprotoSource, createServiceAccountToken, createRefreshTokenProvider, createNamedThumbnailer, DRIVE_SCOPE, DRIVE_READONLY_SCOPE, cssAssets, elementAssets, escapeHtml, i18nAssets, loadCatalog } from '@markuptips/eureka-server';
 import { renderLevel0 } from '@markuptips/eureka-html';
 import { MEDIA_ROOT, seed } from './scripts/seed-media.mjs';
 
@@ -23,7 +23,7 @@ fs.mkdirSync(path.join(MEDIA_ROOT, 'uploads'), { recursive: true });
 
 const nav = (active) => {
   const items = [['/', 'Home'], ['/browser/', 'Server-rendered'], ['/client.html', 'Client-only'], ['/react.html', 'React'], ['/embed.html', 'Embed']];
-  return `<nav class="demo-nav" aria-label="Demo pages"><a class="demo-brand" href="/">Eureka</a><ul>${items.map(([href, label]) => `<li><a href="${href}"${href === active ? ' aria-current="page"' : ''}>${label}</a></li>`).join('')}</ul><a class="demo-nav-link" href="https://github.com/jpdevries/eureka/tree/main">Source</a></nav>`;
+  return `<nav class="demo-nav" aria-label="Demo pages"><a class="demo-brand" href="/">Eureka</a><ul>${items.map(([href, label]) => `<li><a href="${href}"${href === active ? ' aria-current="page"' : ''}>${label}</a></li>`).join('')}</ul><a class="demo-nav-link" href="https://github.com/markuptips/eureka/tree/main">Source</a></nav>`;
 };
 
 /** The server-rendered page: the Level 0 form inside the demo shell, wrapped in <eureka-browser> so the bundle enhances it. */
@@ -95,6 +95,16 @@ for (const e of envSets) {
       ...(e.WEBDAV_USERNAME !== undefined ? { username: e.WEBDAV_USERNAME } : {}), ...(e.WEBDAV_PASSWORD !== undefined ? { password: e.WEBDAV_PASSWORD } : {}), ...(e.WEBDAV_TOKEN ? { token: e.WEBDAV_TOKEN } : {}),
       ...(/^(1|true|yes)$/i.test(e.EUREKA_WEBDAV_READ_ONLY ?? '') ? { readOnly: true } : {})
     }));
+  }
+  // AT Protocol (spec 11 §4.3, read-only, no key): EUREKA_ATPROTO_REPO (a handle or DID), optional EUREKA_ATPROTO_COLLECTIONS (comma-separated NSIDs or prefixes)
+  if (e.EUREKA_ATPROTO_REPO && !sources.some((s) => s.name === (e.EUREKA_ATPROTO_NAME || 'atproto'))) {
+    const collections = (e.EUREKA_ATPROTO_COLLECTIONS || '').split(',').map((s) => s.trim()).filter(Boolean);
+    sources.push(createAtprotoSource({ id: sources.length, name: e.EUREKA_ATPROTO_NAME || 'atproto', identifier: e.EUREKA_ATPROTO_REPO, ...(e.EUREKA_ATPROTO_PDS ? { pds: e.EUREKA_ATPROTO_PDS } : {}), ...(collections.length ? { collections } : {}) }));
+  }
+  // YouTube (spec 11 §4.2, read-only): EUREKA_YOUTUBE_CHANNEL (a channel id or @handle) with YOUTUBE_API_KEY
+  if (e.EUREKA_YOUTUBE_CHANNEL && !sources.some((s) => s.name === (e.EUREKA_YOUTUBE_NAME || 'youtube'))) {
+    if (e.YOUTUBE_API_KEY) sources.push(createYouTubeSource({ id: sources.length, name: e.EUREKA_YOUTUBE_NAME || 'youtube', channelId: e.EUREKA_YOUTUBE_CHANNEL, apiKey: e.YOUTUBE_API_KEY }));
+    else console.error(`[demo] ${e.EUREKA_YOUTUBE_NAME || 'youtube'}: a channel is named but YOUTUBE_API_KEY is not set`);
   }
   if (!e.EUREKA_S3_BUCKET || !e.AWS_ACCESS_KEY_ID || !e.AWS_SECRET_ACCESS_KEY) continue;
   if (sources.some((s) => s.name === (e.EUREKA_S3_NAME || 'bucket'))) continue; // the shell and a file describing the same source

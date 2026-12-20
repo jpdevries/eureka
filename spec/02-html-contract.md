@@ -364,7 +364,12 @@ DOM order is the reading order and the tab order.
   costs one small image per row until Play; its text tracks are
   HTML-66g. Expand opens the file itself
   in its own browsing context, where the browser's viewer belongs. The
-  only `<object>` left in a row is the animated SVG of HTML-66b.
+  only `<object>` left in a row is the animated SVG of HTML-66b. Any
+  other kind of file the source pictures (`absolutePreviewURL` differing
+  from the file, 11 MS-04a: a `.youtube` pseudo-file's thumbnail, 11
+  MS-59) shows that picture the same way, as `img.eureka__media-preview`
+  with `width` and `height` from `dimensions` and `srcset` from
+  `renditions`, and the type icon with the filename otherwise.
 - **HTML-66e** An image no browser can decode (`tif`, `tiff`, `heic`,
   `heif`, `jxl`, `jp2`; the formats a browser shows are the ones
   `@markuptips/eureka-core`'s `browserDecodes` accepts) is never an `<img>` of the original. A row
@@ -416,6 +421,45 @@ DOM order is the reading order and the tab order.
   `{caption}` is `item.captionFor`, "Captions (English) for clip.mp4"
   (`item.captionForNoLanguage` without a language), the kind and
   language read from the sidecar's own name.
+- **HTML-66h (proposed, not built) Embedded media.** A new media kind
+  `embed` for a file that is a player page elsewhere rather than bytes
+  here: a YouTube video (11 §4.2), a PeerTube video, a Vimeo one. The
+  entry carries `embed: { provider, url, title?, duration?, poster?,
+  captions? }` (schema `entry.json`, `embed`, marked proposed), where
+  `url` is the player page meant for an `<iframe>` (for YouTube the
+  `youtube-nocookie.com` page; for PeerTube `/videos/embed/{uuid}` on
+  the instance), and `absoluteURL` stays the watch page Expand sends
+  the user to. The row is the picture the source gives (HTML-66d above)
+  under a Play control named "Play {filename}", exactly as an animated
+  image is still until played (HTML-66b): no request leaves the page
+  for the provider until the user activates Play. On activation the row
+  replaces the picture with `<iframe class="eureka__media-embed"
+  src="{embed.url}?autoplay=1" title="{title}" allow="autoplay;
+  fullscreen; picture-in-picture" sandbox="allow-scripts
+  allow-same-origin allow-presentation"
+  referrerpolicy="strict-origin-when-cross-origin">`, sized by
+  `dimensions` (16:9 when unknown), one playing at a time per instance
+  as HTML-66b keeps one animation playing; Escape or Pause returns the
+  picture and drops the frame. Table and list never embed (the row is
+  too small; they offer Play as a link to the watch page). Level 0
+  shows the picture as a link to the watch page: no script, no frame.
+  `type:embed` finds them in the filter; `is:captioned` (from
+  `embed.captions`) is open. The kind must not be YouTube-shaped, which
+  is why the second driver is PeerTube: a federated instance where
+  `url` is on the instance's own origin, the picture comes from
+  `/lazy-static/previews/{uuid}.jpg`, the API
+  (`/api/v1/video-channels/{handle}/videos`, paged with `start` and
+  `count`, no key) is public, captions are listed at
+  `/api/v1/videos/{id}/captions`, and the player takes the same
+  `autoplay` parameter; a kind that fits both with no provider branch
+  in the client is the acceptance test. Deliberately out: oEmbed
+  discovery (a request to the provider per row), provider scripts (the
+  YouTube IFrame API), and playing in table or list. Open questions:
+  whether `embed.url` may be any origin or only the provider the
+  source names (a source should name it, so the client can refuse the
+  rest); whether a chosen `embed` item hands `eureka-choose` the watch
+  URL or the embed URL (both, on the entry); and the keyboard model
+  inside the frame, which the provider owns.
 - **HTML-67** Name cell: the filename with a `<wbr>` after every 8
   characters so long names wrap. When renaming inline it becomes
   editable; Enter commits, Escape cancels, empty names are rejected.
