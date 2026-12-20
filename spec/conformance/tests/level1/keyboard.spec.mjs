@@ -184,9 +184,12 @@ test('KEY-29 Shift+F10 opens the row menu as a popover; arrows, typeahead, Enter
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
-test('HTML-68 Expand opens the item in a named tab per row, and a second Expand reuses it', async ({ page }) => {
+test('HTML-68,KEY-B10 with quickPreview off, Expand opens the item in a named tab per row, and a second Expand reuses it', async ({ page }) => {
   v3only('named browsing context per row');
+  await page.locator('eureka-browser').evaluate((el) => el.setAttribute('no-quick-preview', ''));
+  await expect(rowNamed(page, 'schildpad.jpg')).toBeVisible();
   const row = await focusRow(page, 'schildpad.jpg');
+  await expect(row.getByRole('link', { name: 'Expand schildpad.jpg' })).not.toHaveAttribute('aria-haspopup', /./);
   const expand = row.getByRole('link', { name: 'Expand schildpad.jpg' });
   await expect(expand).toHaveAttribute('target', await row.getAttribute('id'));
   const [popup] = await Promise.all([page.waitForEvent('popup'), expand.click()]);

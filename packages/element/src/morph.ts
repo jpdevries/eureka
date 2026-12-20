@@ -58,6 +58,11 @@ export function morphNode(from: ChildNode, to: ChildNode, options: MorphOptions 
     if (!f.classList.contains('eureka__card') || f.getAttribute('data-path') !== t.getAttribute('data-path')) { f.replaceWith(t); return; }
     morphCard(f, t); return;
   }
+  if (t.classList.contains('eureka__preview__content')) {
+    // the Quick Preview's host element (02 HTML-97b): written once, then the host's; one for another item is replaced
+    if (!f.classList.contains('eureka__preview__content') || f.getAttribute('data-path') !== t.getAttribute('data-path')) f.replaceWith(t);
+    return;
+  }
   morphAttributes(f, t);
   syncControl(f, t);
   if (t.tagName !== 'TEXTAREA') morphChildren(f, t, options);

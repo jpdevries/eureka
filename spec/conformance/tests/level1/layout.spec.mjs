@@ -1,6 +1,6 @@
 // Level 1: layout modes at wide and narrow widths (spec/04). Runs in the
 // "enhanced" (desktop) and "enhanced-narrow" (phone) projects.
-import { test, expect, openDirectory, rows, rowNamed, focusRow, setView, control, isVisuallyHidden, v3only } from '../helpers.mjs';
+import { test, expect, openDirectory, rows, rowNamed, focusRow, setView, control, isVisuallyHidden, v3only, spaceSelect } from '../helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await openDirectory(page, 'assets/img'); });
 
@@ -154,7 +154,7 @@ test('LAY-15a on a phone the choose bar stays in reach of a long listing without
   await expect(choose).toBeDisabled();
   expect(await barInView(page)).toBe(false);
   await rows(page).first().focus();
-  await page.keyboard.press('Space');
+  await spaceSelect(page);
   await expect(choose).toBeEnabled();
   await expect.poll(() => barInView(page)).toBe(true);
   for (let i = 1; i <= 12; i++) {
@@ -170,7 +170,7 @@ test('LAY-15a wide layout: the choose bar stays in the frame and never sticks', 
   v3only('sticky choose bar below 40em only (04 LAY-15a)');
   test.skip(testInfo.project.name.includes('narrow'), 'the wide layout');
   await rows(page).first().focus();
-  await page.keyboard.press('Space');
+  await spaceSelect(page);
   const choose = chooseButton(page);
   await expect(choose).toBeEnabled();
   expect(await choose.evaluate((button) => getComputedStyle(button.parentElement).position)).toBe('static');

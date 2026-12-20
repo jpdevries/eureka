@@ -3,7 +3,9 @@ import { basename, cssSafe, defaultKeymap, folderPaths, hostIdOf, normalizeGotoP
 import { attr, html, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden } from './icon.js';
+import { liveBindings } from './kbd.js';
 import { media } from './row.js';
+import { previewDialog } from './preview.js';
 
 export function dialogs(ctx: Ctx): Raw {
   const { state, t, ids } = ctx;
@@ -15,6 +17,7 @@ export function dialogs(ctx: Ctx): Raw {
   const shell = (cls: string, title: string, body: Raw, focusTitle = false) => html`<dialog class="eureka__modal ${cls}" id="${ids.id('dialog')}" aria-labelledby="${titleId}" data-dialog="${d.kind}"><div class="eureka__modal-panel"><h2 id="${titleId}"${attr('tabindex', focusTitle ? '-1' : null)}${attr('autofocus', focusTitle)}>${title}</h2>${body}</div></dialog>`;
   const buttons = (primary: Raw) => html`<div class="flex-bar eureka__button-bar">${html`<button type="button" class="growable" data-action="dialog-cancel">${t('cancel')}</button>`}${primary}</div>`;
   switch (d.kind) {
+    case 'preview': { const item = selectFiles(state).find((f) => f.path === d.target); return item ? previewDialog(ctx, item, ids.id('dialog'), titleId) : html``; }
     case 'shortcuts': return shell('eureka__shortcuts-modal', t('shortcuts'), shortcuts(ctx, html`<div class="flex-bar eureka__button-bar"><button type="button" class="growable eureka__primary" data-action="dialog-cancel">${t('shortcuts.close')}</button></div>`), true);
     case 'createDirectory': {
       const existing = selectFolders(state).map((f) => f.foldername ?? '');
@@ -147,7 +150,14 @@ function shortcuts(ctx: Ctx, footer: Raw): Raw {
     : html`${keys.map((k, i) => html`${i ? html`<span class="eureka__chord-or">, </span>` : ''}${chordLabel(k, t, mac)}`)}`;
   // host shortcut slots (05 KEY-A1a) are described by the action's own label, and only while the action is registered
   const hostLabel = (action: string) => { const id = hostIdOf(action); return id === null ? null : ctx.level > 0 ? ctx.actions?.find((a) => a.id === id)?.label ?? '' : ''; };
-  const rowsFor = (scope: 'instance' | 'row') => keymap.describe().filter((b) => b.scope === scope && !hide.has(b.action) && hostLabel(b.action) !== '').map((b) => html`<tr><th scope="row">${hostLabel(b.action) ?? t('shortcut.' + b.action)}</th><td>${chords(b.chords)}</td></tr>`);
+  // an action with a binding per choose mode (05 KEY-21a) is one row, with the chords live in the current mode
+  const described = liveBindings(ctx).reduce<Array<{ action: string; scope: 'instance' | 'row'; chords: string[] }>>((list, b) => {
+    const same = list.find((x) => x.action === b.action && x.scope === b.scope);
+    if (same) same.chords.push(...b.chords); else list.push({ action: b.action, scope: b.scope, chords: [...b.chords] });
+    return list;
+  }, []);
+  const label = (action: string) => t(action === 'expandItem' && !config.quickPreview ? 'shortcut.expandItem.tab' : 'shortcut.' + action); // 05 KEY-B10
+  const rowsFor = (scope: 'instance' | 'row') => described.filter((b) => b.scope === scope && !hide.has(b.action) && hostLabel(b.action) !== '').map((b) => html`<tr><th scope="row">${hostLabel(b.action) ?? label(b.action)}</th><td>${chords(b.chords)}</td></tr>`);
   const extra = html`<tr><th scope="row">${t('shortcut.rowActions')}</th><td>${chordLabel('ArrowRight', t, mac)}<span class="eureka__chord-or">, </span>${chordLabel('ArrowLeft', t, mac)}</td></tr>`; // KEY-B2 focus movement, not a keymap binding
   return html`<p>${t('shortcuts.intro')}</p>
     <table class="eureka__shortcuts"><caption>${t('shortcuts.scope.instance')}</caption><tbody>${rowsFor('instance')}</tbody></table>

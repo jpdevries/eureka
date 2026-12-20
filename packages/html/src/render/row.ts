@@ -17,10 +17,14 @@ export function breakableName(name: string): Raw {
 /** Is this animated item playing? Only when the user asked for it (02 HTML-66b): nothing plays by default. */
 export function isPlaying(ctx: Ctx, item: FileEntry): boolean { return !!item.animated && ctx.level > 0 && !!ctx.playing?.has(item.path); }
 
-export function media(ctx: Ctx, item: FileEntry, { controls = true, width, height }: { controls?: boolean; width?: number; height?: number } = {}): Raw {
+/**
+ * `sizes` replaces the mode's `sizes` for responsive images, and `original` shows an image the browser decodes from the
+ * file itself and not its thumbnail: the Quick Preview's large view (02 HTML-97a).
+ */
+export function media(ctx: Ctx, item: FileEntry, { controls = true, width, height, sizes, original = false }: { controls?: boolean; width?: number; height?: number; sizes?: string; original?: boolean } = {}): Raw {
   const { t, state, level } = ctx;
   const kind = mediaKind(item.filename);
-  const src = item.absolutePreviewURL || item.absoluteURL;
+  const src = original && kind === 'image' && browserDecodes(item.filename) ? item.absoluteURL : item.absolutePreviewURL || item.absoluteURL;
   const alt = item.alt ?? '';
   const dims = item.dimensions ? attr('width', item.dimensions[0]).value + attr('height', item.dimensions[1]).value : '';
   switch (kind) {
@@ -30,7 +34,7 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
       if (!rends.length && (!item.absolutePreviewURL || item.absolutePreviewURL === item.absoluteURL) && !browserDecodes(item.filename)) return skeleton(ctx, item);
       // the <img> carries the fallback format: the last type listed (hosts list modern formats first, HTML-66a)
       const fallbackType = rends.length ? rends[rends.length - 1]!.type : undefined;
-      const img = html`<img src="${src}" alt="${alt}" loading="lazy" decoding="async"${raw(dims)}${rends.length ? attr('sizes', IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === fallbackType).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
+      const img = html`<img src="${src}" alt="${alt}" loading="lazy" decoding="async"${raw(dims)}${rends.length ? attr('sizes', sizes ?? IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === fallbackType).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
       if (item.animated && level > 0) { // still until played (02 HTML-66b); the element pauses or plays what the markup declares
         const playing = isPlaying(ctx, item);
         const ratio = item.dimensions ? ` style="aspect-ratio: ${item.dimensions[0]} / ${item.dimensions[1]}"` : '';
@@ -41,7 +45,7 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
       const byType = new Map<string, typeof rends>();
       for (const r of rends) { const k = r.type ?? 'fallback'; byType.set(k, [...(byType.get(k) ?? []), r]); }
       const sources = [...byType.entries()].filter(([type]) => type.startsWith('image/') && (type === 'image/avif' || type === 'image/webp'))
-        .map(([type, rs]) => html`<source type="${type}" sizes="${IMAGE_SIZES[state.view.mode] ?? '100cqi'}" srcset="${rs.map((r) => `${r.url} ${r.width}w`).join(', ')}">`);
+        .map(([type, rs]) => html`<source type="${type}" sizes="${sizes ?? IMAGE_SIZES[state.view.mode] ?? '100cqi'}" srcset="${rs.map((r) => `${r.url} ${r.width}w`).join(', ')}">`);
       if (!sources.length) return img; // one format: a plain <img srcset> (HTML-66a)
       return html`<picture>${sources}${img}</picture>`;
     }
@@ -57,7 +61,7 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
       const preview = item.absolutePreviewURL && item.absolutePreviewURL !== item.absoluteURL ? item.absolutePreviewURL : null;
       if (preview) {
         const rends = item.renditions ?? [];
-        return html`<img class="eureka__media-preview eureka__media-pdf" src="${preview}" alt="${alt}" loading="lazy" decoding="async"${rends.length ? attr('sizes', IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
+        return html`<img class="eureka__media-preview eureka__media-pdf" src="${preview}" alt="${alt}" loading="lazy" decoding="async"${rends.length ? attr('sizes', sizes ?? IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
       }
       return html`<p class="eureka__file-placeholder eureka__pdf-placeholder">${icon(ctx, 'file-pdf-o')} <span>${displayName(item)}</span></p>`;
     }
@@ -71,7 +75,7 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
       const preview = item.absolutePreviewURL && item.absolutePreviewURL !== item.absoluteURL ? item.absolutePreviewURL : null;
       if (preview) {
         const rends = item.renditions ?? [];
-        return html`<img class="eureka__media-preview" src="${preview}" alt="${alt}" loading="lazy" decoding="async"${raw(dims)}${rends.length ? attr('sizes', IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
+        return html`<img class="eureka__media-preview" src="${preview}" alt="${alt}" loading="lazy" decoding="async"${raw(dims)}${rends.length ? attr('sizes', sizes ?? IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === rends[rends.length - 1]!.type).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
       }
       return html`<p class="eureka__file-placeholder">${icon(ctx, iconForExtension(extname(item.filename)))} <span>${displayName(item)}</span></p>`;
     }
@@ -94,7 +98,7 @@ function card(tag: string, item: FileEntry, picture: Raw): Raw {
 }
 
 /** One action a row offers (HTML-68): the toolbar and the context menu (HTML-71) render the same list. */
-export interface RowAction { kind: string; label: string; action?: string; cls?: string; href?: string; target?: string; download?: boolean; host?: { id: string; icon?: string }; /** Opens a dialog (aria-haspopup): Move to…, Copy to… (02 HTML-91a). */ dialog?: boolean }
+export interface RowAction { kind: string; label: string; action?: string; cls?: string; href?: string; target?: string; download?: boolean; host?: { id: string; icon?: string }; /** Opens a dialog (aria-haspopup): Move to…, Copy to… (02 HTML-91a), and Expand with the Quick Preview (02 HTML-97). */ dialog?: boolean }
 
 /** Host actions offered for this entry (02 HTML-68a), after the built-ins; Level 1+ only. */
 function hostRowActions(ctx: Ctx, entry: Entry): RowAction[] {
@@ -109,7 +113,8 @@ export function rowActions(ctx: Ctx, item: FileEntry): RowAction[] {
   const { t, state: { config } } = ctx;
   const can = selectCan(ctx.state);
   const n = item.filename;
-  const list: RowAction[] = [{ kind: 'expand', label: t('expand'), action: 'expandItem', href: item.absoluteURL, target: rowTargetName(ctx, item) }];
+  // Expand stays a link (02 HTML-68): with the Quick Preview on, a plain activation opens the dialog and anything else is the browser's
+  const list: RowAction[] = [{ kind: 'expand', label: t('expand'), action: 'expandItem', href: item.absoluteURL, target: rowTargetName(ctx, item), ...(ctx.level > 0 && config.quickPreview ? { dialog: true } : {}) }];
   if (item.animated && ctx.level > 0) list.push({ kind: 'play', label: t(isPlaying(ctx, item) ? 'animation.pause' : 'animation.play'), action: 'toggleAnimation', cls: 'eureka__play-btn' });
   if (config.allowChoose) list.push({ kind: 'choose', label: t('choose'), action: 'chooseItem' });
   if (config.allowCrop && isCroppable(n)) list.push({ kind: 'crop', label: t('crop'), cls: 'eureka__crop-btn' });
@@ -153,7 +158,7 @@ function renderActions(ctx: Ctx, n: string, path: string, list: RowAction[], idP
     const keys = a.action ? keyshortcuts(ctx, a.action) : '';
     const body = html`${a.host?.icon ? icon(ctx, a.host.icon) : ''}${a.label}${hidden(' ' + shown)}${a.action ? kbdHint(ctx, a.action) : ''}`;
     if (a.host) return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="host" data-host-action="${a.host.id}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
-    if (a.href) return html`<a class="button eureka__action" id="${ids.item(idPrefix + a.kind, item.filename)}" href="${a.href}"${attr('target', a.target ?? null)}${attr('download', a.download ? n : null)} data-action="${a.kind}"${raw(roving(i))}${keys}>${body}</a>`;
+    if (a.href) return html`<a class="button eureka__action" id="${ids.item(idPrefix + a.kind, item.filename)}" href="${a.href}"${attr('target', a.target ?? null)}${attr('download', a.download ? n : null)} data-action="${a.kind}"${attr('data-path', a.dialog ? item.path : null)}${attr('aria-haspopup', a.dialog ? 'dialog' : null)}${raw(roving(i))}${keys}>${body}</a>`;
     if (a.kind === 'open') return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="navigate" data-cd="${item.path}" data-path="${item.path}"${raw(roving(i))}${keys}>${body}</button>`;
     return html`<button type="button" class="${classes('eureka__action', a.cls)}" id="${ids.item(idPrefix + a.kind, item.filename)}" data-action="${a.kind}" data-path="${item.path}"${attr('aria-haspopup', a.dialog ? 'dialog' : null)}${raw(roving(i))}${keys}>${body}</button>`;
   });

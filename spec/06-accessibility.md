@@ -210,6 +210,31 @@ Covered by 05. In addition:
   Crop as (Save as name), Download. Pointer-only cropper gestures are
   mirrored by these controls.
 
+- **A11Y-73 Quick Preview** (02 HTML-97).
+  - It is a native `<dialog>` opened modally and named by its title,
+    the entry's display name. Everything outside it is inert, the
+    listing included (A11Y-70), so a host needs no `aria-hidden` pass
+    of its own.
+  - Focus moves to Close on open (05 KEY-B12). On close it returns to
+    the row of the item shown, looked up by path, because rows are
+    redrawn while the dialog is open; a windowed listing renders that
+    row first. When the item is gone, focus goes to the focused row,
+    else the first.
+  - Nothing moves or plays by itself, and the dialog has no opening
+    transition. One added later runs only under
+    `prefers-reduced-motion: no-preference`.
+  - At 320 CSS px wide the dialog needs no sideways scrolling (WCAG
+    1.4.10). Its body is a tab stop, so a keyboard user can scroll it
+    (axe `scrollable-region-focusable`). Controls meet A11Y-40 and 05
+    KEY-C1; under forced colours the dialog has a visible edge (08).
+  - Not yet tried with a screen reader: VoiceOver in Safari and NVDA
+    in Firefox are owed before this clause is called met.
+  - For hosts: a dialog library that hides the rest of the page with
+    `aria-hidden` may skip any container holding an `aria-live`
+    element, and the instance holds several. A host that opens its own
+    dialog over the browser (after cancelling `eureka-expand`, 07
+    STATE-50c) sets `inert` on the instance's container while it is up.
+
 - **A11Y-75** The row context menu (02 HTML-71) is a `popover="manual"`
   in the top layer, not a dialog: the page stays interactive and nothing
   is made `inert`. Light dismiss is off, so the element itself closes it

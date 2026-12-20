@@ -22,6 +22,13 @@ describe('element configuration', () => {
     expect(configFromAttributes(el).hideCaptionFiles).toBe(true);
     expect(ATTRIBUTES).toContain('hide-caption-files');
   });
+  it('no-quick-preview gives Expand its tab back; the preview is on by default (01 CON-12c)', () => {
+    const el = document.createElement('eureka-browser');
+    expect(buildConfig(el, undefined).quickPreview).toBe(true);
+    el.setAttribute('no-quick-preview', '');
+    expect(configFromAttributes(el).quickPreview).toBe(false);
+    expect(ATTRIBUTES).toContain('no-quick-preview');
+  });
   it('no-remember-location opens at source/path every time; the location is remembered by default (01 CON-11a)', () => {
     const el = document.createElement('eureka-browser');
     expect(buildConfig(el, undefined).rememberLocation).toBe(true);

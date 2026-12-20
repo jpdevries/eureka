@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardTagFor, normalizeCards } from './cards.js';
+import { cardTagFor, normalizeCards, previewTagFor } from './cards.js';
 import type { Entry } from './types.js';
 
 const file = (card?: unknown): Entry => ({ directory: '/', path: 'a.json', filename: 'a.json', absoluteURL: '/a.json', editedOn: 0, fileSize: 1, ...(card === undefined ? {} : { card }) } as Entry);
@@ -32,5 +32,24 @@ describe('host-defined cards (01 CON-12b, 11 MS-04f)', () => {
     expect(cardTagFor(cards, file(7), 'grid')).toBeNull();
     expect(cardTagFor(undefined, file('recipe'), 'grid')).toBeNull();
     expect(cardTagFor({ recipe: 'div' }, file('recipe'), 'grid')).toBeNull(); // an unvalidated map never yields a plain tag
+  });
+});
+
+describe('host-defined previews (01 CON-12c)', () => {
+  it('validates the map as cards are, and names itself in the warnings', () => {
+    const { cards, warnings } = normalizeCards({ recipe: 'recipe-preview', plain: 'div' }, 'previews');
+    expect({ ...cards }).toEqual({ recipe: 'recipe-preview' });
+    expect(warnings.join('\n')).toMatch(/preview/);
+    expect(normalizeCards(['x-y'], 'previews').warnings[0]).toContain('`previews`');
+  });
+  it('gives the tag for a mapped file whatever the view mode, and nothing for a folder or an unmapped card', () => {
+    const previews = { recipe: 'recipe-preview' };
+    expect(previewTagFor(previews, file('recipe'))).toBe('recipe-preview');
+    expect(previewTagFor(previews, file('post'))).toBeNull();
+    expect(previewTagFor(previews, file())).toBeNull();
+    expect(previewTagFor(previews, folder)).toBeNull();
+    expect(previewTagFor(previews, file('toString'))).toBeNull();
+    expect(previewTagFor(undefined, file('recipe'))).toBeNull();
+    expect(previewTagFor({ recipe: 'div' }, file('recipe'))).toBeNull();
   });
 });

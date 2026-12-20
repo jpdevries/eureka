@@ -187,11 +187,30 @@ around it.
   download handling applies (the `download` attribute, HTML-68).
 - **KEY-B11** Play/Pause (KEY-31, `Alt+P`) toggles playback of the
   focused animated item (02 HTML-66b); it does nothing on a still item.
-- **KEY-B10** Expand (KEY-21) opens the item in the row's named browsing
-  context, the same name the Expand link targets (02 HTML-68), so the
-  keyboard and the link share one tab per item.
+- **KEY-B10** Expand (KEY-21, `Alt+Space`) opens the Quick Preview of
+  the focused item (02 HTML-97). In single mode Space alone does the
+  same (KEY-21a), as in a file manager's quick look; in multiple mode
+  Space stays the checkbox (KEY-24), which is what Space is on a
+  checkbox everywhere. With `quickPreview` off (01) KEY-21a is not
+  bound, Space in single mode selects the item as before, and KEY-21
+  opens the item in the row's named browsing context, the same name the
+  Expand link targets (02 HTML-68), so the keyboard and the link share
+  one tab per item. On Windows `Alt+Space` is also the window's system
+  menu; whether the page hears it first is untested, and a host there
+  can rebind `expandItem` (KEY-A1).
+- **KEY-B12 Keys and the Quick Preview.** Focus starts on Close, so
+  Space or Enter closes the preview at once: Space on a row and Space
+  again is open and shut. Escape closes it (KEY-B5). A held key acts
+  once: the key repeats of Space and Enter do not shut a preview they
+  opened, and on a row or on the Expand link they do nothing, so a held
+  key neither reopens a preview it shut nor chooses or ticks again and
+  again. The Space that opened the preview is released on Close, which
+  MUST NOT take that for a press. Space on the Expand link activates
+  it, as on a button, since it opens a dialog. Keys inside the body
+  belong to the body: a video's own keys, the scroller's, a host
+  element's.
 - **KEY-B7** Double-click or double-tap on a media cell chooses the item;
-  Enter on the focused row selects and chooses it; on a folder row (02 HTML-62) Enter opens the folder instead, since a folder is never chosen. In single mode Space (KEY-24) selects the focused row without choosing it, so a keyboard user can mark an item, keep arrowing, and commit with Choose; in multiple mode Space toggles the checkbox. The grid is one tab stop in every mode (02 HTML-63): Tab enters it at the remembered row, arrows move inside, and the only further stop belonging to an item is its toolbar (table, list) or its tile menu button (thumb, grid, masonry; 02 HTML-71a). There MUST be no action that
+  Enter on the focused row selects and chooses it; on a folder row (02 HTML-62) Enter opens the folder instead, since a folder is never chosen. In single mode Space (KEY-21a) opens the Quick Preview of the focused row, which selects it without choosing it, so a keyboard user can still mark an item, keep arrowing, and commit with Choose (with `quickPreview` off, Space selects and a second Space unselects, KEY-24); in multiple mode Space toggles the checkbox. The grid is one tab stop in every mode (02 HTML-63): Tab enters it at the remembered row, arrows move inside, and the only further stop belonging to an item is its toolbar (table, list) or its tile menu button (thumb, grid, masonry; 02 HTML-71a). There MUST be no action that
   is available only by double-click.
 
 ## 3. Visible focus

@@ -48,6 +48,12 @@ component in an element with `class="eureka-root"` that gives it a height.
 - **`cards`**: host-defined cards (spec 01 CON-12b): an entry's `card`
   name to the tag of a custom element you define, set as the element's
   property. Keep the object stable between renders.
+- **`previews`** and **`onExpand(detail, event)`**: the Quick Preview
+  (spec 02 HTML-97) that Expand opens. `previews` maps an entry's `card`
+  name to the tag of the custom element that is the preview's body.
+  `event.preventDefault()` in `onExpand` opens nothing, for a dialog of
+  your own; hand focus back with the element's `focusItem(path)`.
+  `noQuickPreview` makes Expand open a tab again.
 - **`markup`**: a server-rendered Level 0 form (the string
   `renderLevel0()` of `@markuptips/eureka-html` returns) to enhance, rendered through
   `dangerouslySetInnerHTML` so it hydrates. Keep it referentially stable:
@@ -55,7 +61,7 @@ component in an element with `class="eureka-root"` that gives it a height.
   `children` show until the element starts; with neither, the element
   fetches everything itself.
 - **`ref`** gives the element, with its methods (STATE-52) `navigate(source,
-  path)`, `setView(mode)`, `refresh()`, `choose()`, `dismiss()` (what
+  path)`, `setView(mode)`, `refresh()`, `choose()`, `focusItem(path)`, `dismiss()` (what
   Escape would do, for a dialog library that hears the key first; 05
   KEY-B5a), and the `state`,
   `store`, `engineMode` getters.

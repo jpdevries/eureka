@@ -19,15 +19,16 @@ export const CARD_MODES: ReadonlySet<ViewMode> = new Set<ViewMode>(['thumb', 'gr
 export const isCardName = (name: unknown): name is string => typeof name === 'string' && name.length <= 317 && NAME.test(name);
 export const isCardTag = (tag: unknown): tag is string => typeof tag === 'string' && TAG.test(tag) && !RESERVED.has(tag);
 
-/** Validate what the host registered (01 CON-12b): bad pairs are dropped with a warning, never thrown. */
-export function normalizeCards(input: unknown): { cards: Record<string, string>; warnings: string[] } {
+/** Validate what the host registered (01 CON-12b, CON-12c): bad pairs are dropped with a warning, never thrown. `option` names the map in the warnings. */
+export function normalizeCards(input: unknown, option: 'cards' | 'previews' = 'cards'): { cards: Record<string, string>; warnings: string[] } {
   const cards: Record<string, string> = Object.create(null) as Record<string, string>;
   const warnings: string[] = [];
   if (input === undefined || input === null) return { cards, warnings };
-  if (typeof input !== 'object' || Array.isArray(input)) return { cards, warnings: ['Eureka: `cards` must be an object of card name to custom element tag; ignored.'] };
+  if (typeof input !== 'object' || Array.isArray(input)) return { cards, warnings: [`Eureka: \`${option}\` must be an object of card name to custom element tag; ignored.`] };
   for (const [name, tag] of Object.entries(input as Record<string, unknown>)) {
-    if (!isCardName(name)) { warnings.push(`Eureka: card name ${JSON.stringify(name)} must match ${NAME}; dropped.`); continue; }
-    if (!isCardTag(tag)) { warnings.push(`Eureka: card "${name}" needs the tag of a custom element (lowercase, with a hyphen), not ${JSON.stringify(tag)}; dropped.`); continue; }
+    const what = option === 'previews' ? 'preview' : 'card';
+    if (!isCardName(name)) { warnings.push(`Eureka: ${what} name ${JSON.stringify(name)} must match ${NAME}; dropped.`); continue; }
+    if (!isCardTag(tag)) { warnings.push(`Eureka: ${what} "${name}" needs the tag of a custom element (lowercase, with a hyphen), not ${JSON.stringify(tag)}; dropped.`); continue; }
     cards[name] = tag;
   }
   return { cards, warnings };
@@ -39,5 +40,14 @@ export function cardTagFor(cards: Cards | undefined, entry: Entry, mode: ViewMod
   const name = (entry as { card?: unknown }).card;
   if (!isCardName(name) || !Object.prototype.hasOwnProperty.call(cards, name)) return null;
   const tag = cards[name];
+  return isCardTag(tag) ? tag : null;
+}
+
+/** The tag that is the Quick Preview's body for `entry` (01 CON-12c), or null when Eureka shows its own view: no `card`, no mapping, a folder. Every mode: a preview needs no tile. */
+export function previewTagFor(previews: Cards | undefined, entry: Entry): string | null {
+  if (!previews || !isFile(entry)) return null;
+  const name = (entry as { card?: unknown }).card;
+  if (!isCardName(name) || !Object.prototype.hasOwnProperty.call(previews, name)) return null;
+  const tag = previews[name];
   return isCardTag(tag) ? tag : null;
 }
