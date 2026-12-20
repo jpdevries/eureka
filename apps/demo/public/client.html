@@ -20,7 +20,7 @@
 </main>
 <script type="module">
   const el = document.querySelector('eureka-browser');
-  // Alt text suggestions (spec 01 CON-12b): on-device in desktop Chrome with the Prompt API; hidden elsewhere.
+  // Alt text suggestions (spec 01 CON-12c): on-device in desktop Chrome with the Prompt API; hidden elsewhere.
   // The demo's media source cannot store alt text, so accepted text lives in this page until it reloads.
   el.config = {
     altText: true,
@@ -30,6 +30,42 @@
     }
   };
   el.addEventListener('eureka-error', (e) => console.error('eureka-error', e.detail));
+
+  // A host-defined card (spec 01 CON-12b, 02 HTML-66i). The AT Protocol source names each record's collection as its
+  // `card`; this page draws Bluesky posts with an element of its own in thumb, grid and masonry modes. The front is the
+  // post as real text; the back is the picture Eureka would have shown (slotted) with the record's address. The card
+  // adds no tab stop and does nothing on a click (a click focuses the row, a double-click chooses it): turning it over
+  // is a host action, in the row menu and the path bar and on Alt+Shift+O.
+  customElements.define('bsky-post-card', class extends HTMLElement {
+    #entry;
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).innerHTML = `<style>
+        :host { box-sizing: border-box; overflow: hidden; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 0.5rem; background: Canvas; color: CanvasText; }
+        .face { box-sizing: border-box; block-size: 100%; padding: 6cqi; display: flex; flex-direction: column; gap: 3cqi; }
+        .face[hidden] { display: none; }
+        .text { margin: 0; flex: 1; overflow: hidden; font-size: clamp(0.75rem, 6.5cqi, 1.5rem); line-height: 1.35; overflow-wrap: anywhere; }
+        .meta { margin: 0; font-size: clamp(0.625rem, 4cqi, 0.875rem); opacity: 0.8; overflow-wrap: anywhere; }
+        ::slotted(*) { flex: 1; min-block-size: 0; inline-size: 100%; object-fit: cover; object-position: top; }
+        @media (prefers-reduced-motion: no-preference) { .face:not([hidden]) { animation: turn 0.2s ease-out; } }
+        @keyframes turn { from { opacity: 0; transform: scaleX(0.9); } }
+      </style>
+      <div class="face front"><p class="text"></p><p class="meta"><time></time></p></div>
+      <div class="face back" hidden><slot></slot><p class="meta uri"></p></div>`;
+    }
+    get entry() { return this.#entry; }
+    set entry(entry) {
+      this.#entry = entry;
+      const root = this.shadowRoot, when = new Date(entry.editedOn);
+      root.querySelector('.text').textContent = entry.title ?? entry.filename; // textContent: a record is written by anyone
+      root.querySelector('time').dateTime = when.toISOString();
+      root.querySelector('time').textContent = when.toLocaleDateString(undefined, { dateStyle: 'medium' });
+      root.querySelector('.uri').textContent = entry.atproto?.uri ?? '';
+    }
+    flip() { for (const face of this.shadowRoot.querySelectorAll('.face')) face.hidden = !face.hidden; }
+  });
+  el.cards = { 'app.bsky.feed.post': 'bsky-post-card' };
+  el.actions = [{ id: 'turn-over', label: 'Turn over', keys: ['Alt+Shift+O'], appliesTo: (entry) => entry.card === 'app.bsky.feed.post', run: (entries) => { for (const e of entries) el.cardFor(e.path)?.flip(); } }];
 </script>
 <script type="module" src="/assets/js/eureka-browser.js"></script>
 </body>

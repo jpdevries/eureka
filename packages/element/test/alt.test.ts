@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Alt text suggestions in the real element (01 CON-12b, 02 HTML-68b/HTML-93, 07 STATE-50b), with a mock backend.
+// Alt text suggestions in the real element (01 CON-12c, 02 HTML-68b/HTML-93, 07 STATE-50c), with a mock backend.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AltAvailability, AltTextBackend, PartialConfig } from '@markuptips/eureka-core';
 import { define, type EurekaBrowser } from '../src/index.js';
@@ -7,7 +7,7 @@ import { define, type EurekaBrowser } from '../src/index.js';
 const entries = [
   { directory: '/', path: 'sea-stack.jpg', filename: 'sea-stack.jpg', absoluteURL: '/s/sea-stack.jpg', editedOn: 1700000000000, fileSize: 1234, dimensions: [800, 600] },
   { directory: '/', path: 'dunes.jpg', filename: 'dunes.jpg', absoluteURL: '/s/dunes.jpg', editedOn: 1700000000000, fileSize: 999, dimensions: [800, 600], alt: 'Sand dunes under a clear sky' },
-  { directory: '/', path: '3kabc.png', filename: '3kabc.png', title: 'Harbour at dusk', absoluteURL: '/s/3kabc.png', editedOn: 1700000000000, fileSize: 500, dimensions: [800, 600] },
+  { directory: '/', path: '3kabc.png', filename: '3kabc.png', title: 'Harbour at dusk', card: 'demo.photo', absoluteURL: '/s/3kabc.png', editedOn: 1700000000000, fileSize: 500, dimensions: [800, 600] },
   { directory: '/', path: 'notes.txt', filename: 'notes.txt', absoluteURL: '/s/notes.txt', editedOn: 1700000100000, fileSize: 56 }
 ];
 const respond = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -190,6 +190,25 @@ describe('alt text suggestions', () => {
     expect(saved).toEqual([{ text: '', decorative: true }]);
     expect(el.state!.listing.entries.find((e) => e.path === 'sea-stack.jpg')?.alt).toBe('');
     expect(el.querySelector('[data-announcer]')!.textContent).toBe('Marked sea-stack.jpg as decorative');
+  });
+
+  it('hands a host card the entry with its new alt text, and keeps the card out of the dialog (07 STATE-50b, STATE-50c)', async () => {
+    if (!customElements.get('alt-test-card')) customElements.define('alt-test-card', class extends HTMLElement { entry?: { alt?: string }; });
+    const { backend } = mockBackend({ answer: 'Boats moored in a harbour.' });
+    const el = mount({ altText: { backend }, cards: { 'demo.photo': 'alt-test-card' }, callbacks: { altAccept: async () => {} } });
+    await ready(el, '3kabc.png');
+    el.store!.dispatch({ type: 'view/setMode', mode: 'grid' });
+    await until(() => !!el.cardFor('3kabc.png'));
+    const card = el.cardFor('3kabc.png') as HTMLElement & { entry?: { alt?: string } };
+    expect(card.entry).toBeDefined();
+    expect(card.entry!.alt).toBeUndefined();
+    action(el, '3kabc.png')!.click();
+    await until(() => field(el)?.value === 'Boats moored in a harbour.');
+    expect(dialog(el)!.querySelector('alt-test-card')).toBeNull(); // the dialog shows the picture itself
+    dialog(el)!.querySelector('form')!.requestSubmit();
+    await until(() => !dialog(el));
+    expect(el.cardFor('3kabc.png')).toBe(card);
+    expect(card.entry!.alt).toBe('Boats moored in a harbour.');
   });
 
   it('keeps the dialog and the text when saving fails', async () => {

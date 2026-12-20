@@ -119,7 +119,7 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 | `items/uploading {files}` · `items/uploaded {entries}` · `items/uploadFailed {error}` | pending flag; replace entries; notify |
 | `items/deleting {paths}` · `items/deleted {paths, entries?}` | optimistic removal from entries and selection; refreshed entries when the server returns them |
 | `items/renaming {path}` · `items/renamed {from, to, entries}` | replace entries; move `focused`/`checked` from `from` to `to` |
-| `items/altChanged {path, alt}` | set that entry's `alt` (empty for decorative) after the host saved it (STATE-50b); the element then rebuilds its display record (`listing/records`), since the description and the filter carry the `alt` (02 HTML-64) |
+| `items/altChanged {path, alt}` | set that entry's `alt` (empty for decorative) after the host saved it (STATE-50c); the element then rebuilds its display record (`listing/records`), since the description and the filter carry the `alt` (02 HTML-64) |
 | `items/moving {paths, to, copy}` · `items/moved {paths, to, copy, entries?}` · `items/moveFailed {paths, error, entries?}` | pessimistic (STATE-21): `moving` lists the paths until the server answers. `moved` replaces the entries with the server's listing when given, else drops moved paths; a move clears them from `focused`, `selected` and `checked`, and in the tree (when loaded) a moved folder's node, its loaded branch and its `open` state go under `to` with rewritten paths; a copied folder appears under `to` as an unloaded node (11 MS-43); the dialog closes. `moveFailed` clears `moving` for those paths and replaces the entries when the failure came with a fresh listing (02 HTML-91a) |
 | `directory/created {path}` | insert folder into tree and listing |
 | `dialog/open {kind, target?, targets?}` · `dialog/close` · `dialog/input {value}` | set `dialog`; `targets` names the items of a bulk move or copy (02 HTML-90b), `target` the one item of a row action; `input` is the text of the dialog's field |
@@ -204,7 +204,30 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   §4 is dispatched, the selection and focus stay where they were, and
   a row menu that offered the action closes and returns focus to the row
   (02 HTML-71). Feedback (a toast, a status message) is the host's.
-- **STATE-50b** Alt text suggestions (01 CON-12b) report through
+- **STATE-50b Handing a card its entry.** For a
+  card element (02 HTML-66i) the element sets the JavaScript property
+  `entry` to the row's entry object as the API returned it, extra
+  fields included (the object `eureka-choose` would hand over), once
+  `customElements.whenDefined(tag)` has resolved, so the assignment
+  reaches the class's setter and not an own property of an element not
+  yet upgraded. It sets it again when a refresh, or saved alt text
+  (STATE-50c), brings a different object for the same path, and at no
+  other time. There is no attribute
+  form and no event: the card is a child of the row, and its own
+  `connectedCallback` and `disconnectedCallback` are the lifecycle. A
+  One element has one entry for its whole life: `entry` is never set
+  to the entry of another path, and a card whose row comes to stand
+  for another path (the same filename in the next folder) is replaced
+  by a new element. A windowed listing (10 PERF-12a) does not reuse
+  cards either: a row that leaves the window takes its card out of the
+  document (`disconnectedCallback`), and when it returns it has a new
+  element with the picture inside, handed the entry afresh. So a card
+  that was turned over comes back as it started unless the host keeps
+  that by path (`data-path`, or `entry.path`). When the entry's `card`
+  or the host's map changes so that another tag, or none, applies, the
+  element is replaced. A card that throws is the host's failure: it is not caught,
+  and the tile keeps whatever the card had drawn.
+- **STATE-50c** Alt text suggestions (01 CON-12c) report through
   events and the matching `callbacks`, never through state: drafts,
   availability and progress are the element's own, and only a saved
   value reaches the store (`items/altChanged`). Events, all bubbling:
@@ -222,10 +245,10 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
     `callbacks.altAccept` is called; the save is pessimistic (STATE-21):
     the dialog waits for its promise and every promise passed to
     `waitUntil`, then dispatches `items/altChanged` and the entry's new
-    display record, closes and announces (06 A11Y-20a). A rejection keeps the dialog, the text and
-    the entry as they were and shows the reason. The host persists the
-    value through its own media source: the REST API has no write for
-    `alt` yet.
+    display record, closes and announces (06 A11Y-20a). A rejection
+    keeps the dialog, the text and the entry as they were and shows the
+    reason. The host persists the value through its own media source:
+    the REST API has no write for `alt` yet.
   - `eureka-alt-reject` (`callbacks.altReject(entry, detail)`),
     `{ source, entry, text }`, when a ready draft is dismissed (the
     dialog closed without saving it, or Suggest again replaced it).
@@ -274,6 +297,12 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
   `refresh()` (in place, STATE-22), `choose()`, and a read-only `state`
   getter.
+- **STATE-52a** `cardFor(path)` returns the card
+  element (02 HTML-66i) of the entry at `path` in the current listing,
+  or `null` when the entry has no card, the mode shows none, or a
+  windowed listing has not rendered its row. A host action's `run`
+  uses it to reach the card its entries name (`detail.entries[n].path`,
+  STATE-50a).
 - **STATE-53** Location in the URL (issue #101). With `history` on (01;
   the `history` attribute or option, off by default, Level 1+), the
   element keeps its place in the page's own URL, for hosts that run the

@@ -63,3 +63,36 @@ describe('keep placeholders (PERF-11)', () => {
     expect(rows[2]!.textContent).toBe('b!');
   });
 });
+
+describe('a host card (02 HTML-66i)', () => {
+  it('keeps the card\'s children and its own attributes; only what Eureka wrote is kept in step', () => {
+    const d = host('<div id="cell"><x-card class="eureka__card" data-card="note" data-path="a.json" style="--eureka-media-ratio: 3 / 4"><img alt=""></x-card><button>menu</button></div>');
+    const card = d.querySelector<HTMLElement>('x-card')!;
+    card.innerHTML = '<p>drawn by the host</p>';
+    card.setAttribute('face', 'back');
+    card.classList.add('mine');
+    apply(d, '<div id="cell"><x-card class="eureka__card" data-card="post" data-path="a.json" style="--eureka-media-ratio: 1 / 1"><img alt="new"></x-card><button>Menu</button></div>');
+    expect(d.querySelector('x-card')).toBe(card);
+    expect(card.innerHTML).toBe('<p>drawn by the host</p>');
+    expect(card.getAttribute('face')).toBe('back');
+    expect(card.classList.contains('mine')).toBe(true);
+    expect(card.dataset.card).toBe('post');
+    expect(card.style.getPropertyValue('--eureka-media-ratio')).toBe('1 / 1');
+    expect(d.querySelector('button')!.textContent).toBe('Menu'); // siblings still morph
+  });
+  it('replaces a card drawn for another path, so one element only ever has one entry', () => {
+    const d = host('<div id="cell"><x-card class="eureka__card" data-card="note" data-path="a/notes.txt"><img alt=""></x-card></div>');
+    const card = d.querySelector<HTMLElement>('x-card')!;
+    card.innerHTML = '<p>drawn for a/notes.txt</p>';
+    apply(d, '<div id="cell"><x-card class="eureka__card" data-card="note" data-path="b/notes.txt"><img alt="b"></x-card></div>');
+    expect(d.querySelector('x-card')).not.toBe(card);
+    expect(d.querySelector('x-card')!.innerHTML).toBe('<img alt="b">');
+  });
+  it('replaces the card when another tag, or none, applies', () => {
+    const d = host('<div id="cell"><x-card class="eureka__card" data-path="a.json"><img alt=""></x-card></div>');
+    apply(d, '<div id="cell"><y-card class="eureka__card" data-path="a.json"><img alt=""></y-card></div>');
+    expect(d.querySelector('x-card')).toBeNull(); expect(d.querySelector('y-card')).not.toBeNull();
+    apply(d, '<div id="cell"><img alt="plain"></div>');
+    expect(d.querySelector('.eureka__card')).toBeNull(); expect(d.querySelector('img')!.alt).toBe('plain');
+  });
+});

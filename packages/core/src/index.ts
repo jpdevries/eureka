@@ -9,6 +9,7 @@ export * from './store.js';
 export * from './persistence.js';
 export * from './keymap.js';
 export * from './host-actions.js';
+export * from './cards.js';
 export * from './i18n.js';
 export * from './thumbs/kinds.js';
 export { renderTextThumbnail, tokenizeLine, type Token, type TokenClass, type TextThumbnailOptions } from './thumbs/text.js';

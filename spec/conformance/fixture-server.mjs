@@ -97,7 +97,7 @@ function makeListings() {
     'assets': [folder('assets', 'img'), folder('assets', 'docs'), { ...file('assets', 'logo.svg', 3321, [120, 120], 12), animated: true }],
     'assets/img': [
       folder('assets/img', 'redwoods'),
-      file('assets/img', 'schildpad.jpg', 37888, [336, 125], 1),
+      { ...file('assets/img', 'schildpad.jpg', 37888, [336, 125], 1), card: 'fixture.photo' }, // names a card (11 MS-04f); a picture unless the host maps it
       file('assets/img', 'hawaii-sunset.jpg', 1240000, [1920, 1080], 3),
       file('assets/img', 'tall-tree.png', 420000, [600, 1400], 5),
       file('assets/img', 'icon-16.png', 812, [16, 16], 8),
@@ -106,7 +106,7 @@ function makeListings() {
       file('assets/img', 'clip.mp4', 8400000, undefined, 20),
       file('assets/img', 'theme.mp3', 3100000, undefined, 21),
       file('assets/img', 'brochure.pdf', 540000, undefined, 30),
-      file('assets/img', 'notes.txt', 90, undefined, 60),
+      { ...file('assets/img', 'notes.txt', 90, undefined, 60), card: 'fixture.note' },
       file('assets/img', 'archive.zip', 12000000, undefined, 90)
     ],
     'assets/img/redwoods': Array.from({ length: 24 }, (_, i) => file('assets/img/redwoods', `redwood-${String(i + 1).padStart(2, '0')}.jpg`, 200000 + i * 7919, [800 + (i % 3) * 200, 600 + (i % 4) * 150], i)),

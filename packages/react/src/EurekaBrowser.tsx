@@ -30,7 +30,7 @@ type Listener = (e: Event) => void;
  * handling never has to guess between a property and an attribute.
  */
 export function EurekaBrowser(props: EurekaBrowserProps) {
-  const { config, actions, onAction, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
+  const { config, actions, cards, onAction, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
   const elementRef = useRef<EurekaBrowserElement | null>(null);
   useImperativeHandle(ref, () => elementRef.current as EurekaBrowserElement, []);
 
@@ -60,7 +60,7 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
     return () => { for (const [name, fn] of bindings) el.removeEventListener(name, fn); };
   }, []);
 
-  // onAltAccept is the save (07 STATE-50b): it becomes `callbacks.altAccept`, which is what makes the dialog offer Save.
+  // onAltAccept is the save (07 STATE-50c): it becomes `callbacks.altAccept`, which is what makes the dialog offer Save.
   // Read through the handlers ref, so only adding or removing it restarts the instance, never a new arrow function.
   const saves = !!onAltAccept && !config?.callbacks?.altAccept;
   const effective = useMemo<PartialConfig | undefined>(() => (saves
@@ -80,6 +80,13 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
     if (!el) return;
     if (el.actions !== actions) el.actions = actions;
   }, [actions]);
+
+  // `cards` is a property as well (01 CON-12b): a map of card name to custom element tag, applied without a restart.
+  useEffect(() => {
+    const el = elementRef.current as (EurekaBrowserElement & { cards?: Record<string, string> }) | null;
+    if (!el) return;
+    if (el.cards !== cards) el.cards = cards;
+  }, [cards]);
 
   const attrs = attributesFromProps(attributeProps);
   const domProps: Record<string, unknown> = { ...attrs, ref: elementRef };

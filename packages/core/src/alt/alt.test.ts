@@ -11,7 +11,7 @@ function gate<T = string>() {
   return { run: (signal: AbortSignal) => { seen.signal = signal; return p; }, resolve, reject, seen };
 }
 
-describe('normalizeAltText (01 CON-12b)', () => {
+describe('normalizeAltText (01 CON-12c)', () => {
   it('is off for nothing, false and null; on with defaults for true and {}', () => {
     for (const v of [undefined, null, false]) expect(normalizeAltText(v).options).toBeNull();
     expect(normalizeAltText(true).options).toMatchObject({ backend: 'auto', concurrency: 1, maxLength: 125, maxImageSize: 768, minImageSize: 48 });
@@ -200,7 +200,7 @@ describe('chooseAltBackend (design §6)', () => {
   });
 });
 
-describe('items/altChanged (07 STATE-50b)', () => {
+describe('items/altChanged (07 STATE-50c)', () => {
   it('sets the entry\'s alt in place, empty for decorative, and leaves other entries alone', () => {
     const config = resolveConfig({});
     let s = initialState({ config });

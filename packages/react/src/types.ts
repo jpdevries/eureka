@@ -50,7 +50,7 @@ export interface EurekaBrowserAttributes {
   noListFolders?: boolean;
   /** Leave caption sidecars paired with a video out of the listing; the video keeps its tracks. */
   hideCaptionFiles?: boolean;
-  /** Alt text suggestions with the defaults (01 CON-12b); pass `config.altText` for a backend or options. */
+  /** Alt text suggestions with the defaults (01 CON-12c); pass `config.altText` for a backend or options. */
   altText?: boolean;
   noFullscreen?: boolean;
   noWelcome?: boolean;
@@ -74,6 +74,11 @@ export interface EurekaBrowserProps extends EurekaBrowserAttributes {
    * them re-renders without restarting the instance. Memoize the array all the same.
    */
   actions?: HostAction[];
+  /**
+   * Host-defined cards (01 CON-12b): an entry's `card` name to the tag of a custom element the host defines, set as the
+   * element's `cards` property. Keep the object stable between renders (a constant or `useMemo`).
+   */
+  cards?: Record<string, string>;
   /** A host action was activated (07 STATE-50a `eureka-action`). Call `event.preventDefault()` to skip the action's own `run`. */
   onAction?: (detail: HostActionDetail, event: CustomEvent<HostActionDetail>) => void;
   /** The chosen items (07 STATE-50 `eureka-choose`). One item in single-choose mode. */
@@ -83,7 +88,7 @@ export interface EurekaBrowserProps extends EurekaBrowserAttributes {
   onError?: (detail: EurekaErrorDetail, event: CustomEvent<EurekaErrorDetail>) => void;
   /** Once per render of the browser (`eureka-statechange`). Prefer `useEurekaState` for reading state. */
   onStateChange?: (state: State, event: CustomEvent<{ state: State }>) => void;
-  /** Alt text suggestions (07 STATE-50b): the backend's availability and download progress (`eureka-alt-status`). */
+  /** Alt text suggestions (07 STATE-50c): the backend's availability and download progress (`eureka-alt-status`). */
   onAltStatus?: (detail: AltStatusDetail, event: CustomEvent<AltStatusDetail>) => void;
   /** A draft is ready for review (`eureka-alt-suggestion`). It is not saved. */
   onAltSuggestion?: (detail: AltSuggestionDetail, event: CustomEvent<AltSuggestionDetail>) => void;

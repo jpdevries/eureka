@@ -58,7 +58,7 @@ export type Event =
   | { type: 'items/moving'; paths: string[]; to: string; copy?: boolean } // 02 HTML-91a, 11 MS-06a; pessimistic (STATE-21)
   | { type: 'items/moved'; paths: string[]; to: string; copy?: boolean; entries?: Entry[] }
   | { type: 'items/moveFailed'; paths: string[]; error: string; entries?: Entry[] }
-  | { type: 'items/altChanged'; path: string; alt: string } // 07 STATE-50b: accepted alt text, after the host saved it
+  | { type: 'items/altChanged'; path: string; alt: string } // 07 STATE-50c: accepted alt text, after the host saved it
   | { type: 'directory/created'; path: string }
   | { type: 'dialog/open'; kind: DialogKind; target?: string; targets?: string[] }
   | { type: "dialog/close" }

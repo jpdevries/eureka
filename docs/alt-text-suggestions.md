@@ -1,7 +1,7 @@
 # Alt text suggestions: design
 
 Status: Phase 1 implemented, 2026-12-07 (§12). The normative parts are in the
-spec as 01 CON-12b, 02 HTML-68b and HTML-93, 06 A11Y-20a, 07 STATE-50b and
+spec as 01 CON-12c, 02 HTML-68b and HTML-93, 06 A11Y-20a, 07 STATE-50c and
 10 PERF-29. Where Phase 1 differs from this proposal, §12 says so.
 
 An opt-in feature that drafts alt text for images in the listing. By

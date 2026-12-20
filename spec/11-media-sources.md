@@ -124,6 +124,23 @@ Everything below holds for every driver.
   speaks the first in place of the filename and ends the row's
   description with the second. Neither changes `path`, `filename` or
   what a mutation is addressed by.
+- **MS-04f Card name.** An entry MAY carry `card`,
+  a name matching `^[A-Za-z][A-Za-z0-9.-]*$` for the kind of thing it
+  is, which a host maps to an element of its own (01 CON-12b). The
+  name is the source's to choose and SHOULD be one that already exists
+  for the kind: the AT Protocol source sets it to the record's
+  collection, an NSID (`exchange.recipe.recipe`,
+  `app.bsky.feed.post`; MS-91), so a host draws a lexicon by naming
+  it. The card's data is the entry itself: whatever else the source
+  put on it (`atproto`, the record's own fields) reaches the card
+  untouched (MS-93), and a source that names a card SHOULD still give
+  the entry a picture and an `alt`, which is what a client without the
+  card, a tile in table mode and Level 0 show. A card that needs a
+  file the listing does not name (a record's photo) asks the source's
+  own file route for it: the route hands `open()` whatever path
+  follows the source's prefix, listed or not, and answers with the
+  headers of any file, so the source decides what such a path means
+  and the browser fetches nothing from a third party.
 - **MS-05** `listTree(cd, depth)` returns the subfolders of `cd` (default
   the root) `depth` levels deep (`tree-node.json`); the handler's
   `treeDepth` (default 3) applies when the request names none. A node at
@@ -563,7 +580,8 @@ minutes per IP, answered 429).
   is the key and stays stable; the *display* is `title`, the first line
   of the first human-readable string the record carries (`displayName`,
   `name`, `title`, `text`, `description`, in that order, cut at 120
-  characters), absent when there is none (a like, a follow). `fileSize`
+  characters), absent when there is none (a like, a follow). `card` is
+  the collection's NSID (MS-04f); a blob has none. `fileSize`
   is the length of the record's JSON (two-space indented, trailing
   newline), which is what `absoluteURL` serves and the zip writes;
   `editedOn`/`createdOn` are the record's `createdAt`, else the time a

@@ -772,7 +772,7 @@
             },
             "alt": {
               "type": "string",
-              "description": "The saved alt text; empty when marked decorative (01 CON-12b, STATE-50b)"
+              "description": "The saved alt text; empty when marked decorative (01 CON-12c, STATE-50c)"
             }
           }
         },

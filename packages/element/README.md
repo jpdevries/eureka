@@ -95,9 +95,28 @@ el.actions = [{
 }];
 ```
 
+Host cards (01 CON-12b, 02 HTML-66i): draw an entry with an element of
+your own in thumb, grid and masonry modes. The source names the kind
+(`entry.card`, data only); you map the name to a custom element you
+define. Eureka puts it in the tile around the picture, which stays as
+the fallback until the tag is defined, sets its `entry` property, and
+leaves its children alone. The card must add no tab stop: what it can
+do is a host action, which reaches it with `cardFor(path)`.
+
+```js
+customElements.define('recipe-card', class extends HTMLElement {
+  set entry(entry) { /* draw from entry with textContent, never innerHTML */ }
+  flip() { /* turn over */ }
+});
+el.cards = { 'exchange.recipe.recipe': 'recipe-card' }; // or "cards" in the JSON configuration
+el.actions = [{ id: 'turn-over', label: 'Turn over', keys: ['Alt+Shift+O'],
+  appliesTo: (entry) => entry.card === 'exchange.recipe.recipe',
+  run: (entries) => entries.forEach((e) => el.cardFor(e.path)?.flip()) }];
+```
+
 ### Alt text suggestions
 
-Opt-in (01 CON-12b). Image rows get a "Suggest alt text" action. It opens a
+Opt-in (01 CON-12c). Image rows get a "Suggest alt text" action. It opens a
 dialog where a model drafts alt text and a person reviews it, edits it,
 marks the picture as decorative, or discards it (02 HTML-93). **A draft is
 never saved on its own**: only Save changes anything. Saving is your job,
@@ -137,7 +156,7 @@ See `docs/alt-text-suggestions.md` and `spikes/alt-text/FINDINGS.md`.
 | `prompt-api` | Stays in the browser | Chrome downloads Gemini Nano once per profile, from Google |
 | your function or object | Wherever your code sends it | – |
 
-**Events** (07 STATE-50b), each mirrored by a callback:
+**Events** (07 STATE-50c), each mirrored by a callback:
 
 - `eureka-alt-status`: availability and download progress.
 - `eureka-alt-suggestion`: a draft is ready, not saved.

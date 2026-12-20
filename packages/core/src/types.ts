@@ -41,6 +41,8 @@ export interface Entry {
   alt?: string;
   /** A display name, shown and spoken in place of the filename or folder name, which stays the identifier (02 HTML-67a). */
   title?: string;
+  /** The name of the kind of thing this entry is, which a host maps to an element of its own (11 MS-04f, 01 CON-12b). Data, never markup. */
+  card?: string;
   renditions?: Rendition[];
   /** The media moves on its own (SVG SMIL/CSS animation, multi-frame GIF/APNG/WebP); shown still until played (02 HTML-66b). */
   animated?: boolean;
@@ -151,7 +153,7 @@ export interface Config {
   callbacks: {
     choose?: (items: FileEntry | FileEntry[]) => void;
     close?: () => void;
-    /** Save accepted alt text (07 STATE-50b). Its promise holds the dialog open; Save is offered only when this is set. */
+    /** Save accepted alt text (07 STATE-50c). Its promise holds the dialog open; Save is offered only when this is set. */
     altAccept?: (entry: FileEntry, text: string, detail: Omit<AltAcceptDetail, 'waitUntil'>) => void | Promise<unknown>;
     altReject?: (entry: FileEntry, detail: AltRejectDetail) => void;
     altSuggestion?: (entry: FileEntry, text: string, detail: AltSuggestionDetail) => void;
@@ -162,7 +164,9 @@ export interface Config {
   keymap?: Record<string, string[]>;
   /** Host-defined actions on rows and the choose bar (01 CON-12a); Level 1+ only. */
   actions?: HostAction[];
-  /** Alt text suggestions (01 CON-12b), off by default; `true` or an object turns them on. Level 1+ only. */
+  /** Host-defined cards: an entry's `card` name → the tag of a custom element the host defines (01 CON-12b); Level 1+ only. */
+  cards?: Record<string, string>;
+  /** Alt text suggestions (01 CON-12c), off by default; `true` or an object turns them on. Level 1+ only. */
   altText: boolean | Partial<AltTextOptions>;
 }
 

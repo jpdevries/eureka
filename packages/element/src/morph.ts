@@ -53,9 +53,26 @@ export function morphNode(from: ChildNode, to: ChildNode, options: MorphOptions 
   if (from.nodeType !== 1) { if (from.nodeValue !== to.nodeValue) from.nodeValue = to.nodeValue; return; }
   const f = from as Element, t = to as Element;
   if (f.tagName !== t.tagName) { f.replaceWith(t); return; }
+  if (t.classList.contains('eureka__card')) {
+    // one element, one entry (07 STATE-50b): a card drawn for another path is replaced, never handed a different entry
+    if (!f.classList.contains('eureka__card') || f.getAttribute('data-path') !== t.getAttribute('data-path')) { f.replaceWith(t); return; }
+    morphCard(f, t); return;
+  }
   morphAttributes(f, t);
   syncControl(f, t);
   if (t.tagName !== 'TEXTAREA') morphChildren(f, t, options);
+}
+
+/**
+ * A host's card element (02 HTML-66i): only what Eureka wrote is kept in step (the class, `data-card`, `data-path`
+ * and the ratio); its children and every other attribute are the host's, so a redraw neither removes what the card
+ * added nor restores what it took out.
+ */
+function morphCard(from: Element, to: Element): void {
+  if (!from.classList.contains('eureka__card')) from.classList.add('eureka__card');
+  const name = to.getAttribute('data-card'); if (name !== null && from.getAttribute('data-card') !== name) from.setAttribute('data-card', name);
+  const style = (from as HTMLElement).style, ratio = (to as HTMLElement).style.getPropertyValue('--eureka-media-ratio');
+  if (style.getPropertyValue('--eureka-media-ratio') !== ratio) { if (ratio) style.setProperty('--eureka-media-ratio', ratio); else style.removeProperty('--eureka-media-ratio'); }
 }
 
 const KEEP: Record<string, Set<string>> = { DIALOG: new Set(['open']) };

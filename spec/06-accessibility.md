@@ -72,7 +72,7 @@ maps the axe findings on the v2 baseline to requirements.
   - errors: `role="alert"`;
   - the count of chosen items when it changes in multiple mode
     (polite, debounced).
-- **A11Y-20a** Alt text suggestions (01 CON-12b) add to A11Y-20 only:
+- **A11Y-20a** Alt text suggestions (01 CON-12c) add to A11Y-20 only:
   "Saved alt text for {filename}" and "Marked {filename} as decorative"
   after a save (polite, from the instance's live region once the
   dialog has closed). Everything else about a draft is said inside the

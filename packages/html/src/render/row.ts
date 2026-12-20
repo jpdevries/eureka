@@ -1,5 +1,5 @@
 // One listing row (02 HTML-62..69).
-import { browserDecodes, displayName, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@markuptips/eureka-core';
+import { browserDecodes, cardTagFor, displayName, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@markuptips/eureka-core';
 import { attr, classes, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
@@ -82,6 +82,15 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
 function skeleton(ctx: Ctx, item: FileEntry): Raw {
   const ratio = item.dimensions ? ` style="--eureka-media-ratio: ${item.dimensions[0]} / ${item.dimensions[1]}"` : '';
   return html`<p class="eureka__file-placeholder eureka__media-skeleton"${raw(ratio)}>${icon(ctx, iconForExtension(extname(item.filename)))} <span class="eureka__media-skeleton__name">${breakableName(displayName(item))}</span></p>`;
+}
+
+/**
+ * The host's card element around the picture the tile would have shown (02 HTML-66i). `tag` comes from the validated
+ * map (ASCII custom element names only), so it is safe as a tag; everything from the entry is escaped as an attribute.
+ */
+function card(tag: string, item: FileEntry, picture: Raw): Raw {
+  const ratio = item.dimensions && item.dimensions[0] > 0 && item.dimensions[1] > 0 ? `${item.dimensions[0]} / ${item.dimensions[1]}` : null;
+  return raw(`<${tag} class="eureka__card"${attr('data-card', item.card ?? '').value}${attr('data-path', item.path).value}${attr('style', ratio ? `--eureka-media-ratio: ${ratio}` : null).value}>${picture.value}</${tag}>`);
 }
 
 /** One action a row offers (HTML-68): the toolbar and the context menu (HTML-71) render the same list. */
@@ -184,9 +193,10 @@ export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
   const radioId = ids.item('radio', item.filename);
   const checkboxId = ids.item('check', item.filename);
   const tabindex = level === 0 ? '' : attr('tabindex', focused || (index === 0 && !state.selection.focused) ? 0 : -1).value;
+  const cardTag = level > 0 ? cardTagFor(ctx.cards, item, state.view.mode) : null; // 02 HTML-66i
   const mediaCell = level === 0 && mediaKind(item.filename) === 'image'
     ? html`<a href="${item.absoluteURL}" target="_blank" rel="noopener" aria-label="${t('file.openInNewTab', { filename: shown })}">${media(ctx, item)}</a>`
-    : media(ctx, item);
+    : cardTag ? card(cardTag, item, media(ctx, item)) : media(ctx, item);
   const dateTitle = rec?.dateLong ?? '';
   const datetime = new Date(item.editedOn).toISOString();
   return html`<tr id="${rowId}" class="${classes('eureka__row', { 'eureka__focused-media-item': focused, 'eureka__context-anchor': ctx.contextMenu?.path === item.path })}" aria-label="${description}" data-path="${item.path}" data-kind="${mediaKind(item.filename)}"${raw(tabindex)}${ctx.window && ctx.level > 0 ? attr('aria-rowindex', index + 2) : ''}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? String(checked) : level > 0 ? String(selected) : null)}>

@@ -62,6 +62,13 @@
     "callbacks": { "type": "object", "description": "Functions: choose(items), close(). Not JSON; validated by presence only." },
     "handlers": { "type": "object", "description": "Functions: createFile(sourceId, cd) -> {href, target, onClick?}." },
     "api": { "description": "Optional REST client replacement (07 STATE-51)." },
+    "cards": {
+      "type": "object",
+      "default": {},
+      "description": "Host-defined cards (01 CON-12b): an entry's `card` name to the tag of a custom element the host defines. Level 1+ only.",
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9.-]*$", "maxLength": 317 },
+      "additionalProperties": { "type": "string", "pattern": "^[a-z][a-z0-9._]*-[a-z0-9._-]*$" }
+    },
     "actions": {
       "type": "array",
       "default": [],
@@ -82,13 +89,13 @@
     },
     "altText": {
       "default": false,
-      "description": "Alt text suggestions (01 CON-12b). true or an object turns them on; Level 1+ only. Functions (a host backend, shouldGenerate, getContext, cache) cannot appear in JSON.",
+      "description": "Alt text suggestions (01 CON-12c). true or an object turns them on; Level 1+ only. Functions (a host backend, shouldGenerate, getContext, cache) cannot appear in JSON.",
       "oneOf": [
         { "type": "boolean" },
         {
           "type": "object",
           "properties": {
-            "backend": { "enum": ["auto", "prompt-api"], "default": "auto", "description": "Or, outside JSON, a function or backend object (01 CON-12b)" },
+            "backend": { "enum": ["auto", "prompt-api"], "default": "auto", "description": "Or, outside JSON, a function or backend object (01 CON-12c)" },
             "concurrency": { "type": "integer", "minimum": 1, "default": 1 },
             "maxLength": { "type": "integer", "minimum": 20, "default": 125 },
             "language": { "type": "string", "description": "BCP 47 tag of the drafts. Default: the instance locale." },

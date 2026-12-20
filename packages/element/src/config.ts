@@ -65,7 +65,7 @@ export function configFromAttributes(el: Element): PartialConfig {
   const depth = Number(get('tree-depth')); if (Number.isInteger(depth) && depth >= 1) c.treeDepth = depth;
   const above = Number(get('windowing')); if (has('windowing') && Number.isInteger(above) && above >= 0) c.windowing = above; // 10 PERF-12a
   if (has('no-windowing')) c.windowing = false;
-  if (has('alt-text')) c.altText = true; // 01 CON-12b: on with the defaults; functions and backends come through the config property
+  if (has('alt-text')) c.altText = true; // 01 CON-12c: on with the defaults; functions and backends come through the config property
   return c;
 }
 

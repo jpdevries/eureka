@@ -87,7 +87,7 @@ describe('<EurekaBrowser>', () => {
     expect((el as unknown as { actions: unknown }).actions).toBe(next);
   });
 
-  it('turns alt text on with altText, makes onAltAccept the save, and maps the alt events (01 CON-12b, 07 STATE-50b)', async () => {
+  it('turns alt text on with altText, makes onAltAccept the save, and maps the alt events (01 CON-12c, 07 STATE-50c)', async () => {
     const saved: string[] = [];
     let first = (d: { text: string }) => { saved.push(`first:${d.text}`); };
     const onAltSuggestion = vi.fn();
