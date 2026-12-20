@@ -36,27 +36,78 @@ Two workflows, so a push never publishes by itself:
   typechecks, tests, builds, refuses to run while changesets are pending,
   then `changeset publish` releases every package whose version is not on
   npm yet (with provenance, tagged `alpha` while in pre mode) and pushes
-  the git tags.
+  the git tags. It authenticates with npm trusted publishing (below), so
+  the job needs no secret.
 
-Setup once: the `markuptips` npm org (the packages were `@mrktps/*` until
-2026-12-20 and moved to `@markuptips/*` before anything reached npm); an npm
-granular access token with publish rights on it, stored as the
-`NPM_TOKEN` secret in a GitHub environment named `npm` (the publish job
-uses that environment, so required reviewers can be added there);
-`publishConfig.access` is already `public` in every package.
+### Authentication: npm trusted publishing
 
-The first alpha (`3.0.0-alpha.1`) is already versioned in the tree, so
-the first publish is: set the secret, then start "Publish to npm".
+The publish job holds no npm token. npm **trusted publishing** lets a
+GitHub Actions workflow prove its identity with an OIDC token instead
+(`permissions: id-token: write` in `publish.yml`); the registry accepts a
+publish when the token's repository, workflow file and environment match a
+trusted publisher configured on the package. Provenance comes with it.
+Requirements, all met by the workflow: npm CLI 11.5.1 or later (the job
+runs `npm install -g npm@latest`, since Node 22 ships npm 10), Node 22.14
+or later, `registry-url` set in `actions/setup-node`, no `NODE_AUTH_TOKEN`
+on the publish step, and each package's `repository.url` naming this
+repository exactly (`git+https://github.com/jpdevries/eureka.git`, with
+`repository.directory` pointing at the package).
 
-By hand, for the first publish or when CI cannot:
+Setup once per package, on npmjs.com (needs the account's 2FA, so it is a
+maintainer's job, not CI's). The packages have to exist first, which they
+do since `3.0.0-alpha.19` was published by hand on 2026-12-20. For each of
+`@markuptips/eureka`, `@markuptips/eureka-core`, `@markuptips/eureka-html`,
+`@markuptips/eureka-css`, `@markuptips/eureka-react`,
+`@markuptips/eureka-server` and `@markuptips/eureka-data-grid`:
+
+1. Open the package page → **Settings** → **Trusted publishing** → add a
+   publisher, provider **GitHub Actions**.
+2. Fill in (every field is case-sensitive, and npm does not check them
+   against GitHub when saving, so a typo only shows up as a failed publish):
+   - Organization or user: `jpdevries`
+   - Repository: `eureka`
+   - Workflow filename: `publish.yml` (just the filename; it must exist in
+     `.github/workflows/` on the ref the workflow runs from)
+   - Environment name: `npm` (the publish job runs in that GitHub
+     environment; the `NPM_TOKEN` secret it used to hold can be deleted)
+3. **Allowed actions**: tick direct **`npm publish`**. Configurations
+   created after 2026-09-03 default to staged publishing only, where every
+   version waits on a maintainer's 2FA approval; `changeset publish` runs
+   plain `npm publish`, so it needs the direct action. Leave `npm dist-tag`
+   off (the workflow does not manage tags).
+4. Save. A new configuration **expires if its first successful publish
+   does not happen within 2 days**, after which it can neither be used nor
+   edited and has to be deleted and recreated. So configure all seven in
+   one sitting and run "Publish to npm" for the next alpha right away.
+   A configuration cannot be edited later either: to change one, delete
+   it and add it again.
+
+Each package allows up to ten trusted publishers, so the configuration
+can be repeated for another workflow file or environment if the flow
+changes. Trusted publishing covers `npm publish` and `npm dist-tag` only;
+`npm ci` in the job needs no token because every dependency is public.
+
+### By hand
+
+When CI cannot publish (no trusted publisher yet, an expired one, an npm
+outage):
 
 ```bash
-npm login
+npm login                  # 2FA prompt
 npm run build
 npm run version-packages   # if changesets are pending
 npx changeset publish      # publishes and tags
 git push --follow-tags
 ```
+
+A local publish cannot produce provenance, and npm applies
+`publishConfig` over command-line flags, so with `"provenance": true` in
+every `package.json` it fails with "Automatic provenance generation not
+supported for provider: null". Remove the `provenance` line from each
+`publishConfig` (the seven packages under `packages/`) before `changeset
+publish` and restore it afterwards (`git checkout -- packages/*/package.json`,
+once any version bump is committed); do not commit the removal. Versions published by hand carry no attestation
+on npmjs.com; the next CI publish does.
 
 ## Leaving alpha
 
