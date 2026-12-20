@@ -85,6 +85,8 @@
         "packages/server-node/dist/cli.js",
         "--atproto-repo",
         "bsky.app",
+        "--atproto-collections",
+        "app.bsky.feed.post,app.bsky.actor.profile",
         "--port",
         "3106",
         "--render",
