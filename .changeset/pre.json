@@ -14,6 +14,7 @@
   },
   "changesets": [
     "alpha12-requests",
+    "alt-text-suggestions",
     "atproto-index-source",
     "atproto-source",
     "ci-publish-provenance",
