@@ -56,20 +56,6 @@
       "port": 3105
     },
     {
-      "name": "static-demo",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "3104",
-        "--bind",
-        "127.0.0.1",
-        "--directory",
-        "apps/demo"
-      ],
-      "port": 3104
-    },
-    {
       "name": "grid-demo",
       "runtimeExecutable": "node",
       "runtimeArgs": [
