@@ -150,6 +150,7 @@ const data = {
   "choose.nItems": "Choose {n, plural, one {# item} other {# items}}",
   "delete.nItems": "Delete {n, plural, one {# item} other {# items}}",
   "download.nItems": "Download {n, plural, one {# item} other {# items}}",
+  "download.failed": "Could not download the items: {error}",
   "deleted.nItems": "Deleted {n, plural, one {# item} other {# items}}",
   "uploaded.nFiles": "Uploaded {n, plural, one {# file} other {# files}} to {cd}",
   "renamed.item": "Renamed {from} to {to}",

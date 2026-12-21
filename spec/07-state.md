@@ -274,40 +274,61 @@ Event names are `area/verb`. Payloads in `schema/state.json#/$defs/events`.
 - **STATE-51** The REST client is an interface with one method per
   operation (`listSources`, `listTree`, `listDirectory`, `upload`,
   `createDirectory`, `rename`, `move`, `copy`, `remove`, `removeMany`,
-  `zip`). A host may
-  pass its own implementation as `config.api` to talk to a non-REST
-  backend. This replaces v2's "decorated actions".
-- **STATE-51a (proposed, not built) Handing the element an API object.**
-  STATE-51 names `config.api`, but the element reads only
-  `endpoints.api` (a base URL) today and the engine builds a REST client
-  from it; the engine itself already accepts an `apiFor` factory
-  (`createEngine({ apiFor })`, which `createEngineClient` passes
-  through), so the gap is the element, not the engine. The smallest
-  supported way through it:
-  - `api` is a JavaScript property of the element (no attribute form: an
-    object cannot ride in markup), typed `EurekaApi`, set before the
-    element connects or re-set later (which restarts the engine the way
-    `basePath` does). Set, it wins over `endpoints.api`.
-  - With `api` set the engine runs inline (`workerUrl: null`), because
-    an object cannot cross into a Worker; the element passes
-    `apiFor: () => api` to `createEngineClient`. The worker build keeps
-    its REST client; a host that needs both a Worker and its own
-    transport serves the REST API from a service worker instead, which
-    the demo's GitHub Pages build does today (`apps/demo/static/sw.js`).
-  - Everything the element fetches outside the engine goes through the
-    object too: `zipRequest` for the bulk download (today built from
-    `endpoints.api` in `#zipRequest`), and the `__thumb` text thumbnails
-    when `thumbnails` is `server`. `EurekaApi` grows no method for
-    `absoluteURL` or `absolutePreviewURL`: those are URLs the host's
-    object chose when it built the entries, and `<img>`/`<a>` fetch them
-    as they stand.
-  - Nothing else changes: Level 0 still needs the REST endpoints
-    (03), and `eureka-choose` payloads are whatever the object's
-    `listDirectory` returned, extra fields included (11 MS-59, MS-93).
-  Until built, the inline path is reachable from a host that assembles
-  the pieces itself: `createEngineClient({ apiFor: () => myApi,
-  workerUrl: null, locale })` with the store and renderer from
-  `@markuptips/eureka-core`, but not from `<eureka-browser>`.
+  `zipRequest`). A host may hand the element its own implementation
+  (STATE-51a) to talk to a backend that is not the REST API. This
+  replaces v2's "decorated actions".
+- **STATE-51a Handing the element an API object.** `api` is a
+  JavaScript property of the element, typed `EurekaApi`: the host's own
+  client, for a page with no server of its own (a static site reading
+  another service from the browser).
+  - **Setting it.** Set before the element connects, before it is
+    defined (the element lifts it on upgrade), or later; setting it on a
+    running instance restarts it, as changing `base-path` does, and
+    setting the same object again does nothing. Set, it wins over the
+    `api` attribute (`endpoints.api`), which stays where it is and
+    answers again when the object is cleared. An object cannot ride in
+    markup, so there is no attribute form, and `config.api` is not read.
+    Because the attribute of the same name is a string, the property
+    also takes a string and writes it as the attribute: frameworks that
+    set a property whenever the element has one of that name (React 19,
+    Preact, Vue) keep working with `api="/base/"`. `null` or `undefined`
+    clears the object when one is set and removes the attribute
+    otherwise.
+  - **The engine runs inline.** With an object set the element creates
+    its engine with `workerUrl: null` and `apiFor: () => api`, whatever
+    the `worker` attribute says, because an object cannot cross into a
+    Worker. Sorting, filtering and display records then run on the main
+    thread. A host that needs both a Worker and its own transport serves
+    the REST API from a service worker instead, which the demo's GitHub
+    Pages build does (`apps/demo/static/sw.js`).
+  - **Every request goes through the object.** Listings, the tree and
+    every mutation are its methods, and an error it throws is reported
+    as a REST failure is, with its `message` in the notice and in
+    `eureka-error`. The bulk download asks `zipRequest(source, cd, filenames)`
+    when its form is submitted and posts the form to the `url` it
+    returns with the `fields` it returns in place of the REST ones (02
+    HTML-90). A client with no archive to give throws from `zipRequest`:
+    nothing is posted, and the element shows "Could not download the
+    items: {error}" and fires `eureka-error`. With `no-download` (or
+    `allowDownloadMultiple: false`) the form is not rendered and
+    `zipRequest` is never called.
+  - **What the element fetches itself is what the entries say.**
+    `EurekaApi` has no method for `absoluteURL`, `absolutePreviewURL` or
+    `renditions`: those are URLs the object chose when it built the
+    entries, and `<img>`, `<a>` and the Quick Preview fetch them as they
+    stand. The element builds no `__thumb` URL of its own; a text file's
+    preview is its `absolutePreviewURL` or nothing. An entry with no
+    preview shows its file icon. `thumbnails: 'client'` (text thumbnails
+    rendered by the engine, 02 HTML-66c) does nothing with an object
+    set, since the inline engine carries no text renderer (10 PERF-03).
+  - **Nothing else changes.** Capabilities come from the object's
+    `listSources` as from any server (11 MS-09). `history` (STATE-53),
+    persistence, host actions, cards and previews work as with REST.
+    Level 0 still needs the REST endpoints (03), and `eureka-choose`
+    payloads are whatever the object's `listDirectory` returned, extra
+    fields included (11 MS-59, MS-93).
+  The React wrapper takes the same object as its `api` prop and sets the
+  property (a string stays the attribute).
 - **STATE-52** The element exposes imperative methods mirroring the
   events hosts commonly need: `navigate(source, path)`, `setView(mode)`,
   `refresh()` (in place, STATE-22), `choose()`, `dismiss()` (STATE-52b),

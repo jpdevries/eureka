@@ -331,3 +331,173 @@ describe('Escape belongs to the innermost layer (05 KEY-B5a)', () => {
     expect(el.state!.selection.checked).toEqual([]);
   });
 });
+
+describe('the host\'s own API client: the `api` property (07 STATE-51a)', () => {
+  // What a static site reading another service passes: one read-only source, folders that do not nest, records with
+  // no preview, every change refused, and no archive to offer.
+  class Refused extends Error { constructor(message: string, readonly status: number) { super(message); } }
+  function client(label: string, over: Record<string, unknown> = {}) {
+    const calls: string[] = [];
+    const none = { upload: false, createDirectory: false, rename: false, delete: false, move: false }; // READ_ONLY
+    const record = (name: string) => ({ directory: 'app.example.note', path: `app.example.note/${name}.json`, filename: `${name}.json`, title: `${label} ${name}`, absoluteURL: `https://pds.example/${label}/${name}`, editedOn: 1700000000000, fileSize: 40, card: 'app.example.note', atproto: { did: 'did:plc:x', cid: `cid-${name}`, rkey: name } });
+    const refuse = async () => { calls.push('mutation'); throw new Refused(`${label} is read-only`, 403); };
+    const api = {
+      listSources: async () => { calls.push('listSources'); return [{ id: 1, name: label, capabilities: none }]; },
+      listTree: async () => { calls.push('listTree'); return [{ cd: 'blobs', name: 'blobs', children: [] }, { cd: 'app.example.note', name: 'app.example.note', children: [] }]; },
+      listDirectory: async (_source: unknown, path: string) => {
+        calls.push(`listDirectory ${path}`);
+        if (path === '/' || path === '') return [{ directory: '/', path: 'blobs', foldername: 'blobs' }, { directory: '/', path: 'app.example.note', foldername: 'app.example.note' }];
+        if (path === 'app.example.note') return [record('one'), record('two'), record('three')];
+        if (path === 'blobs') return [{ directory: 'blobs', path: 'blobs/a.jpg', filename: 'a.jpg', absoluteURL: 'https://pds.example/blob/a', absolutePreviewURL: 'https://cdn.example/thumb/a', editedOn: 0, fileSize: 9, dimensions: [4, 3], alt: 'A' }];
+        throw new Refused('No such folder', 404);
+      },
+      upload: refuse, createDirectory: refuse, rename: refuse, move: refuse, copy: refuse, remove: refuse, removeMany: refuse,
+      zipRequest: () => { calls.push('zipRequest'); throw new Error('a static site cannot build an archive'); },
+      ...over
+    } as unknown as import('@markuptips/eureka-core').EurekaApi;
+    return { api, calls };
+  }
+  function mountWith(api: unknown, attrs: Record<string, string> = {}): EurekaBrowser {
+    const el = document.createElement('eureka-browser') as EurekaBrowser;
+    for (const [k, v] of Object.entries({ 'no-storage': '', 'no-welcome': '', source: '1', path: 'app.example.note', ...attrs })) el.setAttribute(k, v);
+    (el as unknown as { api: unknown }).api = api; // before it connects
+    document.body.append(el);
+    return el;
+  }
+  const fetched = () => (globalThis.fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.length;
+  const rows = (el: Element) => [...el.querySelectorAll('tr[data-path]')].map((r) => r.getAttribute('data-path'));
+
+  it('lists from the object, set before the element connects, and fetches nothing', async () => {
+    const before = fetched();
+    const { api, calls } = client('ann');
+    const el = mountWith(api);
+    await until(() => rows(el).length === 3);
+    expect(rows(el)).toEqual(['app.example.note/one.json', 'app.example.note/three.json', 'app.example.note/two.json']);
+    expect(calls).toEqual(expect.arrayContaining(['listSources', 'listTree', 'listDirectory app.example.note']));
+    expect(fetched()).toBe(before); // nothing went to a REST endpoint: the engine ran inline against the object
+    expect((el as unknown as { api: unknown }).api).toBe(api);
+    expect(el.querySelector('tr[data-path="app.example.note/one.json"] img')).toBeNull(); // no preview and no server: the file icon
+    expect(el.querySelector('tr[data-path="app.example.note/one.json"] .eureka__file-placeholder')).not.toBeNull();
+    const chosen: unknown[] = [];
+    el.addEventListener('eureka-choose', (e) => chosen.push(...(e as CustomEvent).detail.items));
+    const row = el.querySelector<HTMLElement>('tr[data-path="app.example.note/two.json"]')!;
+    row.focus(); row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(chosen).toMatchObject([{ path: 'app.example.note/two.json', title: 'ann two', atproto: { did: 'did:plc:x', cid: 'cid-two' } }]); // what the object returned, extra fields included
+  });
+
+  it('wins over the api attribute, and gives way to it when cleared', async () => {
+    const before = fetched();
+    const { api } = client('ann');
+    const el = mountWith(api, { api: '/api/', source: '', path: '' });
+    await until(() => rows(el).length === 2 && rows(el).includes('blobs'));
+    expect(fetched()).toBe(before);
+    (el as unknown as { api: unknown }).api = undefined; // the attribute answers again: the REST fixtures of this file
+    await until(() => rows(el).includes('a.svg'));
+    expect(fetched()).toBeGreaterThan(before);
+    expect((el as unknown as { api: unknown }).api).toBe('/api/');
+  });
+
+  it('restarts with a new object when the property is set again', async () => {
+    const ann = client('ann'), ben = client('ben');
+    const el = mountWith(ann.api);
+    await until(() => rows(el).length === 3);
+    expect(el.textContent).toContain('ann one');
+    (el as unknown as { api: unknown }).api = ben.api;
+    await until(() => (el.textContent ?? '').includes('ben one'));
+    expect(el.textContent).not.toContain('ann one');
+    expect(ben.calls).toContain('listDirectory app.example.note');
+    const asked = ben.calls.length;
+    (el as unknown as { api: unknown }).api = ben.api; // the same object: nothing restarts
+    await new Promise((r) => setTimeout(r, 30));
+    expect(ben.calls.length).toBe(asked);
+  });
+
+  it('takes a string as the api attribute, for a framework that writes properties', async () => {
+    const { api } = client('ann');
+    const el = mountWith(api);
+    await until(() => rows(el).length === 3);
+    (el as unknown as { api: unknown }).api = '/api/';
+    expect(el.getAttribute('api')).toBe('/api/');
+    el.setAttribute('source', '0'); el.setAttribute('path', '/');
+    await until(() => rows(el).includes('a.svg'));
+    (el as unknown as { api: unknown }).api = null; // no object in force: the attribute goes
+    expect(el.hasAttribute('api')).toBe(false);
+  });
+
+  it('offers no changes on a read-only source, and reports a failed listing in the object\'s words', async () => {
+    const { api, calls } = client('ann');
+    const el = mountWith(api, { path: 'app.example.nothing' });
+    const errors: string[] = [];
+    el.addEventListener('eureka-error', (e) => errors.push((e as CustomEvent).detail.message));
+    await until(() => errors.length > 0);
+    expect(errors[0]).toContain('No such folder');
+    expect(el.querySelector('[data-action="upload"], [data-action="create-directory"], [data-action="rename"], [data-action="delete"]')).toBeNull();
+    expect(calls).not.toContain('mutation');
+  });
+
+  it('asks the object for the bulk download, and says so when it has none to give', async () => {
+    const { api, calls } = client('ann');
+    const el = mountWith(api, {});
+    el.config = { callbacks: { choose: () => {} } };
+    await until(() => rows(el).length === 3);
+    const pick = (el: EurekaBrowser) => {
+      el.store!.dispatch({ type: 'view/setChooseMode', mode: 'multiple' });
+      el.store!.dispatch({ type: 'selection/toggle', path: 'app.example.note/one.json', checked: true });
+      el.store!.dispatch({ type: 'selection/toggle', path: 'app.example.note/three.json', checked: true });
+    };
+    const select = async (el: EurekaBrowser) => {
+      pick(el);
+      await until(() => !!el.querySelector('form[data-form="download-many"]'));
+      return el.querySelector<HTMLFormElement>('form[data-form="download-many"]')!;
+    };
+    const form = await select(el);
+    const errors: string[] = [];
+    el.addEventListener('eureka-error', (e) => errors.push((e as CustomEvent).detail.message));
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(submit);
+    expect(calls).toContain('zipRequest');
+    expect(submit.defaultPrevented).toBe(true); // nothing is posted anywhere
+    expect(errors).toEqual(['Could not download the items: a static site cannot build an archive']);
+
+    const zips: unknown[][] = [];
+    const giving = client('ben', { zipRequest: (...a: unknown[]) => { zips.push(a); return { url: 'https://archive.example/zip', fields: [['repo', 'did:plc:x'], ['file', 'one.json'], ['file', 'three.json']] }; } });
+    const other = mountWith(giving.api, {});
+    other.config = { callbacks: { choose: () => {} } };
+    await until(() => rows(other).length === 3);
+    const form2 = await select(other);
+    const submit2 = new Event('submit', { bubbles: true, cancelable: true });
+    form2.addEventListener('submit', (e) => e.preventDefault()); // happy-dom would try to navigate
+    form2.dispatchEvent(submit2);
+    expect(zips).toEqual([[1, 'app.example.note', ['one.json', 'three.json']]]);
+    expect(form2.getAttribute('action')).toBe('https://archive.example/zip');
+    expect([...new FormData(form2)].map(([k, v]) => [k, v])).toEqual(expect.arrayContaining([['repo', 'did:plc:x'], ['file', 'one.json'], ['file', 'three.json']]));
+    expect(form2.querySelector('input[name="zip_file[]"], input[name="cs"]')).toBeNull(); // the object's fields, not the REST ones
+
+    const hidden = mountWith(client('cy').api, { 'no-download': '' });
+    hidden.config = { callbacks: { choose: () => {} } };
+    await until(() => rows(hidden).length === 3);
+    pick(hidden);
+    await until(() => !!hidden.querySelector('.eureka__choose-bar .eureka__primary')?.textContent?.includes('2'));
+    expect(hidden.querySelector('form[data-form="download-many"]')).toBeNull(); // no-download: the object is never asked
+  });
+});
+
+describe('the `api` property set before the element is defined (07 STATE-51a)', () => {
+  it('lifts an object, and a string becomes the attribute', async () => {
+    const late = document.createElement('eureka-late') as EurekaBrowser;
+    const api = { listSources: async () => [{ id: 1, name: 'late' }], listTree: async () => [], listDirectory: async () => [{ directory: '/', path: 'x.txt', filename: 'x.txt', absoluteURL: '/x.txt', editedOn: 0, fileSize: 1 }] };
+    (late as unknown as { api: unknown }).api = api;
+    late.setAttribute('no-storage', ''); late.setAttribute('no-welcome', '');
+    const text = document.createElement('eureka-late') as EurekaBrowser;
+    (text as unknown as { api: unknown }).api = '/api/';
+    text.setAttribute('no-storage', ''); text.setAttribute('no-welcome', ''); text.setAttribute('worker', 'inline');
+    document.body.append(late, text);
+    customElements.define('eureka-late', class extends (define() as typeof HTMLElement) {});
+    customElements.upgrade?.(late); customElements.upgrade?.(text);
+    await until(() => late.querySelectorAll('tr[data-path]').length === 1);
+    expect((late as unknown as { api: unknown }).api).toBe(api);
+    expect(Object.prototype.hasOwnProperty.call(late, 'api')).toBe(false);
+    await until(() => text.querySelectorAll('tr[data-path]').length === 2);
+    expect(text.getAttribute('api')).toBe('/api/');
+  });
+});

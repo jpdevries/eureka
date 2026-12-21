@@ -1,4 +1,4 @@
-import type { AltAcceptDetail, AltBuiltInBackend, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, ExpandDetail, FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@markuptips/eureka-core';
+import type { AltAcceptDetail, AltBuiltInBackend, EurekaApi, AltErrorDetail, AltRejectDetail, AltStatusDetail, AltSuggestionDetail, ExpandDetail, FileEntry, HostAction, HostActionDetail, PartialConfig, SourceId, State, ViewMode } from '@markuptips/eureka-core';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 import type { EurekaBrowserElement } from './define.js';
 
@@ -71,7 +71,13 @@ export interface EurekaNavigateDetail { source: SourceId; path: string }
 export interface EurekaErrorDetail { message: string; cause?: unknown }
 export type { HostAction, HostActionDetail, ExpandDetail };
 
-export interface EurekaBrowserProps extends EurekaBrowserAttributes {
+export interface EurekaBrowserProps extends Omit<EurekaBrowserAttributes, 'api'> {
+  /**
+   * Base URL of the REST API (`media/` is appended), or the host's own client (07 STATE-51a): an object with the
+   * methods of `EurekaApi`, set as the element's `api` property, for a backend that is not the REST API. With an object
+   * the engine runs on the main thread. Keep the object stable between renders: a new one restarts the instance.
+   */
+  api?: string | EurekaApi;
   /** Anything attributes cannot express (headers, intervals, handlers, keymap...). Memoize it: a new object restarts the instance. */
   config?: PartialConfig;
   /**

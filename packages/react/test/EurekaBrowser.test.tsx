@@ -43,6 +43,17 @@ describe('<EurekaBrowser>', () => {
     expect(ref.current).toBe(el);
   });
 
+  it('sets an api object as the element property and a string as the attribute (07 STATE-51a)', async () => {
+    const client = { listSources: async () => [] } as unknown as import('@markuptips/eureka-core').EurekaApi;
+    const el = await mount(<EurekaBrowser define={false} api={client} noWelcome />) as EurekaBrowserElement & { api?: unknown };
+    expect(el.api).toBe(client);
+    expect(el.hasAttribute('api')).toBe(false);
+    await act(async () => { root!.render(<EurekaBrowser define={false} api="/api/" noWelcome />); });
+    // React writes a property where the element has one of that name and an attribute otherwise; the element takes either (a string property becomes the attribute)
+    expect(el.getAttribute('api') ?? el.api).toBe('/api/');
+    expect(el.api).not.toBe(client);
+  });
+
   it('renders server markup through dangerouslySetInnerHTML and children otherwise', async () => {
     const el = await mount(<EurekaBrowser define={false} markup="<form class='eureka'><p>level 0</p></form>" />);
     expect(el.querySelector('form.eureka p')?.textContent).toBe('level 0');

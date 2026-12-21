@@ -26,6 +26,11 @@ component in an element with `class="eureka-root"` that gives it a height.
 
 ## `<EurekaBrowser>`
 
+- **`api` as an object** (spec 07 STATE-51a): your own client, an object
+  with the methods of `EurekaApi`, set as the element's `api` property
+  for a backend that is not the REST API. Keep it stable between renders
+  (a constant or `useMemo`): a new object restarts the instance. As a
+  string, `api` is the base URL attribute below.
 - **Attribute props**, camelCased from the element's attributes: `api`,
   `assets`, `lang`, `source`, `path`, `mode`, `storagePrefix`, `uid`,
   `basePath`, `worker`, `i18n`, `learnMore`, and the switches `treeOpen`,

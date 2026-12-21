@@ -1,5 +1,5 @@
 import { createElement, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
-import type { AltAcceptDetail, HostAction, PartialConfig } from '@markuptips/eureka-core';
+import type { AltAcceptDetail, EurekaApi, HostAction, PartialConfig } from '@markuptips/eureka-core';
 import { defineEurekaBrowser, type EurekaBrowserElement } from './define.js';
 import type { EurekaBrowserAttributes, EurekaBrowserProps } from './types.js';
 
@@ -30,7 +30,7 @@ type Listener = (e: Event) => void;
  * handling never has to guess between a property and an attribute.
  */
 export function EurekaBrowser(props: EurekaBrowserProps) {
-  const { config, actions, cards, previews, onAction, onExpand, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
+  const { config, actions, cards, previews, api, onAction, onExpand, onChoose, onClose, onNavigate, onError, onStateChange, onAltStatus, onAltSuggestion, onAltAccept, onAltReject, onAltError, markup, children, define = true, tag = 'eureka-browser', id, className, style, hidden, ref, ...attributeProps } = props;
   const elementRef = useRef<EurekaBrowserElement | null>(null);
   useImperativeHandle(ref, () => elementRef.current as EurekaBrowserElement, []);
 
@@ -96,7 +96,18 @@ export function EurekaBrowser(props: EurekaBrowserProps) {
     if (el.previews !== previews) el.previews = previews;
   }, [previews]);
 
-  const attrs = attributesFromProps(attributeProps);
+  // `api` as an object is a property (07 STATE-51a): the host's own client. As a string it stays an attribute.
+  const apiObject = api !== null && typeof api === 'object' ? api : undefined;
+  const apiSet = useRef<EurekaApi | undefined>(undefined);
+  useEffect(() => {
+    const el = elementRef.current as (EurekaBrowserElement & { api?: EurekaApi | string | null }) | null;
+    if (!el) return;
+    if (apiObject) { if (el.api !== apiObject) el.api = apiObject; }
+    else if (apiSet.current && el.api === apiSet.current) el.api = null; // ours is still in force: clear it, and the attribute (if any) answers again
+    apiSet.current = apiObject;
+  }, [apiObject]);
+
+  const attrs = attributesFromProps({ ...attributeProps, ...(typeof api === 'string' ? { api } : {}) });
   const domProps: Record<string, unknown> = { ...attrs, ref: elementRef };
   if (id !== undefined) domProps.id = id;
   if (className !== undefined) domProps.className = className;

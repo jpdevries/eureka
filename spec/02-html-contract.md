@@ -682,7 +682,9 @@ DOM order is the reading order and the tab order.
   and including "Close Media Browser"); when two or more
   items are selected and bulk download is allowed, a form posting to the
   attachments endpoint with hidden `cd`, `cs` and `zip_file[]` inputs and
-  a submit "Download {n} items"; when two or more are selected and delete
+  a submit "Download {n} items" (with a host's own API client, the
+  address and the hidden inputs are what its `zipRequest` returns, set
+  when the form is submitted; 07 STATE-51a); when two or more are selected and delete
   is allowed, a form with hidden `cd`, `cs`, `delete_file[]` and a submit
   "Delete {n} items" (class `dangerous`); and Choose (button, class
   `eureka__primary`, id `{p}choose-button`, `aria-describedby` the path
