@@ -97,6 +97,23 @@ test('CON-04 a read-only source offers no upload, create, rename or delete contr
   await expect(directoryTree(page)).toBeVisible(); // browsing is unaffected
 });
 
+test('CON-04 Crop is offered only where the cropped picture can be saved', async ({ page }) => {
+  v3only('Crop follows the upload capability (01 CON-04)');
+  await openDirectory(page);
+  await rows(page).first().focus();
+  await expect(page.locator('.eureka__crop-btn').first()).toBeAttached(); // the writable source crops its pictures
+  await page.goto('/?source=1&path=assets/img'); // "cloud": the same pictures, every capability false
+  await expect(page.getByLabel('Browse Directory')).toHaveValue('1||assets/img');
+  await expect(rows(page).first()).toBeVisible();
+  await expect(page.locator('.eureka__crop-btn')).toHaveCount(0);
+  await setView(page, 'grid'); // the row menu lists the same actions (02 HTML-71)
+  await rows(page).first().focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /^Crop/ })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: /^Choose/ })).toHaveCount(1);
+});
+
 test('CON-04 the no-script page of a read-only source renders without mutation controls', async ({ page }) => {
   v3only('source capabilities (01 CON-04, 11 MS-09)');
   await page.goto('/nojs?source=1&path=/');

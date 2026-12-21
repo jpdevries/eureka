@@ -91,7 +91,7 @@ defaults live in `schema/config.json`; the table is the human index.
 | `allowDownload` | `true` | Download action on rows |
 | `quickPreview` | `true` | Expand opens the Quick Preview, a modal over the listing (02 HTML-97); `false` (element attribute `no-quick-preview`): Expand opens the file in the row's tab, as it did through 3.0.0-alpha.27. Level 1+ only |
 | `allowDownloadMultiple` | `true` | Bulk zip download |
-| `allowCrop` | `true` | Crop action for raster images (Level 2) |
+| `allowCrop` | `true` | Crop action for raster images (Level 2), where the result can be uploaded (CON-04) |
 | `allowMasonry` | `true` | Offer the masonry mode |
 | `allowFullscreen` | `true` | Offer the fullscreen toggle |
 | `enlargeFocusedRows` | `false` | Larger thumbnail on the focused table row |
@@ -123,6 +123,11 @@ defaults live in `schema/config.json`; the table is the human index.
   the backend (11 MS-09), and a client that receives 403 for a mutation
   re-reads the source list so capabilities a backend discovered late
   take effect without a reload.
+  Crop saves its result as an upload to the current folder, so it is
+  offered only where uploading is: `allowCrop` AND `allowUploads` AND
+  the source's `upload` capability. Through 3.0.0-alpha.30 it was gated
+  by `allowCrop` alone, and on a read-only source the Crop form opened
+  and its result was dropped without a message.
 - **CON-05** Location is opt-in. A source exposes `location` on entries
   (`{ lat, lng, alt? }`, decimal degrees, nothing else) only when the host
   set `location: true` on it, and then lists `capabilities.location`.

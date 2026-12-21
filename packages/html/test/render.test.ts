@@ -77,6 +77,17 @@ describe('folders as items (02 HTML-62, 03 NOJS-32a)', () => {
   });
 });
 
+describe('Crop follows the upload capability (01 CON-04)', () => {
+  const crops = (out: string): number => (out.match(/class="[^"]*eureka__crop-btn/g) ?? []).length;
+  it('is offered for raster images where the result can be saved, and nowhere else', () => {
+    expect(crops(renderEnhanced(input))).toBe(2); // the two JPEGs, not the folder or the archive
+    const readOnly = { id: 0, name: 'filesystem', capabilities: { upload: false } };
+    expect(crops(renderEnhanced({ ...input, sources: [readOnly], source: readOnly }))).toBe(0); // the source takes no uploads
+    expect(crops(renderEnhanced({ ...input, config: { allowUploads: false } }))).toBe(0); // the instance offers none
+    expect(crops(renderEnhanced({ ...input, config: { allowCrop: false } }))).toBe(0);
+  });
+});
+
 describe('documents and videos (02 HTML-66d)', () => {
   const page = (entries: PageInput['entries']) => renderLevel0({ sources: [{ id: 0, name: 's' }], source: { id: 0, name: 's' }, path: '/', entries, tree: [], lang: 'en', basePath: '/' });
   it('a PDF with a preview is a lazy image, without one the icon; never an inline viewer', () => {
