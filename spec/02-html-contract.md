@@ -34,6 +34,33 @@ listed in section 9, but a test never depends on them.
   every other character becomes `__` followed by its 4-digit hex code
   point (`Wide Banner (final).jpg` → `wide-banner-__0028final__0029__002ejpg`).
   The no-JS form relies on these ids for `<label for>`.
+- **HTML-06** Markup carries no `style` attribute, at any level. A
+  Content Security Policy whose `style-src` has no `'unsafe-inline'`
+  refuses the attribute, from the parser and from `setAttribute` alike,
+  so a host with such a policy lost every per-element value: measured on
+  one host, a windowed listing's scroll length was a sixth of the true
+  one, because its spacers (HTML-60b) had no height. The values that
+  differ per element travel as data attributes, and the element sets
+  them through the CSSOM after each draw and before it measures
+  anything, which such a policy allows:
+
+  | Attribute | On | Sets |
+  | --- | --- | --- |
+  | `data-ratio="{w} / {h}"` | `.eureka__media-animated`, `.eureka__media-object` | `aspect-ratio` |
+  | `data-ratio="{w} / {h}"` | `.eureka__media-skeleton`, `.eureka__card` | `--eureka-media-ratio` |
+  | `data-depth="{n}"` | `.eureka__tree-node`, `.eureka__folder-picker__item` | `--depth` |
+  | `data-block-size="{px}"` | `tr.eureka__spacer` | `block-size` |
+
+  `data-ratio` is written only when both dimensions are known and above
+  zero. A value that is not a ratio of two numbers, or a whole number,
+  is ignored. On a host's card (HTML-66i) only `--eureka-media-ratio`
+  is Eureka's; every other inline style on it is the host's and is left
+  alone. Through 3.0.0-alpha.30 these were `style` attributes.
+  Without script nothing sets them: a skeleton tile (HTML-66e) then has
+  the default proportions, the one visible difference at Level 0. The
+  reference server's default document still has a `<style>` element of
+  its own, which the same policy refuses; a host with a policy serves
+  its own page.
 
 ## 2. Region order
 
@@ -252,8 +279,9 @@ DOM order is the reading order and the tab order.
   because v2 set it without arrow-key navigation; v3 has the navigation.)
 - **HTML-60b** A windowed listing (10 PERF-12a) adds `aria-rowcount` to
   the table and `aria-rowindex` to each row, and stands spacer rows
-  (`<tr class="eureka__spacer" aria-hidden="true">`, no cells, an inline
-  `block-size`) in for the blocks that are not rendered. Spacers carry no
+  (`<tr class="eureka__spacer" aria-hidden="true" data-block-size="{px}">`,
+  no cells, sized by the element from that attribute, HTML-06) in for
+  the blocks that are not rendered. Spacers carry no
   `data-path`, so nothing that walks the rows counts them.
 - **HTML-61** `<thead>` has one row of `<th scope="col">`: Media, Name,
   Actions (visually hidden), Dimensions, File Size, Edited On. In multiple
@@ -402,7 +430,8 @@ DOM order is the reading order and the tab order.
   `@markuptips/eureka-core`'s `browserDecodes` accepts) is never an `<img>` of the original. A row
   without `renditions` whose `absolutePreviewURL` is the file itself
   renders `p.eureka__media-skeleton` in the item's own proportions
-  (`--eureka-media-ratio` from `dimensions`, 4:3 when unknown) holding the
+  (`--eureka-media-ratio` from `dimensions`, set by the element from
+  `data-ratio`, HTML-06; 4:3 when unknown or without script) holding the
   type icon and the filename (`.eureka__media-skeleton__name`, hidden in
   table and list, where the name column shows it). A 60 MB TIFF a cloud
   source will not thumbnail (Drive renders no preview above about 50 MB,
@@ -492,8 +521,10 @@ DOM order is the reading order and the tab order.
   mapped (01 CON-12b) holds the host's element around the picture the
   cell would have held:
   `<{tag} class="eureka__card" data-card="{card}" data-path="{path}"
-  style="--eureka-media-ratio: {w} / {h}">{the picture of HTML-66 to
-  HTML-66e}</{tag}>` (no `style` when the entry has no `dimensions`).
+  data-ratio="{w} / {h}">{the picture of HTML-66 to
+  HTML-66e}</{tag}>` (no `data-ratio` when the entry has no
+  `dimensions`; the element sets `--eureka-media-ratio` on the card from
+  it, HTML-06).
   Table and list keep the picture alone: their rows are too small for
   a card.
   - The picture is the fallback. Until the tag is defined, and for good

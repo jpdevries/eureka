@@ -37,7 +37,7 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
       const img = html`<img src="${src}" alt="${alt}" loading="lazy" decoding="async"${raw(dims)}${rends.length ? attr('sizes', sizes ?? IMAGE_SIZES[state.view.mode] ?? '100cqi') : ''}${rends.length ? attr('srcset', rends.filter((r) => !r.type || r.type === fallbackType).map((r) => `${r.url} ${r.width}w`).join(', ')) : ''}>`;
       if (item.animated && level > 0) { // still until played (02 HTML-66b); the element pauses or plays what the markup declares
         const playing = isPlaying(ctx, item);
-        const ratio = item.dimensions ? ` style="aspect-ratio: ${item.dimensions[0]} / ${item.dimensions[1]}"` : '';
+        const ratio = ratioAttr(item); // set as aspect-ratio by the element (02 HTML-06)
         if (extname(item.filename) === '.svg') return html`<object class="eureka__media-object" data="${src}" type="image/svg+xml" aria-hidden="true" tabindex="-1" data-animated data-playing="${String(playing)}"${raw(dims)}${raw(ratio)}>${img}</object>`;
         return html`<span class="eureka__media-animated" data-playing="${String(playing)}"${raw(ratio)}>${img}${playing ? '' : html`<canvas class="eureka__media-still" aria-hidden="true"${raw(dims)}></canvas>`}</span>`;
       }
@@ -82,10 +82,19 @@ export function media(ctx: Ctx, item: FileEntry, { controls = true, width, heigh
   }
 }
 
+/**
+ * The item's proportions as ` data-ratio="W / H"`, or nothing when they are unknown. Markup carries no `style` attribute
+ * (02 HTML-06: a Content Security Policy without 'unsafe-inline' refuses them); the element sets the value through the
+ * CSSOM after it draws.
+ */
+function ratioAttr(item: FileEntry): string {
+  const d = item.dimensions;
+  return d && d[0] > 0 && d[1] > 0 ? ` data-ratio="${Number(d[0])} / ${Number(d[1])}"` : '';
+}
+
 /** A tile for an image no browser can show (HTML-66e): the item's own proportions, the type icon and the name; table and list hide the name, which their name column shows. */
 function skeleton(ctx: Ctx, item: FileEntry): Raw {
-  const ratio = item.dimensions ? ` style="--eureka-media-ratio: ${item.dimensions[0]} / ${item.dimensions[1]}"` : '';
-  return html`<p class="eureka__file-placeholder eureka__media-skeleton"${raw(ratio)}>${icon(ctx, iconForExtension(extname(item.filename)))} <span class="eureka__media-skeleton__name">${breakableName(displayName(item))}</span></p>`;
+  return html`<p class="eureka__file-placeholder eureka__media-skeleton"${raw(ratioAttr(item))}>${icon(ctx, iconForExtension(extname(item.filename)))} <span class="eureka__media-skeleton__name">${breakableName(displayName(item))}</span></p>`;
 }
 
 /**
@@ -93,8 +102,7 @@ function skeleton(ctx: Ctx, item: FileEntry): Raw {
  * map (ASCII custom element names only), so it is safe as a tag; everything from the entry is escaped as an attribute.
  */
 function card(tag: string, item: FileEntry, picture: Raw): Raw {
-  const ratio = item.dimensions && item.dimensions[0] > 0 && item.dimensions[1] > 0 ? `${item.dimensions[0]} / ${item.dimensions[1]}` : null;
-  return raw(`<${tag} class="eureka__card"${attr('data-card', item.card ?? '').value}${attr('data-path', item.path).value}${attr('style', ratio ? `--eureka-media-ratio: ${ratio}` : null).value}>${picture.value}</${tag}>`);
+  return raw(`<${tag} class="eureka__card"${attr('data-card', item.card ?? '').value}${attr('data-path', item.path).value}${ratioAttr(item)}>${picture.value}</${tag}>`);
 }
 
 /** One action a row offers (HTML-68): the toolbar and the context menu (HTML-71) render the same list. */

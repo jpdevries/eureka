@@ -250,6 +250,20 @@ The dialog's styles ship in that chunk too, not in `eureka.css`: it adds them
 to the page as a constructed stylesheet in the `eureka.components` layer, so
 your theme and overrides apply to the dialog as they do everywhere else.
 
+### Content Security Policy
+
+The markup carries no `style` attribute (spec 02 HTML-06), so a policy with
+`style-src 'self'` and no `'unsafe-inline'` has nothing to refuse. Values that
+differ per element (media proportions, tree depth, the windowing spacers'
+height) travel as `data-ratio`, `data-depth` and `data-block-size`, and the
+element sets them through the CSSOM after each draw. If you draw Eureka's
+markup yourself, call `applyDataStyles(root)` after inserting it.
+
+Tested: the listing in every view mode, the source tree and a windowed
+folder, with a policy that refuses style attributes. Not tested under a
+policy: the `altSuggestions` dialog (it adds a stylesheet of its own) and
+the worker's own directives.
+
 ## Files
 
 - `src/element.ts` the element: lifecycle, hydration, rendering, DOM

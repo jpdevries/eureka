@@ -53,7 +53,7 @@ function memoRow(ctx: Ctx, f: FileEntry, i: number): Raw {
 /** A spacer row standing in for blocks that are not rendered (02 HTML-60b); keyed by its position so the morph keeps it. */
 function spacer(ctx: Ctx, k: number, size: number | undefined): Raw {
   if (!size || size <= 0) return html``;
-  return html`<tr class="eureka__spacer" id="${ctx.ids.id(`spacer-${k}`)}" aria-hidden="true" style="block-size: ${Math.round(size)}px"></tr>`;
+  return html`<tr class="eureka__spacer" id="${ctx.ids.id(`spacer-${k}`)}" aria-hidden="true" data-block-size="${Math.round(size)}"></tr>`;
 }
 
 /** The rows: every item, or with a window (10 PERF-12b) only its ranges, each preceded by a spacer, and one spacer after. */

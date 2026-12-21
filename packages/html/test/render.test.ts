@@ -77,6 +77,15 @@ describe('folders as items (02 HTML-62, 03 NOJS-32a)', () => {
   });
 });
 
+describe('no style attributes (02 HTML-06)', () => {
+  it('neither level writes one, in any mode, so a Content Security Policy without unsafe-inline has nothing to refuse', () => {
+    const tiff = { ...file('assets/img', 'scan.tiff', 5000, [4000, 3000], 3), absolutePreviewURL: '/sources/filesystem/assets/img/scan.tiff' };
+    const many: PageInput = { ...input, entries: [...input.entries, tiff] };
+    expect(renderLevel0(many)).not.toMatch(/\sstyle=/);
+    for (const mode of ['table', 'list', 'thumb', 'grid', 'masonry'] as const) expect(renderEnhanced({ ...many, config: { mode } })).not.toMatch(/\sstyle=/);
+  });
+});
+
 describe('Crop follows the upload capability (01 CON-04)', () => {
   const crops = (out: string): number => (out.match(/class="[^"]*eureka__crop-btn/g) ?? []).length;
   it('is offered for raster images where the result can be saved, and nowhere else', () => {
@@ -100,7 +109,7 @@ describe('documents and videos (02 HTML-66d)', () => {
   });
   it('an image the browser cannot decode is a skeleton tile in its own proportions, never an <img> of the original (HTML-66e)', () => {
     const tiff = page([{ filename: 'scan.tif', directory: '/', path: 'scan.tif', absoluteURL: '/s/scan.tif', absolutePreviewURL: '/s/scan.tif', editedOn: 0, fileSize: 9, dimensions: [4000, 3000] }]);
-    expect(tiff).not.toContain('<img'); expect(tiff).toContain('class="eureka__file-placeholder eureka__media-skeleton" style="--eureka-media-ratio: 4000 / 3000"');
+    expect(tiff).not.toContain('<img'); expect(tiff).toContain('class="eureka__file-placeholder eureka__media-skeleton" data-ratio="4000 / 3000"');
     const previewed = page([{ filename: 'scan.tif', directory: '/', path: 'scan.tif', absoluteURL: '/s/scan.tif', absolutePreviewURL: '/s/__preview/scan.tif', editedOn: 0, fileSize: 9, dimensions: [4000, 3000] }]);
     expect(previewed).toContain('<img src="/s/__preview/scan.tif"'); expect(previewed).not.toContain('eureka__media-skeleton');
     const paged = page([{ filename: 'scan.tif', directory: '/', path: 'scan.tif', absoluteURL: '/s/scan.tif', absolutePreviewURL: '/s/scan.tif', editedOn: 0, fileSize: 9, dimensions: [4000, 3000], pages: 3 }]);
@@ -206,7 +215,7 @@ describe('the directory tree is an ARIA tree with one tab stop (02 HTML-32, 05 K
   const stop = (out: string) => items(out).filter((i) => i.attrs.includes('tabindex="0"')).map((i) => i.name);
   it('the root node is the tree, a directory is a tree item with its level, place and open state, and its children are its group', () => {
     const out = sourcePanel(ctx).value;
-    expect(out).toMatch(/<nav class="eureka__tree" aria-label="Directories"><div class="eureka__tree-node[^"]*" data-cd="\/" style="--depth: 0" role="tree" aria-label="Directories">/);
+    expect(out).toMatch(/<nav class="eureka__tree" aria-label="Directories"><div class="eureka__tree-node[^"]*" data-cd="\/" data-depth="0" role="tree" aria-label="Directories">/);
     expect(out.match(/role="tree"/g)).toHaveLength(1);
     const all = items(out);
     expect(all.map((i) => i.name)).toEqual(['./', 'assets', 'img', 'redwoods', 'uploads']);
@@ -395,7 +404,7 @@ describe('enhanced render (02)', () => {
   it('shows animated media still until played, with a badge and a Play action (HTML-66b)', () => {
     const anim = { ...input, entries: input.entries.map((e) => (e.filename === 'schildpad.jpg' ? { ...e, filename: 'loop.svg', path: 'assets/img/loop.svg', absoluteURL: '/x/loop.svg', animated: true } : e)) };
     const out = renderEnhanced(anim);
-    expect(out).toMatch(/<object class="eureka__media-object" data="[^"]+" type="image\/svg\+xml" aria-hidden="true" tabindex="-1" data-animated data-playing="false" width="336" height="125" style="aspect-ratio: 336 \/ 125"><img /);
+    expect(out).toMatch(/<object class="eureka__media-object" data="[^"]+" type="image\/svg\+xml" aria-hidden="true" tabindex="-1" data-animated data-playing="false" width="336" height="125" data-ratio="336 \/ 125"><img /);
     expect(out).toMatch(/<button type="button" class="eureka__badge eureka__badge--animated" data-action="play" data-path="assets\/img\/loop\.svg" tabindex="-1" aria-pressed="false" aria-label="Play loop\.svg"><svg[^>]*class="icon icon-caret-right"/);
     expect(out).toMatch(/data-action="play"[^>]*aria-keyshortcuts="Alt\+P"[^>]*>Play<span class="visually-hidden"> loop\.svg<\/span><kbd class="eureka__kbd" aria-hidden="true">Alt\+P<\/kbd>/);
     const ctx = contextFromPage(anim, 1);
@@ -694,7 +703,7 @@ describe('windowed listing (10 PERF-12b, 02 HTML-60b)', () => {
     const ctx = { ...contextFromPage(page, 1), window: { ranges: [[0, 4], [40, 44]] as const, spacers: [0, 900, 1200] } };
     const out = instance(ctx).value;
     expect(rowPaths(out)).toEqual(['f00.png', 'f01.png', 'f02.png', 'f03.png', 'f40.png', 'f41.png', 'f42.png', 'f43.png']);
-    const spacers = [...out.matchAll(/<tr class="eureka__spacer" id="([^"]+)" aria-hidden="true" style="block-size: (\d+)px"><\/tr>/g)].map((m) => [m[1], m[2]]);
+    const spacers = [...out.matchAll(/<tr class="eureka__spacer" id="([^"]+)" aria-hidden="true" data-block-size="(\d+)"><\/tr>/g)].map((m) => [m[1], m[2]]);
     expect(spacers).toEqual([['eureka__spacer-1', '900'], ['eureka__spacer-2', '1200']]); // a spacer of 0 is left out
     expect(out).toContain('aria-rowcount="61"'); // 60 items and the header row
     expect(out).toMatch(/data-path="f40.png"[^>]*aria-rowindex="42"/);
@@ -748,7 +757,7 @@ describe('host-defined cards (01 CON-12b, 02 HTML-66i)', () => {
   it('in thumb, grid and masonry a mapped entry\'s picture sits inside the host\'s element, with its name, path and proportions', () => {
     for (const mode of ['thumb', 'grid', 'masonry']) {
       const out = render(mode, cards);
-      expect(out).toContain('<recipe-card class="eureka__card" data-card="exchange.recipe.recipe" data-path="assets/img/3k&quot;abc.json" style="--eureka-media-ratio: 360 / 480"><img class="eureka__media-text" src="/sources/x/__thumb/assets/img/3kabc.json?v=1" alt="A recipe card." loading="lazy" decoding="async" width="320" height="400"></recipe-card>');
+      expect(out).toContain('<recipe-card class="eureka__card" data-card="exchange.recipe.recipe" data-path="assets/img/3k&quot;abc.json" data-ratio="360 / 480"><img class="eureka__media-text" src="/sources/x/__thumb/assets/img/3kabc.json?v=1" alt="A recipe card." loading="lazy" decoding="async" width="320" height="400"></recipe-card>');
       expect(out.match(/eureka__card/g)).toHaveLength(1); // the photo's card is not mapped and plain.txt names none
       expect(out).toMatch(/aria-label="One Pan Mexican Quinoa displays at 360x480[^"]*\. A recipe card\."/); // the row is described as before
     }
@@ -757,7 +766,7 @@ describe('host-defined cards (01 CON-12b, 02 HTML-66i)', () => {
     for (const out of [render('table', cards), render('list', cards), render('grid', undefined), render('grid', cards, 0)]) expect(out).not.toContain('eureka__card');
   });
   it('a card without dimensions sets no ratio (the stylesheet falls back to 4 / 5)', () => {
-    expect(render('grid', { photo: 'photo-card' })).toContain('<photo-card class="eureka__card" data-card="photo" data-path="assets/img/schildpad.jpg" style="--eureka-media-ratio: 336 / 125"><img src=');
+    expect(render('grid', { photo: 'photo-card' })).toContain('<photo-card class="eureka__card" data-card="photo" data-path="assets/img/schildpad.jpg" data-ratio="336 / 125"><img src=');
     const { dimensions: _d, ...bare } = recipe;
     const ctx = contextFromPage({ ...input, entries: [bare] }, 1);
     ctx.state = reduce(ctx.state, { type: 'view/setMode', mode: 'grid' } as Parameters<typeof reduce>[1]);
