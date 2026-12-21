@@ -15,6 +15,7 @@
   "changesets": [
     "alpha12-requests",
     "alt-text-suggestions",
+    "atproto-index-blobs",
     "atproto-index-source",
     "atproto-source",
     "ci-publish-provenance",
@@ -46,6 +47,7 @@
     "data-grid-theming-tokens",
     "data-grid-update-row",
     "data-grid-windowing",
+    "element-api-property",
     "entry-title-alt-location-thumb-version",
     "first-alpha-of-eureka-3",
     "host-cards",
@@ -59,6 +61,7 @@
     "server-upload-accept",
     "src-repeated-params",
     "stylesheet-without-comments",
+    "tree-one-tab-stop",
     "window-end-status",
     "window-page-text",
     "window-range-order",

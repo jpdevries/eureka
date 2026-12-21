@@ -1,5 +1,53 @@
 # @markuptips/eureka
 
+## 3.0.0-alpha.30
+
+### Minor Changes
+
+- [#247](https://github.com/markuptips/eureka/pull/247) [`d1f3c75`](https://github.com/markuptips/eureka/commit/d1f3c7520ffa4f19afeefeb42ac921be029e598f) Thanks [@jpdevries](https://github.com/jpdevries)! - The element's `api` property: hand `<eureka-browser>` your own API client (07 STATE-51a).
+
+  `el.api = myClient`, an object with the methods of `EurekaApi` (`listSources`, `listTree`, `listDirectory`, the
+  mutations, `zipRequest`), for a page with no server of its own. Set it before the element connects, before it is
+  defined, or later (a running instance restarts). It wins over the `api` attribute, and the engine then runs on the main
+  thread whatever `worker` says, since an object cannot cross into a Worker.
+
+  - Every listing and change goes through the object; an error it throws is shown as a REST failure is.
+  - The bulk download asks `zipRequest()` when its form is submitted and posts to the `url` it returns with the `fields`
+    it returns. If it throws, nothing is posted and the element shows "Could not download the items: {error}" (new message
+    `download.failed`) and fires `eureka-error`. With `no-download` it is never asked.
+  - The element fetches nothing else itself: previews are the `absolutePreviewURL` the entries carry, and an entry
+    without one shows its file icon. `thumbnails="client"` does nothing with an object set.
+  - The property also takes a string and writes it as the `api` attribute, so frameworks that set a property whenever
+    the element has one of that name keep working with `api="/base/"`.
+
+  React: `<EurekaBrowser api={myClient}>` sets the property; a string stays the attribute.
+
+- [#245](https://github.com/markuptips/eureka/pull/245) [`1ee9f6e`](https://github.com/markuptips/eureka/commit/1ee9f6e8555ebd9a75f9fa10ef76efdf111240ed) Thanks [@jpdevries](https://github.com/jpdevries)! - The directory tree is one tab stop, moved through with the arrow keys (05 KEY-B13, 02 HTML-32).
+
+  Through alpha.29 every directory in the source panel was two tab stops, its disclosure and its name, so a panel with
+  25 directories put up to 50 stops before the listing. The tree now follows the WAI-ARIA tree view pattern:
+
+  - Tab enters the tree at the current directory, or at the item the keyboard was last on, and one more Tab leaves it.
+  - ArrowDown and ArrowUp move between the directories that are shown; Home and End go to the first and last.
+  - ArrowRight opens a directory, then moves to its first subdirectory. ArrowLeft closes it, then moves to its parent.
+  - Enter or Space goes into the directory, with focus kept on it.
+  - Typing a character moves to the next directory whose name starts with it.
+  - The shortcuts reference lists these keys under "In the directory tree".
+
+  **Markup changed.** The root node is `role="tree"`. A directory's name is `<span class="eureka__tree-link"
+role="treeitem">` (it was a `<button>` with the same class), with `aria-level`, `aria-posinset`, `aria-setsize`,
+  `aria-expanded` and, for the current directory, `aria-current="page"` as before. Its children list is `role="group"`.
+  The `<details>` disclosure stays for the pointer, hidden from assistive technology and out of the tab order; a click on
+  it leaves focus on the directory's item. A host selector written as `button.eureka__tree-link` no longer matches:
+  select by the class.
+
+### Patch Changes
+
+- Updated dependencies [[`d1f3c75`](https://github.com/markuptips/eureka/commit/d1f3c7520ffa4f19afeefeb42ac921be029e598f), [`1ee9f6e`](https://github.com/markuptips/eureka/commit/1ee9f6e8555ebd9a75f9fa10ef76efdf111240ed)]:
+  - @markuptips/eureka-core@3.0.0-alpha.30
+  - @markuptips/eureka-html@3.0.0-alpha.30
+  - @markuptips/eureka-css@3.0.0-alpha.30
+
 ## 3.0.0-alpha.29
 
 ### Minor Changes
