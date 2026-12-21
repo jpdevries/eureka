@@ -1,5 +1,5 @@
 // Level 1: the listing, sorting and filtering (spec/02 §6, §5).
-import { test, expect, openDirectory, rows, rowNamed, listing, filterBox, v3only, baselineDefect, TARGET, focusRow } from '../helpers.mjs';
+import { test, expect, openDirectory, rows, rowNamed, listing, filterBox, v3only, baselineDefect, TARGET, focusRow, setView } from '../helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await openDirectory(page, 'assets/img'); });
 
@@ -22,6 +22,37 @@ test('HTML-62 one row per file; the subfolder is an item in v3 and absent in v2'
   await expect(rows(page)).toHaveCount(11); // assets/img has 11 files and 1 folder
   if (TARGET === 'v2') await expect(page.getByRole('row', { name: /^redwoods/ })).toHaveCount(0);
   else { const folder = page.getByRole('row', { name: /^redwoods, folder/ }); await expect(folder).toHaveCount(1); await expect(folder).toHaveAttribute('data-kind', 'folder'); }
+});
+
+test('HTML-69 MS-03a a file without a date has an empty Edited On cell and no date in its description', async ({ page }) => {
+  v3only('v2 formatted every value as a date, so no date read as 1 January 1970');
+  // the fixture's files all have dates: the listing is rewritten on its way to the page, as a source without one would send it
+  const undate = (v) => { if (Array.isArray(v)) v.forEach(undate); else if (v && typeof v === 'object') { if (v.filename === 'archive.zip') v.editedOn = 0; Object.values(v).forEach(undate); } };
+  await page.context().route((url) => /\/sources\/[^/]+$/.test(url.pathname), async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    const body = await response.json();
+    undate(body);
+    await route.fulfill({ response, json: body });
+  });
+  await page.getByRole('toolbar', { name: 'Listing controls' }).getByRole('button', { name: /^Refresh/ }).click();
+  await expect(page.getByRole('row', { name: /^archive\.zip weighs 11 MB$/ })).toHaveCount(1);
+  const cell = page.locator('tr[data-path="assets/img/archive.zip"] .eureka__edited-on');
+  await expect(cell).toHaveText(''); await expect(cell.locator('time')).toHaveCount(0);
+  await expect(page.getByText('1970')).toHaveCount(0); await expect(page.locator('[title*="1970"], [aria-label*="1970"]')).toHaveCount(0);
+  await expect(page.locator('tr[data-path="assets/img/schildpad.jpg"] .eureka__edited-on time')).toHaveCount(1); // a dated file keeps its date
+});
+
+test('HTML-66d a file without a preview shows its name once: in the Name column in table and list, in its tile elsewhere', async ({ page }) => {
+  v3only('v2 repeated the name beside the Name column');
+  const row = page.locator('tr[data-path="assets/img/archive.zip"]');
+  const inTile = row.locator('.eureka__td-media .eureka__file-placeholder > span');
+  for (const mode of ['table', 'list']) {
+    await setView(page, mode);
+    await expect(inTile).toBeHidden(); await expect(row.locator('.eureka__td-filename')).toBeVisible(); await expect(row.locator('.eureka__td-filename')).toHaveText('archive.zip');
+    await expect(row.locator('.eureka__file-placeholder svg')).toBeVisible(); // the icon stays
+  }
+  for (const mode of ['thumb', 'grid']) { await setView(page, mode); await expect(inTile).toBeVisible(); await expect(inTile).toHaveText('archive.zip'); }
 });
 
 test('HTML-64 rows expose the generated description', async ({ page }) => {

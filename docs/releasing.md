@@ -64,7 +64,7 @@ do since `3.0.0-alpha.19` was published by hand on 2026-12-20. For each of
    publisher, provider **GitHub Actions**.
 2. Fill in (every field is case-sensitive, and npm does not check them
    against GitHub when saving, so a typo only shows up as a failed publish):
-   - Organization or user: `jpdevries`
+   - Organization or user: `markuptips`
    - Repository: `eureka`
    - Workflow filename: `publish.yml` (just the filename; it must exist in
      `.github/workflows/` on the ref the workflow runs from)
@@ -73,8 +73,11 @@ do since `3.0.0-alpha.19` was published by hand on 2026-12-20. For each of
 3. **Allowed actions**: tick direct **`npm publish`**. Configurations
    created after 2026-09-03 default to staged publishing only, where every
    version waits on a maintainer's 2FA approval; `changeset publish` runs
-   plain `npm publish`, so it needs the direct action. Leave `npm dist-tag`
-   off (the workflow does not manage tags).
+   plain `npm publish`, so it needs the direct action. Tick **Allow npm
+   dist-tag** too: every publish moves `latest` (see "`latest` follows
+   every publish" below), and without it the tag has to be moved by hand.
+   The `npm trust github` command has no flag for it (npm 12.2), so this
+   one is set on npmjs.com.
 4. Save. A new configuration **expires if its first successful publish
    does not happen within 2 days**, after which it can neither be used nor
    edited and has to be deleted and recreated. So configure all seven in
@@ -86,6 +89,40 @@ Each package allows up to ten trusted publishers, so the configuration
 can be repeated for another workflow file or environment if the flow
 changes. Trusted publishing covers `npm publish` and `npm dist-tag` only;
 `npm ci` in the job needs no token because every dependency is public.
+
+### `latest` follows every publish
+
+`changeset publish` in pre-release mode tags what it publishes `alpha` and
+leaves `latest` where it was, so an untagged `npm install
+@markuptips/eureka` would keep getting whichever version was published
+first. The rule here is that **every publish moves `latest` to the version
+just published**, for all seven packages, alpha or not:
+
+```bash
+for p in eureka-core eureka-html eureka-css eureka eureka-react eureka-server eureka-data-grid; do npm dist-tag add @markuptips/$p@3.0.0-alpha.31 latest; done
+```
+
+Run it once the registry shows the new version for every package (it lags
+the workflow by a few minutes), from a machine logged in to npm (`npm
+login`, 2FA), and check with `npm view @markuptips/eureka dist-tags`.
+
+From CI: a trusted publisher can run `npm dist-tag` with the job's OIDC
+identity when **Allow npm dist-tag** is ticked on it (npm 11.21 or 12.2 and
+later; off by default). With that ticked on all seven packages, this step
+after "Publish" in `publish.yml` does it, and the loop above is no longer
+needed:
+
+```yaml
+      - name: Point latest at the published version
+        run: |
+          for dir in packages/*/; do
+            name=$(node -p "require('./${dir}package.json').name")
+            version=$(node -p "require('./${dir}package.json').version")
+            npm dist-tag add "$name@$version" latest
+          done
+```
+
+Until both are in place the tag is moved by hand after each publish.
 
 ### By hand
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatFileSize, formatDates, mediaKind, iconForExtension, buildDisplayRecord, isCroppable } from './format.js';
+import { formatFileSize, formatDates, mediaKind, iconForExtension, buildDisplayRecord, hasDate, isCroppable } from './format.js';
 import { sortEntries, filterEntries, visibleFiles } from './sort-filter.js';
 import type { Entry } from './types.js';
 
@@ -43,6 +43,21 @@ describe('format', () => {
     const paged = buildDisplayRecord({ ...file('scan.tif', 9100000, [4000, 3000]), pages: 3 }, { locale: 'en-US', timeZone: 'UTC' });
     expect(paged.pagesText).toBe('3 pages'); expect(paged.description).toMatch(/Coordinated Universal Time, 3 pages$/); expect(paged.haystack).toContain('3 pages');
     expect(buildDisplayRecord({ ...file('scan.tif', 9100000, [4000, 3000]), pages: 1 }, { locale: 'en-US', timeZone: 'UTC' }).pagesText).toBe('');
+  });
+  it('an entry without a date has no date text and no date clause (02 HTML-69, 11 MS-03a)', () => {
+    for (const none of [0, '', 'not a date'] as const) {
+      expect(hasDate(none)).toBe(false);
+      const r = buildDisplayRecord({ ...file('notes.txt', 90), editedOn: none }, { locale: 'en-US', timeZone: 'UTC' });
+      expect([r.dateShort, r.dateLong, r.dateVerbose]).toEqual(['', '', '']);
+      expect(r.description).toBe('notes.txt weighs 90\u00a0B');
+      expect(r.haystack).not.toContain('1970');
+    }
+    const pictured = buildDisplayRecord({ ...file('a.jpg', 37888, [336, 125]), editedOn: 0 }, { locale: 'en-US', timeZone: 'UTC' });
+    expect(pictured.description).toBe('a.jpg displays at 336x125 and weighs 37\u00a0KB');
+    expect(hasDate(t0)).toBe(true); expect(hasDate(new Date(t0).toISOString())).toBe(true);
+    expect(buildDisplayRecord(file('notes.txt', 90), { locale: 'en-US', timeZone: 'UTC' }).dateShort).not.toBe('');
+    // a translator from before these messages existed returns the id; the description falls back to English
+    expect(buildDisplayRecord({ ...file('notes.txt', 90), editedOn: 0 }, { locale: 'en-US', t: (id) => id }).description).toBe('notes.txt weighs 90\u00a0B');
   });
 });
 

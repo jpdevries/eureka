@@ -133,6 +133,8 @@ const data = {
   "crop.upload": "Upload",
   "item.description": "{filename} displays at {width}x{height}, weighs {size}, and was edited on {date}",
   "item.descriptionNoDimensions": "{filename} weighs {size}, and was edited on {date}",
+  "item.descriptionNoDate": "{filename} displays at {width}x{height} and weighs {size}",
+  "item.descriptionNoDimensionsNoDate": "{filename} weighs {size}",
   "item.pages": "{n, plural, one {# page} other {# pages}}",
   "item.descriptionPages": "{description}, {pages}",
   "item.descriptionCaption": "{description}. {caption}",

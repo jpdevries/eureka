@@ -1,6 +1,6 @@
 // What the filter can lend the placeholder before the parser has loaded (02 HTML-40a, 10 PERF-29): the context type and
 // the example tokens worth showing for a listing. Small on purpose: this ships in the main bundle, the parser does not.
-import { mediaKind, toDate } from './format.js';
+import { hasDate, mediaKind, toDate } from './format.js';
 import { extname } from './paths.js';
 import { isFile, type Entry } from './types.js';
 
@@ -22,7 +22,7 @@ export function filterExamples(entries: readonly Entry[], ctx: FilterContext = {
   const firstKind = ['image', 'video', 'pdf', 'audio', 'text'].find((k) => kinds.has(k as ReturnType<typeof mediaKind>));
   if (firstKind) out.push(`type:${firstKind}`);
   if (files.some((f) => f.fileSize > 1024 ** 2)) out.push('size:>1mb'); else if (files.length) out.push('size:<500kb');
-  const dated = files.filter((f) => Number.isFinite(toDate(f.editedOn).getTime()));
+  const dated = files.filter((f) => hasDate(f.editedOn));
   if (dated.length) { const newest = new Date(Math.max(...dated.map((f) => toDate(f.editedOn).getTime()))); out.push(`modified:>${newest.getUTCFullYear()}-${String(newest.getUTCMonth() + 1).padStart(2, '0')}`.replace(/-(\d{2})$/, (_, m) => `-${String(Math.max(1, Number(m) - 1)).padStart(2, '0')}`)); }
   if (files.some((f) => f.dimensions)) { out.push('width:>2000', 'orientation:landscape', 'min:1080p'); }
   if (files.some((f) => f.animated)) out.push('is:animated');

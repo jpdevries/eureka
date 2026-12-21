@@ -329,7 +329,10 @@ DOM order is the reading order and the tab order.
   visually-hidden element, or via `aria-label` as v2 did) MUST follow the
   message `item.description`: "{filename} displays at {w}x{h}, weighs
   {size}, and was edited on {long date with time zone}", omitting the
-  dimensions clause when unknown. `{filename}` is the entry's display
+  dimensions clause when unknown, and the date clause when the entry has
+  no date (HTML-69): `item.descriptionNoDate` is "{filename} displays at
+  {w}x{h} and weighs {size}", `item.descriptionNoDimensionsNoDate` is
+  "{filename} weighs {size}". `{filename}` is the entry's display
   name (HTML-67a). When the entry carries a non-blank `alt` that is not
   just that name, the description ends with it, as `item.descriptionAlt`:
   "{description}. {alt}". A row is one stop in the grid and its name is
@@ -424,7 +427,12 @@ DOM order is the reading order and the tab order.
   from the file, 11 MS-04a: a `.youtube` pseudo-file's thumbnail, 11
   MS-59) shows that picture the same way, as `img.eureka__media-preview`
   with `width` and `height` from `dimensions` and `srcset` from
-  `renditions`, and the type icon with the filename otherwise.
+  `renditions`, and the type icon with the filename otherwise. In table
+  and list the stylesheet hides the filename inside a row's
+  `.eureka__file-placeholder` (`display: none`, so it is not spoken
+  twice either): the Name column beside it shows the name, and the
+  placeholder keeps its icon. The thumbnail modes, which have no Name
+  column, show it.
 - **HTML-66e** An image no browser can decode (`tif`, `tiff`, `heic`,
   `heif`, `jxl`, `jp2`; the formats a browser shows are the ones
   `@markuptips/eureka-core`'s `browserDecodes` accepts) is never an `<img>` of the original. A row
@@ -665,7 +673,12 @@ DOM order is the reading order and the tab order.
 - **HTML-69** Dimensions cell: "{w}x{h}" or empty. File Size cell: a
   human readable size (`filesize` semantics, e.g. "95.7 KB"). Edited On
   cell: a `<time datetime="{ISO}">` with the short locale date and a
-  `title` holding the long form with time zone.
+  `title` holding the long form with time zone. An entry without a date
+  (`editedOn` of `0`, empty, or a value that does not parse; 11 MS-03a)
+  has an empty Edited On cell and no `<time>`, a file as much as a
+  folder: formatting the value would show 1 January 1970, a date nobody
+  gave. The Quick Preview's details (HTML-97a) leave the date out the
+  same way.
 - **HTML-70** Empty states replace the rows with a single row whose cell
   spans all columns and contains a `<p role="status">`:
   while fetching, "Hold tight while we fetch {cd}" with a spinner; with

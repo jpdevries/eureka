@@ -1,5 +1,5 @@
 // One listing row (02 HTML-62..69).
-import { browserDecodes, cardTagFor, displayName, extname, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@markuptips/eureka-core';
+import { browserDecodes, cardTagFor, displayName, extname, hasDate, hostKeyAction, rowHostActions, type Entry, iconForExtension, isAbsoluteUrl, isCroppable, trackLabel, mediaKind, selectIsChecked, selectRecord, type FileEntry, selectCan, type FolderEntry } from '@markuptips/eureka-core';
 import { attr, classes, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden, icon } from './icon.js';
@@ -210,8 +210,7 @@ export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
   const mediaCell = level === 0 && mediaKind(item.filename) === 'image'
     ? html`<a href="${item.absoluteURL}" target="_blank" rel="noopener" aria-label="${t('file.openInNewTab', { filename: shown })}">${media(ctx, item)}</a>`
     : cardTag ? card(cardTag, item, media(ctx, item)) : media(ctx, item);
-  const dateTitle = rec?.dateLong ?? '';
-  const datetime = new Date(item.editedOn).toISOString();
+  const datetime = hasDate(item.editedOn) ? new Date(item.editedOn).toISOString() : ''; // no date, an empty cell (02 HTML-69)
   return html`<tr id="${rowId}" class="${classes('eureka__row', { 'eureka__focused-media-item': focused, 'eureka__context-anchor': ctx.contextMenu?.path === item.path })}" aria-label="${description}" data-path="${item.path}" data-kind="${mediaKind(item.filename)}"${raw(tabindex)}${ctx.window && ctx.level > 0 ? attr('aria-rowindex', index + 2) : ''}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? String(checked) : level > 0 ? String(selected) : null)}>
     ${multiple ? html`<td class="eureka__choose"><input type="checkbox" id="${checkboxId}" name="eureka__chosen_items" value="${item.filename}" aria-label="${t('choose.item', { filename: shown })}"${attr('checked', checked)} data-path="${item.path}" tabindex="-1"></td>` : ''}
     ${level === 0 ? html`<td class="eureka__select"><input type="radio" id="${radioId}" name="eureka__chosen_item" value="${item.filename}" aria-describedby="${mediaId}"></td>`
@@ -223,7 +222,7 @@ export function row(ctx: Ctx, item: FileEntry, index: number): Raw {
     ${level > 0 ? html`<td class="eureka__context-row"${attr('hidden', !focused)}>${actions(ctx, item)}</td>` : ''}
     <td class="eureka__dimensions">${rec?.dimensionsText ?? ''}${rec?.pagesText ? html` <small class="eureka__pages">${rec.pagesText}</small>` : ''}</td>
     <td class="eureka__file-size">${rec?.sizeText ?? ''}</td>
-    <td class="eureka__edited-on"><time datetime="${datetime}"${attr('title', dateTitle)}>${rec?.dateShort ?? ''}</time></td>
+    <td class="eureka__edited-on">${datetime ? html`<time datetime="${datetime}"${attr('title', rec?.dateLong ?? null)}>${rec?.dateShort ?? ''}</time>` : ''}</td>
   </tr>`;
 }
 
@@ -243,7 +242,7 @@ export function folderRow(ctx: Ctx, item: FolderEntry, index: number): Raw {
   const tile = level === 0
     ? html`<button type="submit" class="eureka__folder-tile" name="eureka__open" value="${String(state.listing.source ?? '')}||${item.path}" aria-label="${label}">${tileBody}</button>`
     : html`<button type="button" class="eureka__folder-tile" data-action="navigate" data-cd="${item.path}" aria-label="${label}" tabindex="-1">${tileBody}</button>`;
-  const datetime = Number.isFinite(new Date(item.editedOn).getTime()) && item.editedOn ? new Date(item.editedOn).toISOString() : '';
+  const datetime = hasDate(item.editedOn) ? new Date(item.editedOn).toISOString() : '';
   return html`<tr id="${rowId}" class="${classes('eureka__row eureka__row--folder', { 'eureka__focused-media-item': focused })}" aria-label="${shown}, ${t('folder')}" data-path="${item.path}" data-kind="folder"${raw(tabindex)}${ctx.window && ctx.level > 0 ? attr('aria-rowindex', index + 2) : ''}${attr('draggable', draggable(ctx) ? 'true' : null)}${attr('aria-selected', multiple ? 'false' : null)}>
     ${multiple ? html`<td class="eureka__choose"></td>` : html`<td class="eureka__select"></td>`}
     <td class="eureka__td-media" id="${mediaId}">${tile}</td>
