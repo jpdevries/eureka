@@ -115,6 +115,14 @@ await startServer({
   `--atproto-index <url> --atproto-index-collection <nsid>` (`--atproto-index-name`, `--atproto-index-recent`). It
   reads the index and nothing else: no DID is resolved and no blob is served, since those addresses come from whoever
   published a record; entries carry the record's blob references as data (`atproto.blobs`).
+  `blobs: true` (`--atproto-index-blobs`) turns on a guarded route for the pictures those records reference (MS-98):
+  each is served at `{urlPrefix}/blobs/{did}/{cid}.{ext}`, its reference gains `url`, and a record's preview becomes
+  its first picture. The server then fetches from servers that strangers chose, so the route is off until you ask for
+  it and holds to this: only a blob an indexed record names; `did:plc` only, through the PLC directory (never
+  `did:web`); `https` hosts whose every address is public, checked at each redirect and connected to as checked; JPEG,
+  PNG, GIF, WebP or AVIF by their bytes (never SVG); 10 MB a picture (`blobs: { maxBytes }`). What the guards do not
+  remove: you pay for the bytes and serve them unresized, pictures strangers published come from your origin, and
+  every visitor's requests reach a PDS from your one address, so its rate limit is the whole site's.
 - `createAtprotoSource({ identifier })` lists one AT Protocol repository (a Bluesky account, or any account on any
   PDS) read-only and without a key (spec 11 §4.3): its collections as folders of `{rkey}.json` records, its blobs under
   `blobs/` as `{cid}.{ext}` with the type, alt text and proportions their records declare. `identifier` is a handle or a

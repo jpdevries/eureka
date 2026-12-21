@@ -91,6 +91,26 @@
       ],
       "port": 3107,
       "url": "http://localhost:3107"
+    },
+    {
+      "name": "atproto-index",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "packages/server-node/dist/cli.js",
+        "--atproto-index",
+        "https://bsky.social/xrpc/com.atproto.repo.listRecords?repo=bsky.app",
+        "--atproto-index-collection",
+        "app.bsky.feed.post",
+        "--atproto-index-name",
+        "posts",
+        "--atproto-index-blobs",
+        "--port",
+        "3108",
+        "--render",
+        "--enhance"
+      ],
+      "port": 3108,
+      "url": "http://localhost:3108"
     }
   ]
 }
