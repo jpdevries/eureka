@@ -1,5 +1,40 @@
 # @markuptips/eureka
 
+## 3.0.0-alpha.31
+
+### Minor Changes
+
+- [#250](https://github.com/markuptips/eureka/pull/250) [`6a68dc4`](https://github.com/markuptips/eureka/commit/6a68dc48d14fdd9cbf8d4735043ad7df1b5eddbd) Thanks [@jpdevries](https://github.com/jpdevries)! - Markup carries no `style` attribute, so a strict Content Security Policy has nothing to refuse (02 HTML-06).
+
+  A policy whose `style-src` has no `'unsafe-inline'` refuses inline `style` attributes. Eureka wrote six kinds, and
+  under such a policy all were lost: a windowed listing's spacers had no height, so its scrollbar showed a fraction of
+  the true length. The values now travel as data attributes (`data-ratio`, `data-depth`, `data-block-size`) and the
+  element sets them through the CSSOM after each draw, which the policy allows.
+
+  **Markup change.** A host that read `style="--eureka-media-ratio: …"` from the markup reads `data-ratio="W / H"`
+  instead; the custom property itself is still set on skeleton tiles and cards. `applyDataStyles(root)` is exported for
+  a host that draws Eureka's markup itself. Without script a skeleton tile has the default proportions.
+
+### Patch Changes
+
+- [#249](https://github.com/markuptips/eureka/pull/249) [`cf39c8f`](https://github.com/markuptips/eureka/commit/cf39c8fc15ccd119235b7ae1e80c2d0dad63f267) Thanks [@jpdevries](https://github.com/jpdevries)! - Three small faults.
+
+  - **Crop follows the upload capability** (01 CON-04). A crop is saved as an upload, so Crop is now offered only where
+    uploading is: `allowCrop`, `allowUploads` and the source's `upload` capability. On a read-only source the Crop form
+    used to open and drop its result without a message.
+  - **A short, wide viewport no longer leaves the listing without height** (04 LAY-02a). At 640 by 400 CSS pixels (a
+    1280 by 800 window at 200% zoom) the full-height frame left the listing body 6px tall. The default document now pins
+    the frame to the viewport only when it is at least `45em` tall, or `50em` wide and `30em` tall; otherwise the page
+    scrolls. A `.eureka-root--fill` or fullscreen root scrolls the instance whole in the same case. A host that bounds
+    the root in its own page needs the same media query in its own CSS.
+  - **Closing the source panel from inside it keeps focus** (05 KEY-B6). Control+; with focus in the panel moved focus to
+    the document body; it now goes to the panel's toggle.
+
+- Updated dependencies [[`6a68dc4`](https://github.com/markuptips/eureka/commit/6a68dc48d14fdd9cbf8d4735043ad7df1b5eddbd), [`cf39c8f`](https://github.com/markuptips/eureka/commit/cf39c8fc15ccd119235b7ae1e80c2d0dad63f267)]:
+  - @markuptips/eureka-html@3.0.0-alpha.31
+  - @markuptips/eureka-css@3.0.0-alpha.31
+  - @markuptips/eureka-core@3.0.0-alpha.31
+
 ## 3.0.0-alpha.30
 
 ### Minor Changes
