@@ -154,6 +154,37 @@ el.addEventListener('eureka-expand', (event) => {
 `quickPreview: false` (or the `no-quick-preview` attribute) gives back
 the earlier behaviour: Expand opens the file in a tab.
 
+### Your own API client
+
+A page with no server of its own (a static site reading another service
+from the browser) hands the element an object in place of a URL (spec 07
+STATE-51a):
+
+```js
+import { ApiError, READ_ONLY } from '@markuptips/eureka-core';
+
+const el = document.querySelector('eureka-browser');
+el.api = {
+  listSources: async () => [{ id: 1, name: 'Notes', capabilities: { ...READ_ONLY } }],
+  listTree: async (source, { cd, depth } = {}) => [],
+  listDirectory: async (source, path) => entriesFor(path), // absoluteURL and absolutePreviewURL are yours to choose
+  upload: refuse, createDirectory: refuse, rename: refuse, move: refuse, copy: refuse, remove: refuse, removeMany: refuse,
+  zipRequest: () => { throw new Error('no archive here'); }
+};
+function refuse() { throw new ApiError('Notes is read-only', 403, location.href); }
+```
+
+`api` is a property (an object cannot ride in an attribute), typed
+`EurekaApi`. Set it before the element connects or later; setting it on a
+running instance restarts it. It wins over the `api` attribute. With it
+the engine runs on the main thread, whatever `worker` says. Every listing
+and change goes through the object. The bulk download posts to whatever
+`zipRequest` returns (`{ url, fields }`); if it throws, nothing is posted
+and the element shows the error, and with `no-download` it is never
+asked. The element fetches nothing else on its own: previews are the
+`absolutePreviewURL` your entries carry, and an entry without one shows
+its file icon. `thumbnails="client"` does nothing here.
+
 ### Alt text suggestions
 
 Opt-in (01 CON-12d), and the value you turn it on with says where

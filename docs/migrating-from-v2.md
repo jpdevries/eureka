@@ -66,7 +66,7 @@ attribute for the common ones. Differences:
 | `allowDownload` default `false` | default `true` |
 | `callbacks.choose(item \| items)` | same, plus the `eureka-choose` DOM event (`detail.items`, always an array) |
 | `callbacks.close()` | same, plus `eureka-close` |
-| `decoratedActions` (HOC) | Not available in 3.0.0-alpha: the element talks to the REST API from its worker. Spec 07 STATE-51 defines the client interface a host will be able to supply; until then, put a proxy in front of a non-REST backend. |
+| `decoratedActions` (HOC) | The element's `api` property (spec 07 STATE-51a): an object with the methods of `EurekaApi` (`listSources`, `listTree`, `listDirectory`, the mutations, `zipRequest`), set from script. With it the engine runs on the main thread. Without it the element talks to the REST API from its worker. |
 | `headers`, `intervals`, `uid`, `iconSVG`, `assetsBasePath`, `allow*`, `confirmBeforeDelete`, `treeHidden`, `useLocalStorage`, `enlargeFocusedRows`, `emphasisFocusedMediaItem`, `doDragNDrop` | unchanged |
 
 New: `eureka-navigate`, `eureka-error` and `eureka-statechange` events;

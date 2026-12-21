@@ -5,7 +5,7 @@
 // scroll position and media playback survive updates.
 import {
   ancestors, basename, buildDisplayRecord, displayName, sidecarsOf, transferProblem, selectIsChecked, bulkHostActions, hostActionApplies, hostActionBindings, hostIdOf, normalizeCards, normalizeHostActions, catalogCandidates, createEngineClient, createKeymap, createStore, createTranslator, findTreeNode, getFilterCompiler, gotoParent, normalizeGotoPath, resolveGotoPath, initialState, looksStructured, selectCan, setFilterCompiler, joinPath, loadPersisted, markWelcomed, normalizePath, persist, resolveLocale, selectChosen, selectFocused, selectVisibleFiles, selectVisibleItems, splitSourcePath, VIEW_MODES,
-  type AltAcceptDetail, type AltErrorDetail, type AltStatusDetail, type AltSuggestionDetail, type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type ExpandDetail, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
+  type AltAcceptDetail, type AltErrorDetail, type AltStatusDetail, type AltSuggestionDetail, type Catalog, type Config, type DialogKind, type DisplayRecord, type EngineClient, type Entry, type EurekaApi, type Event as EurekaEvent, type FileEntry, type FilterCompiler, type ExpandDetail, type HostAction, type HostActionDetail, type Keymap, type MutationKind, type PartialConfig, type SortBy, type SortDir, type SourceId, type State, type Store, type Translator, type ViewMode
 } from '@markuptips/eureka-core';
 import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@markuptips/eureka-html';
 import { AltSuggestions } from './alt.js';
@@ -45,6 +45,8 @@ export class EurekaBrowser extends HTMLElement {
   #cards: Record<string, string> = {}; // validated: card name → custom element tag
   #cardEntries = new WeakMap<Element, Entry>(); // the entry each card element was last handed (07 STATE-50b)
   #previewsProperty: Record<string, string> | undefined; // the `previews` property, which wins over config.previews (01 CON-12c)
+  #apiObject: EurekaApi | undefined; // the `api` property as an object (07 STATE-51a): the host's own client, which wins over `endpoints.api`
+  #apiLifted: string | undefined; // a string `api` property set before the upgrade, written as the attribute on connect
   #previews: Record<string, string> = {}; // validated: card name → the custom element that is the Quick Preview's body
   #keyOpenedPreview = false; // the preview was opened by a key that may still be down (05 KEY-B12)
   #pressedBackdrop = false; // the pointer went down on the preview's backdrop, not inside the dialog
@@ -129,11 +131,38 @@ export class EurekaBrowser extends HTMLElement {
       delete (this as unknown as { previews?: Record<string, string> }).previews;
       this.#previewsProperty = v;
     }
+    if (Object.prototype.hasOwnProperty.call(this, 'api')) { // 07 STATE-51a: an object set before the upgrade
+      const v = (this as unknown as { api: EurekaApi | string | null | undefined }).api;
+      delete (this as unknown as { api?: unknown }).api;
+      if (v !== null && typeof v === 'object') this.#apiObject = v;
+      else if (typeof v === 'string') this.#apiLifted = v; // a framework wrote the base URL as a property: it becomes the attribute once connected
+    }
   }
 
   // ---- host API (07 STATE-52) ------------------------------------------------------
   get config(): PartialConfig | undefined { return this.#userConfig; }
   set config(v: PartialConfig | undefined) { this.#userConfig = v; if (this.#started) this.#queueRestart(); }
+  /**
+   * The host's own API client (07 STATE-51a): an object with the methods of `EurekaApi`, for a backend that is not the
+   * REST API (a static site reading another service from the browser). Set, it wins over the `api` attribute, the
+   * engine runs on the main thread (an object cannot cross into a Worker), and the instance restarts. A string is the
+   * `api` attribute by another road, for frameworks that write a property whenever the element has one of that name;
+   * `null` or `undefined` clears the object when one is set and the attribute otherwise.
+   */
+  get api(): EurekaApi | string | undefined { return this.#apiObject ?? this.getAttribute('api') ?? undefined; }
+  set api(v: EurekaApi | string | null | undefined) {
+    const had = this.#apiObject;
+    if (typeof v === 'string') {
+      this.#apiObject = undefined;
+      if (this.getAttribute('api') !== v) this.setAttribute('api', v); // restarts through attributeChangedCallback
+      else if (had && this.#started) this.#queueRestart();
+      return;
+    }
+    const next = v !== null && typeof v === 'object' ? v : undefined;
+    if (next === had) { if (!next && this.hasAttribute('api')) this.removeAttribute('api'); return; }
+    this.#apiObject = next;
+    if (this.#started) this.#queueRestart();
+  }
   /** Host-defined actions (01 CON-12a). Setting them re-renders and re-binds their shortcuts without restarting the instance. */
   get actions(): HostAction[] | undefined { return this.#actionsProperty; }
   set actions(v: HostAction[] | undefined) { this.#actionsProperty = v; if (this.#started) { this.#applyActions(); this.#render(); } }
@@ -200,6 +229,7 @@ export class EurekaBrowser extends HTMLElement {
 
   // ---- lifecycle ----------------------------------------------------------------------
   connectedCallback(): void {
+    if (this.#apiLifted !== undefined) { const v = this.#apiLifted; this.#apiLifted = undefined; if (this.getAttribute('api') !== v) this.setAttribute('api', v); }
     if (this.#started || this.#starting) return;
     if (document.readyState === 'loading' && !this.firstElementChild) { document.addEventListener('DOMContentLoaded', () => { if (this.isConnected) void this.#start(); }, { once: true }); return; }
     void this.#start();
@@ -272,8 +302,9 @@ export class EurekaBrowser extends HTMLElement {
     this.#store = createStore(state);
     const api = config.endpoints.api ?? config.basePath;
     const workerSetting = config.endpoints.worker;
-    const workerUrl = workerSetting === 'inline' || workerSetting === 'none' ? null : workerSetting ? workerSetting : new URL('./eureka-worker.js', import.meta.url);
-    this.#engine = createEngineClient({ locale, headers: config.headers, basePath: api, workerUrl });
+    const own = this.#apiObject; // 07 STATE-51a: the host's client answers every request, inline, since an object cannot cross into a Worker
+    const workerUrl = own || workerSetting === 'inline' || workerSetting === 'none' ? null : workerSetting ? workerSetting : new URL('./eureka-worker.js', import.meta.url);
+    this.#engine = createEngineClient({ locale, headers: config.headers, basePath: api, workerUrl, ...(own ? { apiFor: () => own } : {}) });
 
     // A no-JS Go to folder that named no folder (03 NOJS-32b): keep the typed text, the notice and the focus through hydration.
     const gotoMissed = this.querySelector<HTMLElement>(`#${this.#ids.id('goto-status')}`)?.textContent?.trim();
@@ -754,8 +785,18 @@ export class EurekaBrowser extends HTMLElement {
       case 'download-many': {
         if (!this.#config.allowDownloadMultiple || state.listing.source === null) { e.preventDefault(); return; }
         const names = selectChosen(state).map((f) => f.filename);
-        const zip = this.#zipRequest(state.listing.source, state.listing.path, names);
-        form.action = zip.url; // the browser handles the download response (HTML-90)
+        const own = this.#apiObject;
+        if (!own) { form.action = this.#zipRequest(state.listing.source, state.listing.path, names).url; return; } // the browser handles the download response (HTML-90)
+        // 07 STATE-51a: the host's client says where the archive comes from and with which fields; one that has no archive says so by throwing
+        try {
+          const zip = own.zipRequest(state.listing.source, state.listing.path, names);
+          for (const input of form.querySelectorAll('input[type="hidden"]')) input.remove();
+          for (const [name, value] of zip.fields ?? []) { const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = value; form.prepend(input); }
+          form.action = zip.url;
+        } catch (err) {
+          e.preventDefault();
+          this.#fail(this.#t('download.failed', { error: err instanceof Error ? err.message : String(err) }), err);
+        }
         return;
       }
       case 'delete-many': e.preventDefault(); this.#requestDelete(selectChosen(state).map((f) => f.path), form.querySelector('button')); return;
