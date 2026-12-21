@@ -1,5 +1,7 @@
 # @markuptips/eureka-data-grid
 
+## 3.0.0-alpha.32
+
 ## 3.0.0-alpha.31
 
 ## 3.0.0-alpha.30
