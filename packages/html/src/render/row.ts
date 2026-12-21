@@ -125,7 +125,7 @@ export function rowActions(ctx: Ctx, item: FileEntry): RowAction[] {
   const list: RowAction[] = [{ kind: 'expand', label: t('expand'), action: 'expandItem', href: item.absoluteURL, target: rowTargetName(ctx, item), ...(ctx.level > 0 && config.quickPreview ? { dialog: true } : {}) }];
   if (item.animated && ctx.level > 0) list.push({ kind: 'play', label: t(isPlaying(ctx, item) ? 'animation.pause' : 'animation.play'), action: 'toggleAnimation', cls: 'eureka__play-btn' });
   if (config.allowChoose) list.push({ kind: 'choose', label: t('choose'), action: 'chooseItem' });
-  if (config.allowCrop && isCroppable(n)) list.push({ kind: 'crop', label: t('crop'), cls: 'eureka__crop-btn' });
+  if (config.allowCrop && can.upload && isCroppable(n)) list.push({ kind: 'crop', label: t('crop'), cls: 'eureka__crop-btn' }); // a crop is saved as an upload (01 CON-04)
   if (can.rename) list.push({ kind: 'rename', label: t('rename'), action: 'renameItem' });
   const alt = altAction(ctx, item);
   if (alt) list.push(alt);

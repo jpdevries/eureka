@@ -29,6 +29,10 @@
   /* The wide frame needs a bounded block size to scroll inside; a host gives .eureka-root a height (100vh in the demo). */
   .eureka-root.eureka-root--fill, .eureka-root:fullscreen { block-size: 100vh; block-size: 100dvh; overflow: auto; }
   .eureka-root:fullscreen { inline-size: 100vw; background: var(--bg-color); }
+  /* LAY-02a: a viewport too short for the frame's fixed parts (a laptop window at 200% zoom) leaves the listing body no room: the fill root scrolls the instance whole, as below 40em */
+  @media (max-height: 29.99em), (max-width: 49.99em) and (max-height: 44.99em) {
+    .eureka-root:is(.eureka-root--fill, :fullscreen) > :is(eureka-browser, .eureka) { flex-shrink: 0; }
+  }
 
   /* Narrow frame (LAY-14/15) */
   @container eureka (max-width: 39.99em) {

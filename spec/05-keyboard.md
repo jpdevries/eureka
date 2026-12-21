@@ -172,7 +172,11 @@ around it.
   (KEY-B3).
 - **KEY-B6** Activating "Try another search" focuses the filter;
   activating "upload some files" opens the file picker; activating the
-  source panel toggle leaves focus on the toggle.
+  source panel toggle leaves focus on the toggle. Closing the panel by
+  its shortcut (KEY-01) while focus is inside it moves focus to the
+  toggle: the panel is hidden, and focus left on a hidden control drops
+  to the document body, from where the next Tab starts at the top of the
+  page. Focus outside the panel stays where it is.
 - **KEY-B9** The row menu (KEY-29, Shift+F10 or the ContextMenu key;
   right-click does the same) exists in the thumb, grid and masonry modes,
   where the row toolbar is not shown (HTML-71); in table and list the

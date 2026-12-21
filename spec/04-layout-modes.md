@@ -21,6 +21,30 @@ attribute change on the root (`data-view`) and nothing else.
   not scroll the page; the listing body (`tbody`) is the scroll
   container. Narrow: the page scrolls and the listing is not independently
   scrollable.
+- **LAY-02a** The wide frame's fixed parts (header, toolbar, column
+  headings, path bar, choose bar) take 220px to 570px of block size in
+  the reference build, depending on how the toolbar wraps and whether
+  the panel is open, so a viewport can be wide and still
+  too short for it: a 1280 by 800 window at 200% zoom is 640 by 400 CSS
+  pixels, where the listing body was left 6px tall (WCAG 1.4.10). The
+  frame is therefore pinned to the viewport only when the viewport is at
+  least `45em` tall, or at least `50em` wide and `30em` tall (media
+  query `em`, 16px); the listing body then measures 150px or more. Below
+  that:
+  - the default document (`renderDocument` in the HTML package, the page
+    the reference server sends) does not bound the root: the instance
+    takes its content's height and the page scrolls, as in narrow;
+  - a root that fills the viewport by the stylesheet's own rule
+    (`.eureka-root--fill`, `:fullscreen`) keeps its block size and
+    scrolls the instance whole (`flex-shrink: 0` on the root's child, as
+    LAY-15a does below 40em).
+
+  The instance stays in the wide layout (LAY-01 is a width query): the
+  panel sits beside the stage and the columns of LAY-20 show. A host
+  that bounds the root itself SHOULD do the same in its own page, with
+  the same media query. Not built: the choose bar does not stick in
+  this state (LAY-15a's rules are for the narrow layout), so it sits
+  after the last row.
 
 ## 2. Frame
 

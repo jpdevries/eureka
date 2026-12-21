@@ -700,7 +700,7 @@ export class EurekaBrowser extends HTMLElement {
     if (el.closest('.eureka__context-menu')) queueMicrotask(() => this.#closeContextMenu(!this.#store.getState().dialog)); // the action ran; the menu goes, focus to the row unless a dialog took it
     const state = this.#store.getState();
     switch (el.dataset.action) {
-      case 'toggle-panel': this.#store.dispatch({ type: 'view/togglePanel' }); break;
+      case 'toggle-panel': this.#togglePanel(); break;
       case 'shortcuts': this.#openDialog('shortcuts', undefined, el); break;
       case 'refresh': void this.#refresh(true); break; // 02 HTML-11b; aria-disabled while one runs, which #refresh ignores
       case 'play': { const p = el.dataset.path; if (p) this.#toggleAnimation(p); break; }
@@ -984,7 +984,7 @@ export class EurekaBrowser extends HTMLElement {
     const tiles = MENU_MODES.has(state.view.mode); // items laid out in two dimensions (KEY-B1a)
     let handled = true;
     switch (m.binding.action) {
-      case 'toggleSourcePanel': this.#store.dispatch({ type: 'view/togglePanel' }); break;
+      case 'toggleSourcePanel': this.#togglePanel(); break;
       case 'setView': { const mode = m.arg as ViewMode | undefined; if (mode && (mode !== 'masonry' || this.#config.allowMasonry)) this.#store.dispatch({ type: 'view/setMode', mode }); else handled = false; break; }
       case 'setSource': { const s = state.sources.all.find((x) => String(x.id) === m.arg); if (s) void this.navigate(s.id, '/'); else handled = false; break; }
       case 'upload': if (this.#can('upload')) this.#pickFiles(); else handled = false; break;
@@ -1419,7 +1419,7 @@ export class EurekaBrowser extends HTMLElement {
     if (kind === 'rename' && !this.#can('rename')) return;
     if (kind === 'move' || kind === 'copy') { if (!this.#can('move') || !targets?.length) return; this.#moveMissing = undefined; }
     if (kind === 'createDirectory' && !this.#can('createDirectory')) return;
-    if (kind === 'crop' && !this.#config.allowCrop) return;
+    if (kind === 'crop' && !(this.#config.allowCrop && this.#can('upload'))) return; // a crop is saved as an upload (01 CON-04)
     if (opener?.closest('.eureka__context-menu')) opener = this.#rowFor(this.#contextTarget) ?? opener; // the menu closes; focus returns to its row
     this.#dialogOpener = opener ?? document.activeElement;
     this.#store.dispatch({ type: 'dialog/open', kind, ...(target !== undefined ? { target } : {}), ...(targets ? { targets } : {}) });
@@ -1471,6 +1471,12 @@ export class EurekaBrowser extends HTMLElement {
   }
 
   // ---- effects: loading ----------------------------------------------------------------------
+  /** Open or close the source panel. Closing it hides whatever has focus inside it, so focus goes to the toggle that brings it back (05 KEY-B6). */
+  #togglePanel(): void {
+    const active = document.activeElement;
+    if (this.#store.getState().view.panelOpen && active && this.querySelector('.eureka__pathbrowser')?.contains(active)) this.#focusNext ??= () => this.querySelector<HTMLElement>('.eureka__panel-toggle');
+    this.#store.dispatch({ type: 'view/togglePanel' });
+  }
   #can(kind: MutationKind): boolean { return selectCan(this.#store.getState())[kind]; }
   /** A 403 on a mutation: the backend is read-only after all (11 MS-09). Re-read the sources so their capabilities, and the controls, follow. */
   #refusedMutation(err: unknown): void { if ((err as { status?: number })?.status === 403) void this.#loadSources(); }
