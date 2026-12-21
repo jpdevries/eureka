@@ -106,7 +106,7 @@ describe('track labels and the sidecar description (02 HTML-66g)', () => {
     expect(captionInfo(sidecar!)).toEqual({ kind: 'captions', srclang: 'en' });
     for (const opts of [{ locale: 'en', t }, { locale: 'en' }]) {
       const rec = buildDisplayRecord(sidecar!, { ...opts, timeZone: 'UTC' });
-      expect(rec.description).toMatch(/^clip\.en\.captions\.vtt weighs 10\sB, and was edited on .*\. Captions \(English\) for clip\.mp4$/);
+      expect(rec.description).toMatch(/^clip\.en\.captions\.vtt weighs 10\sB\. Captions \(English\) for clip\.mp4$/); // the fixture has no date (02 HTML-69)
       expect(rec.haystack).toContain('captions (english) for clip.mp4');
       expect(rec.kind).toBe('text'); // a .vtt is text (type:text), and previews as a text thumbnail
     }

@@ -79,6 +79,16 @@ export function toDate(editedOn: number | string): Date {
   return Number.isNaN(d.getTime()) ? new Date(0) : d;
 }
 
+/**
+ * Does the entry carry a date? `0`, an empty value and anything that does not parse mean it has none (11 MS-03a): the
+ * listing then shows nothing, where formatting the value would show 1 January 1970.
+ */
+export function hasDate(editedOn: number | string | null | undefined): boolean {
+  if (editedOn === undefined || editedOn === null || editedOn === '' || editedOn === 0) return false;
+  const time = new Date(editedOn).getTime();
+  return Number.isFinite(time) && time !== 0;
+}
+
 export interface DateFormats { short: string; long: string; verbose: string; iso: string }
 /** The date renditions v2 precomputed per item, via Intl (09 I18N-20). */
 export function formatDates(editedOn: number | string, locale: string, timeZone?: string): DateFormats {
@@ -102,6 +112,8 @@ export const englishTranslate: Translate = (id, v = {}) => {
   switch (id) {
     case 'item.description': return `${v.filename} displays at ${v.width}x${v.height}, weighs ${v.size}, and was edited on ${v.date}`;
     case 'item.descriptionNoDimensions': return `${v.filename} weighs ${v.size}, and was edited on ${v.date}`;
+    case 'item.descriptionNoDate': return `${v.filename} displays at ${v.width}x${v.height} and weighs ${v.size}`;
+    case 'item.descriptionNoDimensionsNoDate': return `${v.filename} weighs ${v.size}`;
     case 'item.pages': return `${v.n} ${v.n === 1 ? 'page' : 'pages'}`;
     case 'item.descriptionPages': return `${v.description}, ${v.pages}`;
     case 'item.descriptionCaption': return `${v.description}. ${v.caption}`;
@@ -122,14 +134,17 @@ export interface RecordOptions { locale: string; timeZone?: string; t?: Translat
 export function buildDisplayRecord(entry: Entry, { locale, timeZone, t = englishTranslate }: RecordOptions): DisplayRecord {
   const name = displayName(entry);
   const ext = extname(entry.filename ?? entry.absoluteURL ?? '');
-  const dates = formatDates(entry.editedOn, locale, timeZone);
+  const dated = hasDate(entry.editedOn); // an entry without a date says nothing about one (02 HTML-69, 11 MS-03a)
+  const dates = dated ? formatDates(entry.editedOn, locale, timeZone) : { short: '', long: '', verbose: '', iso: '' };
   const sizeText = formatFileSize(entry.fileSize, locale);
   const sizeRounded = formatFileSize(entry.fileSize, locale, { round: 0 });
   const dims = dimensionsText(entry);
   const pagesText = entry.pages && entry.pages > 1 ? t('item.pages', { n: entry.pages }) : ''; // a multi-page original (11 MS-76)
+  // a translator that predates the two date-less messages answers with the id: English then, never the id as a description
+  const say = (id: string, v: Record<string, unknown>): string => { const out = t(id, v); return out === id ? englishTranslate(id, v) : out; };
   const described = entry.dimensions
-    ? t('item.description', { filename: name, width: entry.dimensions[0], height: entry.dimensions[1], size: sizeRounded, date: dates.long })
-    : t('item.descriptionNoDimensions', { filename: name, size: sizeRounded, date: dates.long });
+    ? say(dated ? 'item.description' : 'item.descriptionNoDate', { filename: name, width: entry.dimensions[0], height: entry.dimensions[1], size: sizeRounded, date: dates.long })
+    : say(dated ? 'item.descriptionNoDimensions' : 'item.descriptionNoDimensionsNoDate', { filename: name, size: sizeRounded, date: dates.long });
   const paged = pagesText ? t('item.descriptionPages', { description: described, pages: pagesText }) : described;
   // a caption sidecar says whose captions it holds (02 HTML-66g, 11 MS-04c), in words a search can find
   const sidecar = captionInfo(entry);

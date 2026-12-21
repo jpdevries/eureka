@@ -86,6 +86,31 @@ describe('no style attributes (02 HTML-06)', () => {
   });
 });
 
+describe('an entry without a date (02 HTML-69, 11 MS-03a)', () => {
+  const dated = Date.UTC(2026, 10, 2);
+  const input: PageInput = {
+    sources: [{ id: 0, name: 's' }], source: { id: 0, name: 's' }, path: '/', tree: [], lang: 'en-US', basePath: '/', timeZone: 'UTC',
+    entries: [
+      { filename: 'undated.txt', directory: '/', path: 'undated.txt', absoluteURL: '/s/undated.txt', editedOn: 0, fileSize: 90 },
+      { filename: 'broken.txt', directory: '/', path: 'broken.txt', absoluteURL: '/s/broken.txt', editedOn: 'not a date', fileSize: 90 },
+      { filename: 'dated.txt', directory: '/', path: 'dated.txt', absoluteURL: '/s/dated.txt', editedOn: dated, fileSize: 90 }
+    ]
+  };
+  const rowOf = (out: string, path: string): string => new RegExp(`<tr[^>]*data-path="${path.replace('.', '\\.')}"[\\s\\S]*?</tr>`).exec(out)![0];
+  it('shows an empty Edited On cell and says nothing of a date, at both levels', () => {
+    for (const out of [renderLevel0(input), instance(contextFromPage(input, 1)).value]) {
+      expect(out).not.toContain('1970');
+      for (const path of ['undated.txt', 'broken.txt']) {
+        const row = rowOf(out, path);
+        expect(row).toContain('<td class="eureka__edited-on"></td>'); expect(row).not.toContain('<time');
+        expect(/aria-label="([^"]*)"/.exec(row)![1]).toBe(`${path} weighs 90\u00a0B`);
+      }
+      const row = rowOf(out, 'dated.txt');
+      expect(row).toContain(`<time datetime="${new Date(dated).toISOString()}"`); expect(/aria-label="([^"]*)"/.exec(row)![1]).toContain('was edited on Monday, November 02, 2026');
+    }
+  });
+});
+
 describe('Crop follows the upload capability (01 CON-04)', () => {
   const crops = (out: string): number => (out.match(/class="[^"]*eureka__crop-btn/g) ?? []).length;
   it('is offered for raster images where the result can be saved, and nowhere else', () => {

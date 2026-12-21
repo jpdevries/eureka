@@ -34,6 +34,12 @@ Everything below holds for every driver.
   `/sources/{name}/{path}`, which MUST honour `Range` (206/416) because
   text thumbnails and media players read heads and seek (02 HTML-66c).
   Provider tokens never reach the client.
+- **MS-03a** A source that has no date for an entry sets `editedOn` to
+  `0`. `0`, an empty string and a value that does not parse all mean
+  "no date": the client shows nothing for it (02 HTML-69), leaves it
+  out of the description (02 HTML-64), and a `modified:` filter never
+  matches it. Sorting by date places such entries together at the
+  early end.
 - **MS-04** A file entry SHOULD carry `dimensions` and `animated` (02
   HTML-66b) when the backend can know them for the cost of the listing or
   a bounded read; a driver documents what that read costs and lets the

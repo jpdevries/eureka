@@ -278,4 +278,6 @@
   .eureka__file-placeholder { margin: 0; display: inline-flex; gap: 0.5rem; align-items: center; min-inline-size: 0; }
   .eureka__file-placeholder .icon { font-size: 1.5em; flex: none; }
   .eureka__file-placeholder span { overflow-wrap: anywhere; }
+  /* Table and list show the name in their name column, so the placeholder in a row keeps its icon alone (02 HTML-66d). */
+  .eureka:is([data-view="table"], [data-view="list"]) .eureka__td-media .eureka__file-placeholder > span { display: none; }
 }

@@ -1,7 +1,7 @@
 // The Quick Preview (02 HTML-97): Expand's modal over the listing, with the item large. Eureka draws the dialog and
 // its controls; the body is the host's element for an entry whose `card` the host mapped (HTML-97b, 01 CON-12c) and
 // Eureka's own view otherwise (HTML-97a). Level 1+ only: without script Expand is the plain link.
-import { displayName, previewTagFor, selectRecord, type FileEntry } from '@markuptips/eureka-core';
+import { displayName, hasDate, previewTagFor, selectRecord, type FileEntry } from '@markuptips/eureka-core';
 import { attr, html, raw, type Raw } from '../html.js';
 import type { Ctx } from '../model.js';
 import { hidden } from './icon.js';
@@ -21,7 +21,7 @@ function ownView(ctx: Ctx, item: FileEntry): Raw {
   if (shown !== item.filename) details.push([t('name'), item.filename]); // the title is the display name; the filename stays the identifier (HTML-67a)
   if (rec?.dimensionsText) details.push([t('dimensions'), rec.pagesText ? `${rec.dimensionsText}, ${rec.pagesText}` : rec.dimensionsText]);
   if (rec?.sizeText) details.push([t('fileSize'), rec.sizeText]);
-  if (rec?.dateLong && Number.isFinite(date.getTime())) details.push([t('editedOn'), html`<time datetime="${date.toISOString()}">${rec.dateLong}</time>`]);
+  if (rec?.dateLong && hasDate(item.editedOn)) details.push([t('editedOn'), html`<time datetime="${date.toISOString()}">${rec.dateLong}</time>`]);
   return html`<div class="eureka__preview__media">${media(ctx, item, { sizes: PREVIEW_SIZES, original: true, ...(w && h ? { width: w, height: h } : {}) })}</div>${details.length
     ? html`<dl class="eureka__preview__details">${details.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>` : ''}`;
 }
