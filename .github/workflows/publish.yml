@@ -48,5 +48,19 @@ jobs:
           '
       - name: Publish
         # No token: npm exchanges the job's OIDC token with the registry (trusted publishing).
-        run: npx changeset publish
-      - run: git push --follow-tags
+        # The git identity lets changeset publish create its annotated release tags.
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npx changeset publish
+      - name: Push release tags
+        run: git push origin --tags
+      - name: Point latest at the published version
+        # Every publish moves `latest` (docs/releasing.md). Needs "Allow npm dist-tag"
+        # ticked on each package's trusted publisher; last, so it cannot block the tags.
+        run: |
+          for dir in packages/*/; do
+            name=$(node -p "require('./${dir}package.json').name")
+            version=$(node -p "require('./${dir}package.json').version")
+            npm dist-tag add "$name@$version" latest
+          done
