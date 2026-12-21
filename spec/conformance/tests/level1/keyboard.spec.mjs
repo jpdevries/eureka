@@ -1,5 +1,5 @@
 // Level 1: shortcuts from data/keymap.json and focus management (spec/05).
-import { test, expect, openDirectory, rows, rowNamed, focusRow, setView, sourcePanelToggle, viewRadio, chooseModeRadio, filterBox, chord, dialogMessage, v3only, baselineDefect } from '../helpers.mjs';
+import { test, expect, openDirectory, rows, rowNamed, focusRow, setView, sourcePanelToggle, sourceSelect, directoryTree, viewRadio, chooseModeRadio, filterBox, chord, dialogMessage, axeCheck, v3only, baselineDefect } from '../helpers.mjs';
 
 test.beforeEach(async ({ page }) => {
   await openDirectory(page, 'assets/img');
@@ -283,6 +283,103 @@ test('KEY-B1a ArrowRight still enters the row toolbar in table mode', async ({ p
 test('HTML-63 the listing is a single tab stop', async ({ page }) => {
   baselineDefect('v2 gives every row tabindex="0"');
   await expect(page.locator('tbody tr[tabindex="0"]')).toHaveCount(1);
+});
+
+test('KEY-B13 the directory tree is one tab stop, at the current directory', async ({ page }) => {
+  v3only('the tree as one tab stop (05 KEY-B13)');
+  await sourcePanelToggle(page).click();
+  const tree = directoryTree(page);
+  const item = (name) => tree.getByRole('treeitem', { name, exact: true });
+  await expect(item('img')).toHaveAttribute('aria-current', 'page');
+  // one element of the tree is in the tab order, whatever the number of directories
+  expect(await tree.evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => e.tabIndex >= 0 && e.checkVisibility()).map((e) => e.textContent.trim()))).toEqual(['img']);
+  await sourceSelect(page).focus();
+  await page.keyboard.press('Tab');
+  await expect(item('img')).toBeFocused();
+  await page.keyboard.press('Tab'); // and one Tab leaves it
+  expect(await page.evaluate(() => !!document.activeElement.closest('.eureka__tree'))).toBe(false);
+  await page.keyboard.press('Shift+Tab');
+  await expect(item('img')).toBeFocused();
+  // the tab stop is where the keyboard was last, while that item is shown
+  await page.keyboard.press('ArrowUp');
+  await expect(item('assets')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(item('assets')).toBeFocused();
+  await axeCheck(page, 'tree');
+});
+
+test('KEY-B13 arrow keys, Home, End and typing move through the tree; Right and Left open and close; Enter goes in', async ({ page }) => {
+  v3only('the tree as one tab stop (05 KEY-B13)');
+  await sourcePanelToggle(page).click();
+  const tree = directoryTree(page);
+  const item = (name) => tree.getByRole('treeitem', { name, exact: true });
+  await item('img').focus();
+  await expect(item('img')).toHaveAttribute('aria-expanded', 'true'); // going into a directory opens it
+  await page.keyboard.press('ArrowRight'); // open: into the first subdirectory
+  await expect(item('redwoods')).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); // closed: to the parent
+  await expect(item('img')).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); // open: closes, focus stays
+  await expect(item('img')).toHaveAttribute('aria-expanded', 'false');
+  await expect(item('img')).toBeFocused();
+  await expect(item('redwoods')).toBeHidden();
+  await page.keyboard.press('ArrowDown'); // the next item shown is no longer redwoods
+  await expect(item('docs')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowRight'); // closed: opens, focus stays
+  await expect(item('img')).toHaveAttribute('aria-expanded', 'true');
+  await expect(item('img')).toBeFocused();
+  await expect(item('redwoods')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(item('assets')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(item('./')).toBeFocused();
+  await page.keyboard.press('ArrowUp'); // no wrapping
+  await expect(item('./')).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); // the root stays open
+  await expect(item('./')).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('End');
+  await expect(tree.getByRole('treeitem').last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(item('./')).toBeFocused();
+  await page.keyboard.press('u'); // type-ahead
+  await expect(item('uploads')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(item('uploads')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('caption')).toHaveText(/^Contents of uploads/);
+  await expect(item('uploads')).toBeFocused(); // 05 KEY-B4
+  await expect(tree.locator('[tabindex="0"]')).toHaveCount(1);
+});
+
+test('KEY-B13 focus stays on a directory that is opened for the first time and holds no subdirectories', async ({ page }) => {
+  v3only('the tree as one tab stop (05 KEY-B13)');
+  await sourcePanelToggle(page).click();
+  const redwoods = directoryTree(page).getByRole('treeitem', { name: 'redwoods', exact: true });
+  await expect(redwoods).toHaveAttribute('aria-expanded', 'false'); // past the depth the server sent (11 MS-43): it may hold directories
+  await redwoods.focus();
+  await page.keyboard.press('ArrowRight'); // fetches that level, which is empty: the item becomes a leaf
+  await expect(redwoods).not.toHaveAttribute('aria-expanded');
+  await expect(redwoods).toBeFocused();
+  await page.keyboard.press('ArrowUp'); // and the keys still work from it
+  await expect(directoryTree(page).getByRole('treeitem', { name: 'img', exact: true })).toBeFocused();
+});
+
+test('KEY-B13 a click on a disclosure closes or opens the directory and leaves focus on its tree item', async ({ page }) => {
+  v3only('the tree as one tab stop (05 KEY-B13)');
+  await sourcePanelToggle(page).click();
+  const tree = directoryTree(page);
+  const img = tree.getByRole('treeitem', { name: 'img', exact: true });
+  const disclosure = tree.locator('.eureka__tree-node[data-cd="assets/img"] > .eureka__tree-row summary');
+  await expect(img).toHaveAttribute('aria-expanded', 'true');
+  await disclosure.click();
+  await expect(img).toHaveAttribute('aria-expanded', 'false');
+  await expect(img).toBeFocused();
+  await disclosure.click();
+  await expect(img).toHaveAttribute('aria-expanded', 'true');
+  await expect(img).toBeFocused();
+  await expect(tree.locator('[tabindex="0"]')).toHaveText('img');
 });
 
 test('KEY-B2 Tab from a focused row enters its actions toolbar', async ({ page }) => {

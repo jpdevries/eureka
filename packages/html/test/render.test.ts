@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createKeymap, defaultKeymap, hostActionBindings, reduce } from '@markuptips/eureka-core';
-import { html, raw, escapeHtml, jsonForScript, renderLevel0, renderEnhanced, renderDocument, contextFromPage, instance, type PageInput } from '../src/index.js';
+import { html, raw, escapeHtml, jsonForScript, renderLevel0, renderEnhanced, renderDocument, contextFromPage, instance, sourcePanel, type PageInput } from '../src/index.js';
 
 const t0 = Date.UTC(2017, 3, 2, 14, 25);
 const file = (dir: string, filename: string, fileSize: number, dims?: [number, number], daysAgo = 0) => ({ filename, directory: dir, path: `${dir}/${filename}`, absoluteURL: `/sources/filesystem/${dir}/${encodeURIComponent(filename)}`, editedOn: t0 - daysAgo * 86400000, dimensions: dims, fileSize });
@@ -186,6 +186,56 @@ describe('Level 0 render (03)', () => {
   });
   it('shows an upload notice', () => {
     expect(renderLevel0({ ...input, uploaded: ['a.png', 'b.png'] })).toContain('Uploaded 2 files to assets/img');
+  });
+});
+
+describe('the directory tree is an ARIA tree with one tab stop (02 HTML-32, 05 KEY-B13)', () => {
+  const ctx = contextFromPage(input, 1); // at assets/img: assets and assets/img are open
+  const items = (out: string) => [...out.matchAll(/<span class="eureka__tree-link" role="treeitem"([^>]*)>([^<]*)<\/span>/g)].map((m) => ({ attrs: m[1]!, name: m[2]! }));
+  const stop = (out: string) => items(out).filter((i) => i.attrs.includes('tabindex="0"')).map((i) => i.name);
+  it('the root node is the tree, a directory is a tree item with its level, place and open state, and its children are its group', () => {
+    const out = sourcePanel(ctx).value;
+    expect(out).toMatch(/<nav class="eureka__tree" aria-label="Directories"><div class="eureka__tree-node[^"]*" data-cd="\/" style="--depth: 0" role="tree" aria-label="Directories">/);
+    expect(out.match(/role="tree"/g)).toHaveLength(1);
+    const all = items(out);
+    expect(all.map((i) => i.name)).toEqual(['./', 'assets', 'img', 'redwoods', 'uploads']);
+    const by = Object.fromEntries(all.map((i) => [i.name, i.attrs]));
+    expect(by['./']).toContain('aria-level="1" aria-posinset="1" aria-setsize="1" aria-expanded="true" aria-owns="eureka__treegroup____002f"');
+    expect(by.assets).toContain('aria-level="2" aria-posinset="1" aria-setsize="2" aria-expanded="true" aria-owns="eureka__treegroup__assets"');
+    expect(by.img).toContain('aria-level="3" aria-posinset="1" aria-setsize="1" aria-expanded="true"');
+    expect(by.img).toContain('aria-current="page"');
+    expect(by.redwoods).toContain('aria-level="4"');
+    expect(by.redwoods).not.toContain('aria-expanded'); // no subdirectories: nothing to open
+    expect(by.redwoods).not.toContain('aria-owns');
+    expect(by.uploads).toContain('aria-level="2" aria-posinset="2" aria-setsize="2"');
+    expect(out).toContain('<div class="eureka__tree-children" role="group" id="eureka__treegroup__assets">');
+    expect(out).not.toMatch(/<button[^>]*eureka__tree-link/); // a button may not be a tree item
+  });
+  it('the disclosure is the pointer\'s control: hidden from assistive technology and out of the tab order', () => {
+    const out = sourcePanel(ctx).value;
+    const toggles = [...out.matchAll(/<details class="eureka__tree-toggle"[^>]*>\s*<summary([^>]*)>/g)];
+    expect(toggles).toHaveLength(3); // ./, assets, img
+    for (const m of toggles) { expect(m[0]).toContain('aria-hidden="true"'); expect(m[1]).toContain('tabindex="-1"'); }
+  });
+  it('exactly one item is the tab stop: the current directory', () => {
+    expect(stop(sourcePanel(ctx).value)).toEqual(['img']);
+  });
+  it('the item the keyboard was last on is the tab stop while it is shown', () => {
+    expect(stop(sourcePanel({ ...ctx, treeFocus: 'uploads' }).value)).toEqual(['uploads']);
+    const closed = { ...ctx, state: reduce(ctx.state, { type: 'tree/toggle', path: 'assets/img', open: false }), treeFocus: 'assets/img/redwoods' };
+    expect(stop(sourcePanel(closed).value)).toEqual(['img']); // redwoods is no longer shown
+  });
+  it('with the current directory inside a closed one, the nearest shown ancestor is the tab stop', () => {
+    const closed = { ...ctx, state: reduce(ctx.state, { type: 'tree/toggle', path: 'assets', open: false }) };
+    expect(stop(sourcePanel(closed).value)).toEqual(['assets']);
+    const elsewhere = contextFromPage({ ...input, path: 'not/in/the/tree' }, 1);
+    expect(stop(sourcePanel(elsewhere).value)).toEqual(['./']);
+  });
+  it('a directory not expanded yet can be opened: it says so with aria-expanded and owns no group', () => {
+    const lazy = contextFromPage({ ...input, path: '/', tree: [{ name: 'assets', cd: 'assets' }] }, 1);
+    const [, assets] = items(sourcePanel(lazy).value);
+    expect(assets!.attrs).toContain('aria-expanded="false"');
+    expect(assets!.attrs).not.toContain('aria-owns');
   });
 });
 

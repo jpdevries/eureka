@@ -26,8 +26,8 @@ test('HTML-32 the tree is built from disclosure widgets and navigates on activat
   await sourcePanelToggle(page).click();
   const tree = directoryTree(page);
   await expect(tree.locator('details')).not.toHaveCount(0);
-  // v2 put the directory name inside the summary; v3 renders it as a sibling button (HTML-32)
-  await expect(TARGET === 'v2' ? tree.locator('summary', { hasText: 'img' }) : tree.getByRole('button', { name: 'img', exact: true })).toBeVisible();
+  // v2 put the directory name inside the summary; v3 renders it as a tree item beside the disclosure (HTML-32)
+  await expect(TARGET === 'v2' ? tree.locator('summary', { hasText: 'img' }) : tree.getByRole('treeitem', { name: 'img', exact: true })).toBeVisible();
   await tree.getByText('redwoods', { exact: true }).click();
   await expect(rows(page)).toHaveCount(24);
   await expect(page.getByRole('row', { name: /^redwood-01\.jpg/ })).toHaveCount(1);
@@ -45,12 +45,12 @@ test('MS-43 folders past tree-depth load when their disclosure opens', async ({ 
   const assets = tree.locator('.eureka__tree-node[data-cd="assets"]');
   await expect(assets).toHaveClass(/eureka__tree-node--unloaded/);
   await expect(assets.locator('details')).toHaveCount(1); // expandable although nothing is loaded under it
-  await expect(tree.getByRole('button', { name: 'img', exact: true })).toHaveCount(0);
+  await expect(tree.getByRole('treeitem', { name: 'img', exact: true })).toHaveCount(0);
   await assets.locator('summary').click();
-  await expect(tree.getByRole('button', { name: 'img', exact: true })).toBeVisible();
+  await expect(tree.getByRole('treeitem', { name: 'img', exact: true })).toBeVisible();
   await expect(assets).not.toHaveClass(/eureka__tree-node--unloaded/);
   expect(treeRequests.some((q) => q.includes('tree=assets') && q.includes('depth=1'))).toBe(true);
-  await expect(tree.getByRole('button', { name: 'redwoods', exact: true })).toHaveCount(0); // one level, not the whole subtree
+  await expect(tree.getByRole('treeitem', { name: 'redwoods', exact: true })).toHaveCount(0); // one level, not the whole subtree
 });
 
 test('MS-43 navigating below the loaded depth fetches the branch to the current directory', async ({ page }) => {
