@@ -24,7 +24,7 @@ export function renderDocument(o: DocumentOptions): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${o.title ?? 'Eureka Media Browser'}</title>
 <meta name="color-scheme" content="light dark">
-<style>html,body{margin:0;background:#ececec}main{display:flex;flex-direction:column}@media (min-width:40em){html,body,main{block-size:100%}.eureka-root{flex:1 1 auto;min-block-size:0;overflow:hidden}}</style>
+<style>html,body{margin:0;background:#ececec}main{display:flex;flex-direction:column}@media (min-width:40em) and (min-height:45em),(min-width:50em) and (min-height:30em){html,body,main{block-size:100%}.eureka-root{flex:1 1 auto;min-block-size:0;overflow:hidden}}</style>
 ${(o.stylesheets ?? []).map((href) => html`<link rel="stylesheet" href="${href}">`)}
 ${o.head ? raw(String(o.head)) : ''}
 </head>

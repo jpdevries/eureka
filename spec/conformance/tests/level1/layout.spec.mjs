@@ -176,3 +176,29 @@ test('LAY-15a wide layout: the choose bar stays in the frame and never sticks', 
   expect(await choose.evaluate((button) => getComputedStyle(button.parentElement).position)).toBe('static');
   await expect(choose).toBeInViewport();
 });
+
+test('LAY-02a a wide viewport too short for the frame scrolls the page, and the listing keeps its rows', async ({ page }, testInfo) => {
+  v3only('short viewports give up the fixed frame (04 LAY-02a)');
+  test.skip(testInfo.project.name.includes('narrow'), 'the wide layout');
+  const measure = () => page.evaluate(() => ({
+    body: document.querySelector('.eureka__table > tbody').getBoundingClientRect().height,
+    row: document.querySelector('.eureka__row').getBoundingClientRect().height,
+    pageScrolls: document.documentElement.scrollHeight > window.innerHeight + 1
+  }));
+  // tall enough: the frame fills the viewport and the listing body scrolls (LAY-02)
+  await page.setViewportSize({ width: 800, height: 480 });
+  let m = await measure();
+  expect(m.pageScrolls).toBe(false);
+  expect(m.body).toBeGreaterThanOrEqual(120);
+  // a 1280 by 800 window at 200% zoom: before LAY-02a the listing body was 6px tall here
+  await page.setViewportSize({ width: 640, height: 400 });
+  await expect.poll(async () => (await measure()).pageScrolls).toBe(true);
+  m = await measure();
+  expect(m.body).toBeGreaterThanOrEqual(m.row * 3);
+  await rows(page).last().scrollIntoViewIfNeeded();
+  await expect(rows(page).last()).toBeInViewport();
+  // 640 wide needs more height than 800 wide: its toolbar wraps
+  await page.setViewportSize({ width: 640, height: 720 });
+  await expect.poll(async () => (await measure()).pageScrolls).toBe(false);
+  expect((await measure()).body).toBeGreaterThanOrEqual(120);
+});

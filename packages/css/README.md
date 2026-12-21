@@ -25,3 +25,13 @@ with spans from `--eureka-aspect`.
 Give `.eureka-root` a bounded block size (or add `eureka-root--fill`) to
 make the listing body scroll inside the frame; without one the instance
 grows with its content and the page scrolls.
+
+A viewport can be wide and still too short for the frame (a laptop window
+at 200% zoom). `eureka-root--fill` then scrolls the instance whole. If
+you bound the root yourself, bound it only where the frame fits:
+
+```css
+@media (min-width: 40em) and (min-height: 45em), (min-width: 50em) and (min-height: 30em) {
+  .my-page .eureka-root { block-size: 100dvh; }
+}
+```

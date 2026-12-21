@@ -13,6 +13,21 @@ test('KEY-01 toggles the source panel', async ({ page }) => {
   await expect(sourcePanelToggle(page)).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('KEY-B6 closing the source panel from inside it moves focus to the toggle', async ({ page }) => {
+  v3only('focus leaves a panel that is being hidden (05 KEY-B6)');
+  await page.keyboard.press(chord('toggleSourcePanel'));
+  await expect(sourcePanelToggle(page)).toHaveAttribute('aria-expanded', 'true');
+  await directoryTree(page).getByRole('treeitem').first().focus();
+  await page.keyboard.press(chord('toggleSourcePanel'));
+  await expect(sourcePanelToggle(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(sourcePanelToggle(page)).toBeFocused(); // not the body: the next Tab continues from the toolbar
+  // focus outside the panel stays where it is
+  await rows(page).first().focus();
+  await page.keyboard.press(chord('toggleSourcePanel'));
+  await page.keyboard.press(chord('toggleSourcePanel'));
+  await expect(rows(page).first()).toBeFocused();
+});
+
 test('KEY-02 switches view modes', async ({ page }) => {
   await page.keyboard.press(chord('setView', 1));
   await expect(viewRadio(page, 'thumb')).toBeChecked();
