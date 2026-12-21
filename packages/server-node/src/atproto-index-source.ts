@@ -1,16 +1,18 @@
 // A read-only media source over one AT Protocol collection across many repositories (spec 11 §4.3.1, MS-94..MS-97).
 // The protocol has no network-wide listing, so the host supplies an index: a function, or the URL of an endpoint that
 // answers in the shape of `com.atproto.repo.listRecords`. The source shapes what the index yields as folders: `recent/`,
-// the newest records of every repository, and one folder per repository. It reads the index and nothing else: no DID is
-// resolved, no PDS is asked, no blob is fetched, because those addresses come from whoever published a record.
+// the newest records of every repository, and one folder per repository. By default it reads the index and nothing else:
+// no DID is resolved, no PDS is asked, no blob is fetched, because those addresses come from whoever published a record.
+// `blobs` turns on a guarded route that serves the pictures indexed records reference (MS-98).
 import { Readable } from 'node:stream';
 import { ZipFile } from 'yazl';
 import { encodePathForURL, normalizePath, joinPath, basename, renderTextThumbnail } from '@markuptips/eureka-core';
 import type { Entry, Source, TreeNode } from '@markuptips/eureka-core';
 import { READ_ONLY } from '@markuptips/eureka-core';
 import { DEFAULT_TREE_DEPTH, PathError, clampDepth, type MediaSource } from './fs-source.js';
-import { blobRefs, isHandle, tidTime, type BlobRef } from './atproto/client.js';
-import { titleOf, type AtprotoEntry } from './atproto-source.js';
+import { AtprotoClient, blobRefs, isHandle, tidTime, type BlobRef, type DidDocument } from './atproto/client.js';
+import { BlockedError, guardedGet, imageTypeOf, readCapped, type Lookup, type Transport } from './atproto/guarded.js';
+import { extensionFor, titleOf, type AtprotoEntry } from './atproto-source.js';
 
 /** One record as an index yields it: the `listRecords` row, plus what an index knows that a repository does not say. */
 export interface AtprotoIndexRecord {
@@ -47,12 +49,45 @@ export interface AtprotoIndexSourceOptions {
   pageSize?: number;
   /** How long the index is reused, in ms (default 300 000, five minutes); after that it is served stale while it is read again. */
   cacheTtl?: number;
+  /**
+   * Serve the pictures that indexed records reference, at `{urlPrefix}/blobs/{did}/{cid}.{ext}` (11 MS-98). Off by
+   * default: with it on, this server fetches from servers that strangers chose (each repository's PDS, as its DID
+   * document names it), guarded as MS-98 says. The host pays for the bytes, and they are served from its own origin.
+   */
+  blobs?: boolean | AtprotoIndexBlobOptions;
   urlPrefix?: string;
   fetch?: typeof fetch;
   log?: (line: string) => void;
 }
 
+export interface AtprotoIndexBlobOptions {
+  /** The largest picture served, in bytes (default 10 485 760, 10 MB). A larger one is refused, before it is fetched when the record declares its size. */
+  maxBytes?: number;
+  /** The PLC directory that says where a `did:plc` repository lives (default `https://plc.directory`). The one address in this route that the host chooses. */
+  plcDirectory?: string;
+  /** How long a repository's PDS is remembered, in ms (default 3 600 000, an hour). */
+  identityTtl?: number;
+  /** Pictures fetched at the same time (default 4); the rest wait their turn. */
+  concurrency?: number;
+  /** Bytes of fetched pictures kept in memory for the next request (default 33 554 432, 32 MB; 0 keeps none). */
+  cacheBytes?: number;
+  /** For the whole fetch of one picture, in ms (default 20 000). */
+  timeoutMs?: number;
+  /** How long a picture that could not be fetched is not asked for again, in ms (default 60 000). */
+  retryAfter?: number;
+  /** Name resolution and the connection, injectable for tests; see `atproto/guarded.ts`. */
+  lookup?: Lookup;
+  transport?: Transport;
+}
+
 const RECENT = 'recent';
+const BLOBS = 'blobs';
+/** What the route serves: raster pictures a browser draws. Never SVG, which is a document that can run script on the origin serving it. */
+const SERVED = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif']);
+/** A `did:plc` identifier: 24 base32 characters. The only DID method the route resolves (MS-98). */
+const PLC = /^did:plc:[a-z2-7]{24}$/;
+const BLOB_PATH = /^blobs\/(did:plc:[a-z2-7]{24})\/([A-Za-z0-9]{8,256})(?:\.[a-z0-9]{1,8})?$/;
+const BLOB_HEADERS = { 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" }; // a content id names its bytes for good; the bytes are a stranger's, so they are never sniffed and never a document
 const THUMB_BYTES = 8192;
 const DID = /^did:[a-z]+:[A-Za-z0-9._:%-]{1,512}$/;
 const RKEY = /^[A-Za-z0-9._:~-]{1,512}$/;
@@ -60,7 +95,7 @@ const CID = /^[A-Za-z0-9]{8,256}$/;
 const AT_URI = /^at:\/\/([^/?#]+)\/([^/?#]+)\/([^/?#]+)$/;
 
 interface RecordNode { did: string; handle?: string; rkey: string; cid: string; uri: string; value: Record<string, unknown>; json: Buffer; time: number; blobs: BlobRef[] }
-interface Built { nodes: RecordNode[]; repos: Map<string, { did: string; handle?: string; nodes: RecordNode[] }>; byPath: Map<string, RecordNode> }
+interface Built { nodes: RecordNode[]; repos: Map<string, { did: string; handle?: string; nodes: RecordNode[] }>; byPath: Map<string, RecordNode>; /** `{did}/{cid}` of every picture the route may serve (MS-98); empty with the route off. */ blobs: Set<string> }
 interface Snapshot extends Built { at: number; complete: boolean }
 
 const timeOfRow = (v: unknown): number => { const t = typeof v === 'number' ? v : typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(t) && t > 0 ? t : NaN; };
@@ -93,6 +128,11 @@ export function createAtprotoIndexSource(opts: AtprotoIndexSourceOptions): Media
   const fetchImpl = opts.fetch ?? globalThis.fetch;
   const log = opts.log ?? (() => {});
   const collection = opts.collection;
+  const blobOpts: AtprotoIndexBlobOptions | null = opts.blobs === true ? {} : opts.blobs || null;
+  const maxBlob = Math.max(1, blobOpts?.maxBytes ?? 10 * 1024 * 1024);
+  /** May the route serve this reference? A picture type, within the size the record declares, in a repository whose DID the route resolves. */
+  const servable = (did: string, b: BlobRef): boolean => !!blobOpts && PLC.test(did) && CID.test(b.cid) && SERVED.has(b.mimeType.split(';')[0]!.trim().toLowerCase()) && !(typeof b.size === 'number' && b.size > maxBlob);
+  const blobPath = (did: string, b: BlobRef) => `${BLOBS}/${did}/${b.cid}${extensionFor(b.mimeType)}`;
 
   /** A URL index: one GET a page, answered in the `listRecords` shape; its failures map as MS-08 asks. */
   const ask: AtprotoIndex = typeof opts.index === 'function' ? opts.index : async (request) => {
@@ -130,7 +170,9 @@ export function createAtprotoIndexSource(opts: AtprotoIndexSourceOptions): Media
     for (const [name, repo] of repos) for (const n of repo.nodes) byPath.set(joinPath(name, `${n.rkey}.json`), n);
     const nameOf = new Map([...repos].map(([name, repo]) => [repo.did, name]));
     for (const n of nodes.slice(0, recentCount)) byPath.set(joinPath(RECENT, recentName(n, nameOf.get(n.did)!)), n);
-    return { nodes, repos, byPath };
+    const blobs = new Set<string>();
+    if (blobOpts) for (const n of nodes) for (const b of n.blobs) if (servable(n.did, b)) blobs.add(`${n.did}/${b.cid}`);
+    return { nodes, repos, byPath, blobs };
   }
   /** In `recent/` two repositories can hold the same key, so a record is named by its key and its repository (MS-94). */
   const recentName = (n: RecordNode, repo: string) => `${n.rkey}.${repo}.json`;
@@ -204,11 +246,14 @@ export function createAtprotoIndexSource(opts: AtprotoIndexSourceOptions): Media
   function recordEntry(dir: string, filename: string, n: RecordNode): AtprotoEntry {
     const rel = joinPath(dir, filename);
     const title = titleOf(n.value);
+    const blobs = n.blobs.map((b) => (servable(n.did, b) ? { ...b, url: urlFor(blobPath(n.did, b)) } : b)); // with the route on, a picture says where this server serves it (MS-98)
+    const picture = blobs.find((b) => b.url);
     return {
-      directory: dir, path: rel, filename, absoluteURL: urlFor(rel), absolutePreviewURL: `${urlPrefix}/__thumb/${encodePathForURL(rel)}?v=${n.cid.slice(-16)}`, // the content id is the version (11 MS-04d)
-      editedOn: n.time, fileSize: n.json.length, ...(n.time ? { createdOn: n.time } : {}), ...(title ? { title } : {}),
+      directory: dir, path: rel, filename, absoluteURL: urlFor(rel),
+      absolutePreviewURL: picture?.url ?? `${urlPrefix}/__thumb/${encodePathForURL(rel)}?v=${n.cid.slice(-16)}`, // the record's first picture, else its JSON as a text thumbnail; the content id is the version (11 MS-04d)
+      editedOn: n.time, fileSize: n.json.length, ...(n.time ? { createdOn: n.time } : {}), ...(title ? { title } : {}), ...(picture?.alt ? { alt: picture.alt } : {}),
       card: collection, // 11 MS-04f
-      atproto: { did: n.did, cid: n.cid, uri: n.uri, collection, rkey: n.rkey, ...(n.handle ? { handle: n.handle } : {}), ...(n.blobs.length ? { blobs: n.blobs } : {}) }
+      atproto: { did: n.did, cid: n.cid, uri: n.uri, collection, rkey: n.rkey, ...(n.handle ? { handle: n.handle } : {}), ...(blobs.length ? { blobs } : {}) }
     };
   }
   const folderEntry = (name: string, time = 0, extra: object = {}): Entry => ({ directory: name, path: name, foldername: name, absoluteURL: urlFor(name), editedOn: time, fileSize: 0, ...extra });
@@ -249,6 +294,84 @@ export function createAtprotoIndexSource(opts: AtprotoIndexSourceOptions): Media
     return found.hit ? { rel: found.rel, node: found.hit } : undefined;
   }
 
+  // ---- the blob route (MS-98): off unless `blobs` is set ----
+  const pdsCache = new Map<string, { origin: string; at: number }>();
+  const fetching = new Map<string, Promise<{ data: Buffer; contentType: string } | null>>();
+  const kept = new Map<string, { data: Buffer; contentType: string }>(); // recently served pictures, oldest first
+  const failed = new Map<string, { until: number; error: PathError | null }>(); // what a fetch answered when it gave no picture, for a minute
+  let keptBytes = 0, running = 0;
+  const waiting: Array<() => void> = [];
+  const refused = (why: string, status = 502): never => { throw new PathError(why, status); };
+
+  /** The PDS a `did:plc` document names, from the PLC directory the host chose. Where it points is checked when it is asked (`guardedGet`), not here. */
+  async function pdsOf(did: string): Promise<string> {
+    const hit = pdsCache.get(did);
+    if (hit && Date.now() - hit.at < (blobOpts?.identityTtl ?? 3_600_000)) return hit.origin;
+    const directory = (blobOpts?.plcDirectory ?? 'https://plc.directory').replace(/\/+$/, '');
+    let res: Response;
+    try { res = await fetchImpl(`${directory}/${did}`, { headers: { accept: 'application/did+ld+json, application/json' }, signal: AbortSignal.timeout(10_000) }); } catch { return refused('the PLC directory did not answer'); }
+    if (!res.ok) { await res.body?.cancel(); return refused(res.status === 404 || res.status === 410 ? 'no such repository' : 'the PLC directory did not answer', res.status === 404 || res.status === 410 ? 404 : res.status === 429 ? 503 : 502); }
+    let doc: DidDocument; try { doc = (await res.json()) as DidDocument; } catch { return refused('the PLC directory did not answer'); }
+    const origin = doc && doc.id === did ? AtprotoClient.pdsOf(doc) : null;
+    if (!origin) return refused('the repository names no server', 404);
+    pdsCache.set(did, { origin, at: Date.now() });
+    if (pdsCache.size > 2000) pdsCache.delete(pdsCache.keys().next().value as string);
+    return origin;
+  }
+
+  /** One picture from its repository's PDS, through the guard: every hop vetted, the size capped, the type read from the bytes. */
+  async function fetchBlob(did: string, cid: string): Promise<{ data: Buffer; contentType: string } | null> {
+    if (running >= Math.max(1, blobOpts?.concurrency ?? 4)) await new Promise<void>((go) => waiting.push(go)); // woken with the slot of the fetch that finished
+    else running++;
+    try {
+      const origin = await pdsOf(did);
+      const res = await guardedGet(`${origin}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(did)}&cid=${encodeURIComponent(cid)}`, { ...(blobOpts?.lookup ? { lookup: blobOpts.lookup } : {}), ...(blobOpts?.transport ? { transport: blobOpts.transport } : {}), timeoutMs: blobOpts?.timeoutMs ?? 20_000 });
+      if (res.status !== 200) { res.body.destroy(); if (res.status === 404 || res.status === 400) return null; return refused('the picture could not be fetched', res.status === 429 ? 503 : 502); }
+      if (Number(res.headers['content-length']) > maxBlob) { res.body.destroy(); return refused('the picture is larger than this server serves'); }
+      const data = await readCapped(res.body, maxBlob);
+      if (!data) return refused('the picture is larger than this server serves');
+      const contentType = imageTypeOf(data);
+      if (!contentType) return refused('that is not a picture this server serves');
+      return { data, contentType };
+    } catch (err) {
+      if (err instanceof PathError) throw err;
+      log(`atproto index ${opts.name}: blob ${did}/${cid}: ${err instanceof BlockedError ? `refused, ${err.message}` : (err as Error)?.message ?? String(err)}`);
+      return refused('the picture could not be fetched'); // whatever went wrong upstream stays out of the answer (MS-08)
+    } finally { const next = waiting.shift(); if (next) next(); else running--; }
+  }
+
+  const remember = (key: string, error: PathError | null) => {
+    failed.set(key, { until: Date.now() + (blobOpts?.retryAfter ?? 60_000), error });
+    if (failed.size > 5000) failed.delete(failed.keys().next().value as string);
+  };
+
+  /** The picture at a `blobs/{did}/{cid}.{ext}` path: only one an indexed record references, so a request names nothing the index did not. */
+  async function blobAt(p: string): Promise<{ data: Buffer; contentType: string } | null> {
+    if (!blobOpts) return null;
+    let rel: string; try { rel = decodeURIComponent(p); } catch { return null; }
+    const m = BLOB_PATH.exec(rel);
+    if (!m) return null;
+    const key = `${m[1]}/${m[2]}`;
+    let s = await snapshot(false);
+    if (!s.blobs.has(key) && !s.complete) s = await snapshot(true);
+    if (!s.blobs.has(key)) return null;
+    const hit = kept.get(key);
+    if (hit) { kept.delete(key); kept.set(key, hit); return hit; }
+    const miss = failed.get(key); // a picture that would not come is not asked for again at once: a request here must not become a stream of requests there
+    if (miss) { if (miss.until > Date.now()) { if (miss.error) throw miss.error; return null; } failed.delete(key); }
+    let job = fetching.get(key);
+    if (!job) { job = fetchBlob(m[1]!, m[2]!).finally(() => { fetching.delete(key); }); fetching.set(key, job); }
+    let got: { data: Buffer; contentType: string } | null;
+    try { got = await job; } catch (err) { if (err instanceof PathError) remember(key, err); throw err; }
+    if (!got) remember(key, null);
+    const room = Math.max(0, blobOpts.cacheBytes ?? 32 * 1024 * 1024);
+    if (got && got.data.length <= room && !kept.has(key)) {
+      kept.set(key, got); keptBytes += got.data.length;
+      while (keptBytes > room) { const [oldest, v] = kept.entries().next().value as [string, { data: Buffer }]; kept.delete(oldest); keptBytes -= v.data.length; }
+    }
+    return got;
+  }
+
   const readOnly = (): never => { throw new PathError(`${opts.name} is read-only`, 403); };
   const sliced = (buf: Buffer, contentType: string, range?: { start: number; end?: number }) => {
     if (!range) return { stream: Readable.from([buf]), size: buf.length, contentType };
@@ -283,6 +406,10 @@ export function createAtprotoIndexSource(opts: AtprotoIndexSourceOptions): Media
       return zip.outputStream as unknown as Readable;
     },
     async open(p, range) {
+      if (/^blobs(\/|%2F)/i.test(p)) { // the blob route (MS-98); no folder is called `blobs`, a repository's name has a dot or a colon
+        const blob = await blobAt(p);
+        return blob ? { ...sliced(blob.data, blob.contentType, range), headers: BLOB_HEADERS } : null;
+      }
       const found = await recordAt(p);
       return found ? sliced(found.node.json, 'application/json; charset=utf-8', range) : null;
     },

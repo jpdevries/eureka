@@ -11,8 +11,8 @@ export interface Ids {
 }
 export function createIds(prefix: string): Ids {
   // Row-scoped ids append to the row's own id (02 HTML-64, the useId() rule: derive, never re-create), so one valid id per row
-  // names everything inside it: {p}row__{safe}, {p}row__{safe}__media, {p}row__{safe}__expand. Tree nodes keep their own kind.
-  return { p: prefix, id: (s) => prefix + s, item: (kind, path) => (kind === 'row' || kind === 'tree' ? `${prefix}${kind}__${cssSafe(path)}` : `${prefix}row__${cssSafe(path)}__${kind}`) };
+  // names everything inside it: {p}row__{safe}, {p}row__{safe}__media, {p}row__{safe}__expand. Tree items, their groups and their icons keep their own kinds (tree, treegroup, treetoggle, treeleaf).
+  return { p: prefix, id: (s) => prefix + s, item: (kind, path) => (kind === 'row' || kind.startsWith('tree') ? `${prefix}${kind}__${cssSafe(path)}` : `${prefix}row__${cssSafe(path)}__${kind}`) };
 }
 
 export interface Ctx {
@@ -46,6 +46,8 @@ export interface Ctx {
   cards?: Readonly<Record<string, string>>;
   /** Host-defined previews, validated (01 CON-12c): card name → the custom element that is the Quick Preview's body; Level 1+ only. */
   previews?: Readonly<Record<string, string>>;
+  /** The directory the keyboard was last on in the tree, for its one tab stop (05 KEY-B13); element-local, never in State. */
+  treeFocus?: string;
   /** The row whose context menu is open (02 HTML-71); element-local, never in State. */
   contextMenu?: { path: string };
   /** Animated items the user asked to play (02 HTML-66b); element-local. */

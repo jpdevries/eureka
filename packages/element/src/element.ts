@@ -26,6 +26,7 @@ const MENU_MODES = new Set<ViewMode>(['thumb', 'grid', 'masonry']);
 /** The one data type a row drag carries (02 HTML-91b): never `Files`, so the upload drop area ignores it. */
 const MOVE_TYPE = 'application/x-eureka-paths';
 const NAVIGATION_KEYS = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ', 'Escape', '?']);
+const TREE_ITEM = '.eureka__tree-link'; // a directory in the source panel's tree (02 HTML-32)
 const TEXT_FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]):not([type=reset]), textarea, select, [contenteditable=""], [contenteditable="true"]';
 
 function safeStorage(): Storage | null { try { return globalThis.localStorage ?? null; } catch { return null; } }
@@ -71,6 +72,8 @@ export class EurekaBrowser extends HTMLElement {
   #playing = new Set<string>(); // animated items the user asked to play (02 HTML-66b)
   #textThumbs = new Map<string, string>(); // worker-rendered text thumbnails, path → blob URL (02 HTML-66c, thumbnails: 'client')
   #thumbPending = new Set<string>();
+  #treeFocus: { cd: string; at: string } | null = null; // the tree item the keyboard was last on, and the location it was at then (05 KEY-B13)
+  #treeTyped = { text: '', at: 0 }; // type-ahead in the tree (05 KEY-B13)
   #branchesLoading = new Map<string, Promise<void>>(); // tree branches being fetched (11 MS-43), shared so a second caller can wait
   #placeholderIndex = 0; // which filter example the placeholder shows (02 HTML-40a)
   #gotoText = ''; // the Go to folder field's text (02 HTML-11a)
@@ -535,7 +538,7 @@ export class EurekaBrowser extends HTMLElement {
     }
     const next = new Map<string, string>();
     const listingWindow = this.#planWindow(state);
-    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, cards: this.#cards, previews: this.#previews, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), playing: this.#playing, textThumbnails: this.#textThumbs, ...(this.#alt?.view ? { alt: this.#alt.view } : {}) };
+    const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, cards: this.#cards, previews: this.#previews, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), ...(this.#treeFocus?.at === this.#treeAt(state) ? { treeFocus: this.#treeFocus.cd } : {}), playing: this.#playing, textThumbnails: this.#textThumbs, ...(this.#alt?.view ? { alt: this.#alt.view } : {}) };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
     this.#rowMarkup = next;
@@ -812,6 +815,63 @@ export class EurekaBrowser extends HTMLElement {
     if ((e.target as Element).matches?.('input[name="eureka__filter"]')) void this.#loadFilterParser(); // 10 PERF-29
     const row = (e.target as Element).closest<HTMLTableRowElement>('tr[data-path]');
     if (row?.dataset.path) this.#store.dispatch({ type: 'selection/focus', path: row.dataset.path });
+    const item = e.target as HTMLElement;
+    if (item.matches?.(TREE_ITEM) && item.dataset.cd) { // the tree's tab stop follows the focus (05 KEY-B13); the next render agrees through ctx.treeFocus
+      this.#treeFocus = { cd: item.dataset.cd, at: this.#treeAt(this.#store.getState()) };
+      for (const other of this.querySelectorAll<HTMLElement>(TREE_ITEM)) other.tabIndex = other === item ? 0 : -1;
+    }
+  }
+
+  /** The location a remembered tree focus belongs to: once the directory or the source changes, the tab stop is the current directory again. */
+  #treeAt(state: State): string { return `${String(state.listing.source)}\n${state.listing.path}`; }
+
+  /** The tree items that are shown, in order: every item none of whose ancestors is closed. */
+  #treeItems(): HTMLElement[] {
+    const shown = (item: Element): boolean => {
+      for (let group = item.parentElement?.closest('.eureka__tree-children'); group; group = group.parentElement?.closest('.eureka__tree-children')) if (group.previousElementSibling?.querySelector('details:not([open])')) return false;
+      return true;
+    };
+    return Array.from(this.querySelectorAll<HTMLElement>(TREE_ITEM)).filter(shown);
+  }
+
+  /**
+   * The folder tree is one tab stop (05 KEY-B13, the ARIA tree view pattern): Up and Down move through the items that are
+   * shown, Right opens a closed item and then moves to its first child, Left closes an open item and then moves to its
+   * parent, Home and End go to the first and last item, Enter and Space go into the directory. Opening and closing set the
+   * disclosure's own `open`, so its toggle event does the rest (state, and the fetch of a branch not loaded yet).
+   */
+  #onTreeKeyDown(e: KeyboardEvent, item: HTMLElement): boolean {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+    const items = this.#treeItems();
+    const i = items.indexOf(item);
+    const node = item.closest('.eureka__tree-node');
+    const toggle = item.previousElementSibling instanceof HTMLDetailsElement ? item.previousElementSibling : null;
+    let next: HTMLElement | null | undefined;
+    switch (e.key) {
+      case 'ArrowDown': next = items[i + 1]; break;
+      case 'ArrowUp': next = items[i - 1]; break;
+      case 'Home': next = items[0]; break;
+      case 'End': next = items[items.length - 1]; break;
+      case 'ArrowRight': if (toggle && !toggle.open) toggle.open = true; else if (toggle) next = node?.children[1]?.querySelector<HTMLElement>(TREE_ITEM); break;
+      case 'ArrowLeft': if (toggle?.open && item.dataset.cd !== '/') toggle.open = false; else next = node?.parentElement?.closest('.eureka__tree-node')?.firstElementChild?.querySelector<HTMLElement>(TREE_ITEM); break;
+      case 'Enter': case ' ': if (!e.repeat) item.click(); break;
+      default: return false;
+    }
+    e.preventDefault();
+    next?.focus();
+    return true;
+  }
+
+  /** Type-ahead in the tree (05 KEY-B13): a character moves to the next shown item whose name starts with it; characters typed in quick succession are matched together. */
+  #treeTypeAhead(e: KeyboardEvent, item: HTMLElement): void {
+    if (e.key.length !== 1 || e.key === ' ' || e.altKey || e.ctrlKey || e.metaKey) return;
+    const now = Date.now();
+    const text = (now - this.#treeTyped.at < 500 ? this.#treeTyped.text : '') + e.key.toLowerCase();
+    this.#treeTyped = { text, at: now };
+    const items = this.#treeItems();
+    const from = items.indexOf(item) + (text.length === 1 ? 1 : 0); // one character moves on from here; a longer run may stay
+    const next = [...items.slice(from), ...items.slice(0, from)].find((l) => (l.textContent ?? '').trim().toLowerCase().startsWith(text));
+    if (next) { e.preventDefault(); next.focus(); }
   }
 
   #onDblClick(e: MouseEvent): void {
@@ -827,6 +887,7 @@ export class EurekaBrowser extends HTMLElement {
   #onToggle(e: Event): void {
     const d = e.target as HTMLDetailsElement;
     if (!(d instanceof HTMLDetailsElement) || !d.matches('details[data-cd]')) return;
+    if (d.firstElementChild === document.activeElement && d.nextElementSibling instanceof HTMLElement) d.nextElementSibling.focus(); // a click on the disclosure leaves the focus on its tree item, never on a control assistive technology cannot see (05 KEY-B13)
     const cd = d.dataset.cd;
     if (!cd || cd === '/') return;
     const open = this.#store.getState().tree.open.includes(cd);
@@ -907,12 +968,14 @@ export class EurekaBrowser extends HTMLElement {
       return;
     }
     if (e.key === 'Escape' && !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && this.#clearFocusedFilter(target)) { e.preventDefault(); e.stopPropagation(); return; } // 05 KEY-B5a
+    const treeItem = target.matches(TREE_ITEM);
+    if (treeItem && this.#onTreeKeyDown(e, target)) return; // 05 KEY-B13
     if (!row && !toolbar && this.#pageListing(e, target)) return; // the Page keys, Home and End outside the rows page the listing body (05 KEY-B1b)
     const inTextField = target.matches(TEXT_FIELD);
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
     const state = this.#store.getState();
     const m = this.#keymap.match(e, { inRow: !!row, inTextField, isMac, chooseMode: state.view.chooseMode });
-    if (!m) return;
+    if (!m) { if (treeItem) this.#treeTypeAhead(e, target); return; } // a bound key ("/", "?") stays the instance's
     const item = this.#fileAt(row?.dataset.path);
     const folder = row?.dataset.kind === 'folder' ? this.#folderAt(row.dataset.path) : undefined; // a subfolder item (02 HTML-62)
     const rows = this.#rows();

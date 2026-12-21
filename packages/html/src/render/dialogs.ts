@@ -212,9 +212,11 @@ function shortcuts(ctx: Ctx, footer: Raw): Raw {
   const label = (action: string) => t(action === 'expandItem' && !config.quickPreview ? 'shortcut.expandItem.tab' : 'shortcut.' + action); // 05 KEY-B10
   const rowsFor = (scope: 'instance' | 'row') => described.filter((b) => b.scope === scope && !hide.has(b.action) && hostLabel(b.action) !== '').map((b) => html`<tr><th scope="row">${hostLabel(b.action) ?? label(b.action)}</th><td>${chords(b.chords)}</td></tr>`);
   const extra = html`<tr><th scope="row">${t('shortcut.rowActions')}</th><td>${chordLabel('ArrowRight', t, mac)}<span class="eureka__chord-or">, </span>${chordLabel('ArrowLeft', t, mac)}</td></tr>`; // KEY-B2 focus movement, not a keymap binding
+  const treeKeys = [['shortcut.treeMove', 'ArrowDown', 'ArrowUp'], ['shortcut.treeOpen', 'ArrowRight', 'ArrowLeft'], ['shortcut.treeEnds', 'Home', 'End'], ['shortcut.treeGo', 'Enter']]; // 05 KEY-B13 focus movement, not keymap bindings
   return html`<p>${t('shortcuts.intro')}</p>
     <table class="eureka__shortcuts"><caption>${t('shortcuts.scope.instance')}</caption><tbody>${rowsFor('instance')}</tbody></table>
     <table class="eureka__shortcuts"><caption>${t('shortcuts.scope.row')}</caption><tbody>${rowsFor('row')}${tiles ? '' : extra}</tbody></table>
+    <table class="eureka__shortcuts"><caption>${t('shortcuts.scope.tree')}</caption><tbody>${treeKeys.map(([label, ...keys]) => html`<tr><th scope="row">${t(label!)}</th><td>${chords(keys)}</td></tr>`)}</tbody></table>
     <section class="eureka__filter-syntax" aria-labelledby="${ctx.ids.id('filter-syntax')}"><h3 id="${ctx.ids.id('filter-syntax')}">${t('filter.syntax')}</h3><p>${t('filter.syntax.intro')}</p>
       <ul>${['type', 'ext', 'is', 'size', 'modified', 'created', 'pixels', 'location'].map((k) => html`<li><code>${k === 'pixels' ? 'width: height: px: min: orientation: ratio:' : k === 'location' ? 'has: near: within:' : k + ':'}</code> ${t('filter.q.' + k)}</li>`)}</ul></section>
     ${footer}`;

@@ -21,5 +21,6 @@ export { transferItem, renameItem } from './transfer.js';
 export { createYouTubeSource, type YouTubeSourceOptions, type YouTubeEntry, type YouTubeEntryDetails } from './youtube-source.js';
 export { YouTubeClient, YouTubeError, parseDuration, type YouTubeClientOptions, type YouTubeVideo, type YouTubePlaylist, type YouTubeChannel, type ThumbnailSet } from './youtube/client.js';
 export { createAtprotoSource, extensionFor, titleOf, type AtprotoSourceOptions, type AtprotoEntry, type AtprotoDetails } from './atproto-source.js';
-export { createAtprotoIndexSource, type AtprotoIndexSourceOptions, type AtprotoIndex, type AtprotoIndexPage, type AtprotoIndexRecord } from './atproto-index-source.js';
+export { createAtprotoIndexSource, type AtprotoIndexSourceOptions, type AtprotoIndexBlobOptions, type AtprotoIndex, type AtprotoIndexPage, type AtprotoIndexRecord } from './atproto-index-source.js';
+export { isPublicAddress, vet, guardedGet, imageTypeOf, BlockedError, type Lookup, type Transport, type Address, type GuardedResponse, type GuardedGetOptions } from './atproto/guarded.js';
 export { AtprotoClient, PdsClient, AtprotoError, blobRefs, tidTime, isDid, isHandle, type AtprotoClientOptions, type DidDocument, type RepoDescription, type RepoRecord, type BlobRef } from './atproto/client.js';

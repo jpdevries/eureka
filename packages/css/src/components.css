@@ -70,9 +70,9 @@
   /* children follow the open state of their disclosure (the store mirrors it in tree.open) */
   .eureka__tree-node:has(> .eureka__tree-row > details:not([open])) > .eureka__tree-children { display: none; }
   .eureka__tree-children { padding-inline-start: 1rem; }
-  .eureka .eureka__tree-link { background: none; border: 0; box-shadow: none; padding: 0 0.25em; color: inherit; font: inherit; min-block-size: var(--tree-row-size); min-inline-size: 24px; text-align: start; overflow-wrap: anywhere; } /* the row, its disclosure and its link share --tree-row-size: max(24px, --tree-line-height × 1em), 44px under coarse pointers (KEY-C1, WCAG 2.5.8) */
+  .eureka .eureka__tree-link { display: inline-flex; align-items: center; box-sizing: border-box; cursor: pointer; user-select: none; padding: 0 0.25em; color: inherit; font: inherit; min-block-size: var(--tree-row-size); min-inline-size: 24px; text-align: start; overflow-wrap: anywhere; } /* the row, its disclosure and its link share --tree-row-size: max(24px, --tree-line-height × 1em), 44px under coarse pointers (KEY-C1, WCAG 2.5.8) */
   @media (pointer: coarse) { .eureka__tree { --tree-row-size: max(44px, calc(var(--tree-line-height) * 1em)); } }
-  .eureka .eureka__tree-link:hover { color: var(--link-color); background: none; box-shadow: none; }
+  .eureka .eureka__tree-link:hover { color: var(--link-color); }
   .eureka .eureka__tree-link[aria-current="page"] { color: var(--link-color); font-weight: 700; } /* link colour: AA on the panel background in every theme */
   .eureka button.eureka__drop-area { border: 2px dashed var(--very-subtle); border-radius: 0.25rem; display: grid; place-items: center; min-block-size: 6rem; font-size: 3rem; color: var(--very-subtle); background: transparent; box-shadow: none; padding: 0.5rem; inline-size: 100%; }
   .eureka button.eureka__drop-area:hover { background: transparent; color: var(--active); border-color: var(--active); }

@@ -42,7 +42,8 @@ around it.
   v3: the `?` binding (KEY-15, not in text fields) and a "Keyboard
   Shortcuts" button (keyboard icon) beside the "Media Content" heading open a dialog (02 HTML-95) listing
   every active binding under "Anywhere in the browser" and "With an item
-  focused", with the toolbar movement of KEY-B2 appended; bindings for
+  focused", with the toolbar movement of KEY-B2 appended, and the tree's
+  keys (KEY-B13) under "In the directory tree"; bindings for
   features the host turned off, and `when`-conditional bindings whose
   condition does not hold, are left out. The welcome notification ends
   with "Press ? for keyboard shortcuts." Controls with a binding also show
@@ -122,7 +123,7 @@ around it.
   URL" action is the usual one, KEY-A1a) and R for a refresh. The outcome is read from the notification (02 HTML-20).
 - **KEY-B4** After a rename, focus returns to the renamed row. After a
   directory change, focus stays on the control that caused it (the
-  directory selector, a tree button, a tree bar button) and the first row
+  directory selector, a tree item, a tree bar button) and the first row
   becomes the listing's tab stop; the item focus in state is cleared, so
   the path bar empties and Choose is disabled until a row is focused. (An
   earlier draft moved focus to the first row; that made every navigation
@@ -209,6 +210,46 @@ around it.
   it, as on a button, since it opens a dialog. Keys inside the body
   belong to the body: a video's own keys, the scroller's, a host
   element's.
+- **KEY-B13 The directory tree is one tab stop** (02 HTML-32), driven
+  as the WAI-ARIA tree view pattern describes:
+  - ArrowDown and ArrowUp move to the next and previous item that is
+    shown, without wrapping. Home and End move to the first and the last.
+  - ArrowRight on a closed directory opens it, and focus stays; on an
+    open one it moves to the first subdirectory; on a directory without
+    subdirectories it does nothing. Opening a directory the server has
+    not expanded fetches that level (11 MS-43).
+  - ArrowLeft on an open directory closes it, and focus stays; on a
+    closed one, or one without subdirectories, it moves to the parent.
+    The root is always open and has no parent.
+  - Enter or Space goes into the directory, and focus stays on its item
+    (KEY-B4). A held key acts once.
+  - A printable character moves to the next shown item whose name
+    starts with it, wrapping; characters typed within half a second of
+    each other are matched together. A character that is bound in the
+    keymap (`/`, `?`) keeps its binding.
+  - Tab enters the tree at the item the keyboard was last on. Once the
+    directory or the source changes, or when that item is no longer
+    shown, Tab enters at the current directory, or at its nearest
+    ancestor that is shown. Tab and Shift+Tab leave the tree.
+  - PageUp and PageDown are left to the browser, which scrolls the tree
+    (KEY-B1b). Keys held with Shift, Control, Alt or Meta are not the
+    tree's, apart from Shift with a character.
+  - A click on a disclosure opens or closes the directory and puts focus
+    on its item.
+  - Going into a directory opens it (07, `tree.open` takes the current
+    directory and its ancestors), so a user without arrow keys, on a
+    touch screen reader for one, reaches every directory by activating
+    items. Such a user cannot close a directory: the disclosure is the
+    pointer's (02 HTML-32).
+  - A redraw MUST NOT move the focused item in the document, since that
+    drops its focus: the disclosure and the plain folder icon are keyed,
+    so the redraw that swaps one for the other (a directory opened for
+    the first time that holds no subdirectories) leaves the item where
+    it is.
+
+  The shortcuts reference (KEY-A5) lists these keys under "In the
+  directory tree". Not built: `*` to open every sibling, and mirroring
+  ArrowRight and ArrowLeft in a right-to-left locale.
 - **KEY-B7** Double-click or double-tap on a media cell chooses the item;
   Enter on the focused row selects and chooses it; on a folder row (02 HTML-62) Enter opens the folder instead, since a folder is never chosen. In single mode Space (KEY-21a) opens the Quick Preview of the focused row, which selects it without choosing it, so a keyboard user can still mark an item, keep arrowing, and commit with Choose (with `quickPreview` off, Space selects and a second Space unselects, KEY-24); in multiple mode Space toggles the checkbox. The grid is one tab stop in every mode (02 HTML-63): Tab enters it at the remembered row, arrows move inside, and the only further stop belonging to an item is its toolbar (table, list) or its tile menu button (thumb, grid, masonry; 02 HTML-71a). There MUST be no action that
   is available only by double-click.

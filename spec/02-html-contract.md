@@ -128,20 +128,38 @@ DOM order is the reading order and the tab order.
   (visible text) whose options are the media sources (`name`, value `id`).
   A visually-hidden prefix "Choose a" completes the label.
 - **HTML-32** The directory tree is a `<nav>` labelled "Directories"
-  built from one node per directory, the root rendered as `./`. A node is
-  a row holding a `<details>` disclosure whose `<summary>` (folder icon,
-  visually-hidden "Toggle {name}") only expands or collapses, followed by a
-  sibling `<button>` with the directory name that navigates into it; the
-  node's children list follows the row and is shown while the disclosure is
-  open. The two controls are siblings, never nested, so the summary contains
-  no interactive content (axe `nested-interactive`). Directories without
-  subdirectories render a static folder icon in place of the disclosure. A
-  directory the server has not expanded (no `children`, past `treeDepth`;
-  11 MS-43) renders the disclosure anyway, with class
+  built from one node per directory, the root rendered as `./`. The
+  root node is the `role="tree"` element, with the same label; a `<nav>`
+  cannot take that role, so the tree sits inside it. A node is a row
+  followed by its children list:
+  - The **tree item** is the directory's name: `<span
+    class="eureka__tree-link" role="treeitem">` with `data-cd`,
+    `aria-level`, `aria-posinset` and `aria-setsize`, and `aria-expanded`
+    when the directory has subdirectories or has not been expanded yet.
+    Activating it navigates into the directory. The current directory's
+    item carries `aria-current="page"` (v2: class `active` on a link).
+    The tree is one tab stop (05 KEY-B13): one item has `tabindex="0"`,
+    every other `tabindex="-1"`.
+  - Before it, a `<details>` **disclosure** whose `<summary>` (folder
+    icon) only expands or collapses. It is the pointer's control:
+    `aria-hidden="true"`, its summary `tabindex="-1"`, because a tree
+    may own nothing but its items and their groups, and the keyboard
+    and assistive technology open and close a directory on the item
+    (`aria-expanded`, ArrowRight and ArrowLeft). Directories without
+    subdirectories render a static folder icon in its place.
+  - The **children list** follows the row, `role="group"`, shown while
+    the disclosure is open. The item names it with `aria-owns`, which
+    makes the list the item's group although the two are siblings in
+    the markup; the declared level, position and set size say the same
+    to a browser that does not follow `aria-owns`.
+
+  A directory the server has not expanded (no `children`, past
+  `treeDepth`; 11 MS-43) renders the disclosure anyway, with class
   `eureka__tree-node--unloaded`, and opening it fetches that level. The
-  current directory's button carries `aria-current="page"` (v2: class
-  `active` on a link). The directory selector shown while the panel is
-  closed lists the loaded folders only.
+  directory selector shown while the panel is closed lists the loaded
+  folders only. Through 3.0.0-alpha.29 the item was a `<button>` and the
+  disclosure a second control beside it, every one of them a tab stop: a
+  panel with 25 directories put up to 50 stops before the listing.
 - **HTML-33** Open state of tree nodes MUST persist across renders and
   reloads (07, persistence).
 - **HTML-34** The drop area, when drag and drop uploads are enabled, is a

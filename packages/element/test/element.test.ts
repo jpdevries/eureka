@@ -332,6 +332,172 @@ describe('Escape belongs to the innermost layer (05 KEY-B5a)', () => {
   });
 });
 
+describe('the directory tree is one tab stop (05 KEY-B13, 02 HTML-32)', () => {
+  const tree = [
+    { name: 'assets', cd: 'assets', children: [{ name: 'img', cd: 'assets/img', children: [{ name: 'redwoods', cd: 'assets/img/redwoods', children: [] }] }, { name: 'docs', cd: 'assets/docs', children: [] }] },
+    { name: 'lazy', cd: 'lazy' }, // not expanded by the server (11 MS-43)
+    { name: 'none', cd: 'none' }, // nor this one, which turns out to hold no directories
+    { name: 'uploads', cd: 'uploads', children: [] }
+  ];
+  const asked: string[] = [];
+  let original: typeof fetch;
+  const serve = () => {
+    original = globalThis.fetch; asked.length = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'http://localhost');
+      asked.push(url.pathname + url.search);
+      if (url.pathname === '/api/media/sources/') return respond([{ id: 0, name: 'fs' }]);
+      if (url.pathname !== '/api/media/sources/0') return new Response('not found', { status: 404 });
+      if (url.searchParams.has('path')) return respond(entries);
+      const at = url.searchParams.get('tree');
+      if (!at) return respond(tree);
+      if (at === 'lazy') return respond([{ name: 'deep', cd: 'lazy/deep', children: [] }]);
+      if (at === 'none') return respond([]);
+      return new Response('{"error":"not found"}', { status: 404 });
+    }) as typeof fetch;
+  };
+  const item = (el: Element, cd: string) => el.querySelector<HTMLElement>(`.eureka__tree-link[data-cd="${cd}"]`)!;
+  const stops = (el: Element) => Array.from(el.querySelectorAll<HTMLElement>('.eureka__tree [tabindex="0"]')).map((s) => s.dataset.cd);
+  const focused = () => (document.activeElement as HTMLElement | null)?.dataset.cd;
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  /** Press a key on the focused element; a disclosure the key opened or closed reports it as a browser would. */
+  const press = async (key: string, init: KeyboardEventInit = {}) => {
+    const open = new Map(Array.from(document.querySelectorAll('details')).map((d) => [d, d.open]));
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    document.activeElement!.dispatchEvent(ev);
+    for (const [d, was] of open) if (d.isConnected && d.open !== was) d.dispatchEvent(new Event('toggle'));
+    await settle();
+    return ev;
+  };
+  const start = async () => {
+    const el = mount();
+    await until(() => el.querySelectorAll('.eureka__tree-link').length === 8); // closed directories' children are in the markup, not shown
+    return el;
+  };
+
+  it('has one tab stop, at the current directory, and no disclosure in the tab order', async () => {
+    serve();
+    try {
+      const el = await start();
+      expect(el.querySelector('.eureka__tree [role="tree"]')).not.toBeNull();
+      expect(Array.from(el.querySelectorAll('.eureka__tree-link')).every((l) => l.getAttribute('role') === 'treeitem')).toBe(true);
+      expect(stops(el)).toEqual(['/']);
+      expect(Array.from(el.querySelectorAll('.eureka__tree summary')).every((s) => s.getAttribute('tabindex') === '-1')).toBe(true);
+      await el.navigate(0, 'assets/img');
+      await until(() => el.state?.listing.path === 'assets/img'); await settle();
+      expect(stops(el)).toEqual(['assets/img']); // its ancestors opened, and the stop follows the directory
+    } finally { globalThis.fetch = original; }
+  });
+
+  it('moves with the arrow keys, Home and End, opens and closes with Right and Left, and takes the tab stop along', async () => {
+    serve();
+    try {
+      const el = await start();
+      item(el, '/').focus();
+      expect((await press('ArrowDown')).defaultPrevented).toBe(true);
+      expect(focused()).toBe('assets');
+      expect(stops(el)).toEqual(['assets']);
+      await press('ArrowDown'); expect(focused()).toBe('lazy'); // assets is closed: its children are not shown
+      await press('ArrowUp'); expect(focused()).toBe('assets');
+      await press('ArrowRight'); // opens, and focus stays
+      expect(focused()).toBe('assets');
+      expect(el.state?.tree.open).toContain('assets');
+      expect(item(el, 'assets').getAttribute('aria-expanded')).toBe('true');
+      await press('ArrowRight'); expect(focused()).toBe('assets/img'); // then into the first subdirectory
+      await press('ArrowRight'); expect(focused()).toBe('assets/img');
+      await press('ArrowRight'); expect(focused()).toBe('assets/img/redwoods');
+      await press('ArrowRight'); expect(focused()).toBe('assets/img/redwoods'); // nothing to open
+      await press('ArrowLeft'); expect(focused()).toBe('assets/img'); // to the parent
+      await press('ArrowLeft'); // closes, and focus stays
+      expect(focused()).toBe('assets/img');
+      expect(el.state?.tree.open).not.toContain('assets/img');
+      await press('ArrowDown'); expect(focused()).toBe('assets/docs'); // redwoods is hidden again
+      await press('End'); expect(focused()).toBe('uploads');
+      await press('ArrowDown'); expect(focused()).toBe('uploads'); // no wrapping
+      await press('Home'); expect(focused()).toBe('/');
+      await press('ArrowLeft'); expect(focused()).toBe('/'); // the root stays open and has no parent
+      expect(item(el, '/').previousElementSibling).toHaveProperty('open', true);
+      expect(stops(el)).toEqual(['/']);
+      // a key held with a modifier is not the tree's
+      expect((await press('ArrowDown', { shiftKey: true })).defaultPrevented).toBe(false);
+      expect(focused()).toBe('/');
+    } finally { globalThis.fetch = original; }
+  });
+
+  it('opens a directory the server has not expanded by fetching that level', async () => {
+    serve();
+    try {
+      const el = await start();
+      item(el, 'lazy').focus();
+      expect(item(el, 'lazy').getAttribute('aria-expanded')).toBe('false');
+      await press('ArrowRight');
+      await until(() => !!item(el, 'lazy/deep'));
+      expect(asked.some((u) => u.includes('tree=lazy'))).toBe(true);
+      expect(focused()).toBe('lazy');
+      await press('ArrowRight'); expect(focused()).toBe('lazy/deep');
+      // one that holds no directories becomes a leaf, and the focus stays on it through that redraw
+      item(el, 'none').focus();
+      await press('ArrowRight');
+      await until(() => !item(el, 'none').hasAttribute('aria-expanded'));
+      expect(item(el, 'none').previousElementSibling?.className).toBe('eureka__tree-leaf');
+      expect(focused()).toBe('none');
+      expect(stops(el)).toEqual(['none']);
+    } finally { globalThis.fetch = original; }
+  });
+
+  it('Enter and Space go into the directory with focus kept, and a held key acts once', async () => {
+    serve();
+    try {
+      const el = await start();
+      item(el, 'uploads').focus();
+      expect((await press('Enter')).defaultPrevented).toBe(true);
+      await until(() => el.state?.listing.path === 'uploads'); await settle();
+      expect(focused()).toBe('uploads');
+      expect(item(el, 'uploads').getAttribute('aria-current')).toBe('page');
+      expect(stops(el)).toEqual(['uploads']);
+      item(el, 'assets').focus();
+      const before = asked.length;
+      await press(' ', { repeat: true });
+      expect(asked.length).toBe(before);
+      expect((await press(' ')).defaultPrevented).toBe(true);
+      await until(() => el.state?.listing.path === 'assets');
+    } finally { globalThis.fetch = original; }
+  });
+
+  it('a character moves to the next directory starting with it, and a bound character keeps its binding', async () => {
+    serve();
+    try {
+      const el = await start();
+      item(el, '/').focus();
+      await press('u'); expect(focused()).toBe('uploads');
+      await new Promise((r) => setTimeout(r, 520)); // a new run
+      await press('l'); expect(focused()).toBe('lazy');
+      await new Promise((r) => setTimeout(r, 520));
+      await press('a'); await press('s'); expect(focused()).toBe('assets'); // typed together: "as"
+      await new Promise((r) => setTimeout(r, 520));
+      await press('z'); expect(focused()).toBe('assets'); // no match: nothing moves
+      await press('?');
+      await until(() => !!el.querySelector('dialog.eureka__shortcuts-modal'));
+      expect(el.querySelector('dialog.eureka__shortcuts-modal')!.textContent).toContain('In the directory tree');
+    } finally { globalThis.fetch = original; }
+  });
+
+  it('a click on a disclosure leaves focus on its tree item', async () => {
+    serve();
+    try {
+      const el = await start();
+      const toggle = item(el, 'assets').previousElementSibling as HTMLDetailsElement;
+      const summary = toggle.querySelector('summary')!;
+      summary.focus(); // as a click does
+      toggle.open = true; toggle.dispatchEvent(new Event('toggle'));
+      await settle();
+      expect(focused()).toBe('assets');
+      expect(stops(el)).toEqual(['assets']);
+      expect(el.state?.tree.open).toContain('assets');
+    } finally { globalThis.fetch = original; }
+  });
+});
+
 describe('the host\'s own API client: the `api` property (07 STATE-51a)', () => {
   // What a static site reading another service passes: one read-only source, folders that do not nest, records with
   // no preview, every change refused, and no archive to offer.

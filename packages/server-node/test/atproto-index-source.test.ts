@@ -3,7 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { createAtprotoIndexSource, startServer, PathError, type AtprotoEntry, type AtprotoIndex, type AtprotoIndexRecord } from '../src/index.js';
+import { Readable } from 'node:stream';
+import { createAtprotoIndexSource, startServer, PathError, type AtprotoEntry, type AtprotoIndex, type AtprotoIndexRecord, type Lookup, type Transport } from '../src/index.js';
 
 const specDir = path.resolve(__dirname, '../../../spec/schema');
 const ajv = new Ajv2020({ allErrors: true, strict: false }); addFormats(ajv);
@@ -230,5 +231,177 @@ describe('one AT Protocol collection across repositories, from an index (11 MS-9
     const bytes = Buffer.concat(chunks).toString('latin1');
     expect(bytes).toContain('self.did_web_carol.example.json');
     expect(bytes).not.toContain('missing.json');
+  });
+});
+
+describe('the blob route: pictures of indexed records, guarded and opt-in (11 MS-98)', () => {
+  const ANN = `did:plc:${'a'.repeat(24)}`, BEN = `did:plc:${'b'.repeat(24)}`, WEB = 'did:web:carol.example';
+  const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(60, 7)]);
+  const blob = (link: string, mimeType: string, size = 64) => ({ $type: 'blob', ref: { $link: link }, mimeType, size });
+  const rows = [
+    { uri: `at://${ANN}/${NSID}/soup`, cid: cid(1), handle: 'ann.example', value: { name: 'Soup', createdAt: '2026-11-03T00:00:00Z', photo: { alt: 'A bowl of soup', image: blob('bafkreisoup0', 'image/jpeg'), aspectRatio: { width: 4, height: 3 } }, drawing: blob('bafkreidraw0', 'image/svg+xml') } },
+    { uri: `at://${ANN}/${NSID}/feast`, cid: cid(2), handle: 'ann.example', value: { name: 'Feast', createdAt: '2026-11-02T00:00:00Z', photo: blob('bafkreihuge0', 'image/png', 99_000_000), clip: blob('bafkreiclip0', 'video/mp4') } },
+    { uri: `at://${BEN}/${NSID}/bread`, cid: cid(3), value: { name: 'Bread', createdAt: '2026-11-01T00:00:00Z', photo: blob('bafkreibread', 'image/webp') } },
+    { uri: `at://${WEB}/${NSID}/self`, cid: cid(4), value: { name: 'Carol', photo: blob('bafkreicarol', 'image/jpeg') } },
+    { uri: `at://${ANN}/${NSID}/plain`, cid: cid(5), handle: 'ann.example', value: { name: 'Plain' } }
+  ];
+  const lookup: Lookup = async (host) => {
+    const a = ({ 'pds.ann.example': ['203.0.114.10'], 'cdn.example': ['104.16.0.1'], 'inside.example': ['10.0.0.5'] } as Record<string, string[]>)[host];
+    if (!a) throw new Error('ENOTFOUND');
+    return a.map((address) => ({ address, family: 4 }));
+  };
+  /** A PLC directory, a PDS and its storage, all in tables; everything asked is recorded. */
+  function world(answers: Record<string, { status: number; headers?: Record<string, string>; body?: Buffer | string }> = {}, pds: Record<string, string> = { [ANN]: 'https://pds.ann.example', [BEN]: 'https://inside.example' }) {
+    const directory: string[] = [], asked: Array<{ url: string; address: string }> = [];
+    const fetchDirectory = (async (input: RequestInfo | URL) => {
+      const did = decodeURIComponent(new URL(String(input)).pathname.slice(1));
+      directory.push(did);
+      return pds[did] ? new Response(JSON.stringify({ id: did, service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: pds[did] }] }), { status: 200 }) : new Response('{}', { status: 404 });
+    }) as typeof fetch;
+    const transport: Transport = async (url, address) => {
+      asked.push({ url: url.href, address: address.address });
+      const a = answers[url.href] ?? { status: 404 };
+      return { status: a.status, headers: a.headers ?? {}, body: Readable.from([Buffer.isBuffer(a.body) ? a.body : Buffer.from(a.body ?? '')]) };
+    };
+    return { directory, asked, fetch: fetchDirectory, blobs: { lookup, transport } };
+  }
+  const getBlob = (origin: string, did: string, link: string) => `${origin}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(did)}&cid=${link}`;
+  const soupAt = getBlob('https://pds.ann.example', ANN, 'bafkreisoup0');
+  const source = (w: ReturnType<typeof world>, blobs: object | boolean = {}) => createAtprotoIndexSource({ id: 0, name: 'feed', collection: NSID, index: pagedIndex(rows, 50).index, fetch: w.fetch, blobs: blobs === false ? false : { ...w.blobs, ...(blobs as object) } });
+  const bytes = async (opened: Awaited<ReturnType<ReturnType<typeof source>['open']>>) => { const chunks: Buffer[] = []; for await (const c of opened!.stream) chunks.push(c as Buffer); return Buffer.concat(chunks); };
+
+  it('is off by default: the references stay data, nothing is served and nothing is fetched', async () => {
+    const w = world({ [soupAt]: { status: 200, body: JPEG } });
+    const off = createAtprotoIndexSource({ id: 0, name: 'feed', collection: NSID, index: pagedIndex(rows, 50).index, fetch: w.fetch });
+    const soup = (await off.listDirectory('ann.example') as AtprotoEntry[]).find((e) => e.filename === 'soup.json')!;
+    expect(soup.atproto.blobs!.every((b) => b.url === undefined)).toBe(true);
+    expect(soup.absolutePreviewURL).toMatch(/\/__thumb\//);
+    expect(await off.open(`blobs/${ANN}/bafkreisoup0.jpg`)).toBeNull();
+    expect(w.directory).toEqual([]); expect(w.asked).toEqual([]);
+  });
+
+  it('with the route on, a picture says where it is served and is the record\'s preview; everything else stays data', async () => {
+    const w = world();
+    const s = source(w);
+    const ann = await s.listDirectory('ann.example') as AtprotoEntry[];
+    expect(validEntries(ann), JSON.stringify(validEntries.errors)).toBe(true);
+    const by = Object.fromEntries(ann.map((e) => [e.filename, e]));
+    const url = `/sources/feed/blobs/${encodeURIComponent(ANN)}/bafkreisoup0.jpg`; // a URL path, so the DID's colons are encoded
+    expect(by['soup.json']!.atproto.blobs).toEqual([
+      { cid: 'bafkreisoup0', mimeType: 'image/jpeg', size: 64, alt: 'A bowl of soup', aspectRatio: { width: 4, height: 3 }, url },
+      { cid: 'bafkreidraw0', mimeType: 'image/svg+xml', size: 64 } // SVG is a document, never served
+    ]);
+    expect(by['soup.json']!.absolutePreviewURL).toBe(url);
+    expect(by['soup.json']!.alt).toBe('A bowl of soup');
+    expect(by['feast.json']!.atproto.blobs!.map((b) => b.url)).toEqual([undefined, undefined]); // over the cap by its own account, and a video
+    expect(by['feast.json']!.absolutePreviewURL).toMatch(/\/__thumb\//);
+    expect(by['plain.json']!.absolutePreviewURL).toMatch(/\/__thumb\//);
+    const carol = await s.listDirectory(WEB) as AtprotoEntry[];
+    expect(carol[0]!.atproto.blobs![0]!.url).toBeUndefined(); // did:web is never resolved
+    expect(w.directory).toEqual([]); expect(w.asked).toEqual([]); // listing fetches nothing
+  });
+
+  it('serves a picture from the repository\'s own server, through the guard, as what its bytes say it is', async () => {
+    const w = world({
+      [soupAt]: { status: 307, headers: { location: 'https://cdn.example/signed/soup?sig=1' } },
+      'https://cdn.example/signed/soup?sig=1': { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-length': String(JPEG.length) }, body: JPEG }
+    });
+    const s = source(w);
+    const opened = await s.open(`blobs/${ANN}/bafkreisoup0.jpg`);
+    expect(opened).toMatchObject({ contentType: 'image/jpeg', size: JPEG.length, headers: { 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=31536000, immutable', 'content-security-policy': "default-src 'none'; sandbox" } });
+    expect((await bytes(opened)).equals(JPEG)).toBe(true);
+    expect(w.directory).toEqual([ANN]);
+    expect(w.asked).toEqual([{ url: soupAt, address: '203.0.114.10' }, { url: 'https://cdn.example/signed/soup?sig=1', address: '104.16.0.1' }]);
+    // again: from memory, with neither the directory nor the PDS asked; and as the handler hands the path over
+    expect((await bytes(await s.open(`blobs/${encodeURIComponent(ANN)}/bafkreisoup0.jpg`))).equals(JPEG)).toBe(true);
+    expect((await bytes(await s.open(`blobs/${ANN}/bafkreisoup0`, { start: 0, end: 1 }))).equals(JPEG.subarray(0, 2))).toBe(true);
+    expect(w.directory).toHaveLength(1); expect(w.asked).toHaveLength(2);
+  });
+
+  it('serves only what an indexed record references, and asks no one about anything else', async () => {
+    const w = world({ [soupAt]: { status: 200, body: JPEG } });
+    const s = source(w);
+    for (const p of [
+      `blobs/${ANN}/bafkreiother.jpg`, // a content id no record names
+      `blobs/${BEN}/bafkreisoup0.jpg`, // a real content id under another repository
+      `blobs/${ANN}/bafkreidraw0.svg`, `blobs/${ANN}/bafkreiclip0.mp4`, `blobs/${ANN}/bafkreihuge0.png`, // named, but not served
+      `blobs/${WEB}/bafkreicarol.jpg`, `blobs/did:plc:short/bafkreisoup0.jpg`, `blobs/${ANN}`, `blobs/${ANN}/../x`, 'blobs/%zz', `blobs/${ANN}/bafkreisoup0.jpg/extra`
+    ]) expect(await s.open(p), p).toBeNull();
+    expect(w.directory).toEqual([]); expect(w.asked).toEqual([]);
+  });
+
+  it('refuses a repository whose server is not on the public internet, without asking it', async () => {
+    const w = world({ [getBlob('https://inside.example', BEN, 'bafkreibread')]: { status: 200, body: JPEG } });
+    const lines: string[] = [];
+    const s = createAtprotoIndexSource({ id: 0, name: 'feed', collection: NSID, index: pagedIndex(rows, 50).index, fetch: w.fetch, blobs: w.blobs, log: (l) => lines.push(l) });
+    await expect(s.open(`blobs/${BEN}/bafkreibread.webp`)).rejects.toMatchObject({ status: 502, message: 'the picture could not be fetched' }); // and not why: that goes to the log
+    expect(w.asked).toEqual([]);
+    expect(lines.some((l) => l.includes('refused') && l.includes('not public'))).toBe(true);
+    for (const endpoint of ['http://pds.ann.example', 'https://pds.ann.example:8443', 'https://10.0.0.5', 'https://localhost']) {
+      const other = world({}, { [ANN]: endpoint });
+      await expect(source(other).open(`blobs/${ANN}/bafkreisoup0.jpg`), endpoint).rejects.toMatchObject({ status: 502 });
+      expect(other.asked).toEqual([]);
+    }
+    const redirected = world({ [soupAt]: { status: 302, headers: { location: 'https://inside.example/secret' } } });
+    await expect(source(redirected).open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502 });
+    expect(redirected.asked.map((a) => a.url)).toEqual([soupAt]);
+  });
+
+  it('refuses what is not a picture, and what is too large, whatever anyone declared', async () => {
+    const html = world({ [soupAt]: { status: 200, headers: { 'content-type': 'image/jpeg' }, body: '<!doctype html><script>alert(1)</script>' } });
+    await expect(source(html).open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502, message: 'that is not a picture this server serves' });
+    const svg = world({ [soupAt]: { status: 200, body: '<svg xmlns="http://www.w3.org/2000/svg"/>' } });
+    await expect(source(svg).open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502 });
+    const declared = world({ [soupAt]: { status: 200, headers: { 'content-length': '5000' }, body: JPEG } });
+    await expect(source(declared, { maxBytes: 4096 }).open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502, message: 'the picture is larger than this server serves' });
+    const lying = world({ [soupAt]: { status: 200, headers: { 'content-length': '10' }, body: Buffer.concat([JPEG, Buffer.alloc(8192)]) } });
+    await expect(source(lying, { maxBytes: 4096 }).open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502, message: 'the picture is larger than this server serves' });
+    const small = source(world(), { maxBytes: 32 }); // the record says 64 bytes: over the cap, so it is not offered at all
+    expect(((await small.listDirectory('ann.example')) as AtprotoEntry[]).find((e) => e.filename === 'soup.json')!.atproto.blobs![0]!.url).toBeUndefined();
+  });
+
+  it('maps what the repository\'s server and the directory answer', async () => {
+    expect(await source(world({ [soupAt]: { status: 404 } })).open(`blobs/${ANN}/bafkreisoup0.jpg`)).toBeNull();
+    await expect(source(world({ [soupAt]: { status: 429 } })).open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 503 });
+    await expect(source(world({ [soupAt]: { status: 500, body: 'stack trace' } })).open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502, message: 'the picture could not be fetched' });
+    await expect(source(world({}, {})).open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 404, message: 'no such repository' });
+  });
+
+  it('does not ask again at once for a picture that would not come, and fetches one picture once for many requests', async () => {
+    const down = world({ [soupAt]: { status: 500 } });
+    const s = source(down);
+    for (let i = 0; i < 3; i++) await expect(s.open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502 });
+    expect(down.asked).toHaveLength(1); expect(down.directory).toHaveLength(1);
+    const again = source(world({ [soupAt]: { status: 500 } }), { retryAfter: 0 });
+    await expect(again.open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502 });
+    await expect(again.open(`blobs/${ANN}/bafkreisoup0.jpg`)).rejects.toMatchObject({ status: 502 });
+    const up = world({ [soupAt]: { status: 200, body: JPEG } });
+    const many = source(up, { cacheBytes: 0 });
+    const all = await Promise.all([1, 2, 3, 4, 5].map(() => many.open(`blobs/${ANN}/bafkreisoup0.jpg`)));
+    expect(all.every((o) => o?.size === JPEG.length)).toBe(true);
+    expect(up.asked).toHaveLength(1); // five requests at once, one fetch
+    await many.open(`blobs/${ANN}/bafkreisoup0.jpg`);
+    expect(up.asked).toHaveLength(2); // nothing kept in memory, so the next request fetches again
+  });
+
+  it('through the handler: the picture, its headers, and 404 for what is not indexed', async () => {
+    const w = world({ [soupAt]: { status: 200, body: JPEG } });
+    const srv = await startServer({ sources: [source(w)], port: 0 });
+    try {
+      const origin = `http://127.0.0.1:${srv.port}`;
+      const listed = await (await fetch(`${origin}/media/sources/0?path=ann.example`)).json() as AtprotoEntry[];
+      const soup = listed.find((e) => e.filename === 'soup.json')!;
+      const res = await fetch(origin + soup.absolutePreviewURL!);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('image/jpeg');
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+      expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+      expect(Buffer.from(await res.arrayBuffer()).equals(JPEG)).toBe(true);
+      expect((await fetch(`${origin}/sources/feed/blobs/${ANN}/bafkreiother.jpg`)).status).toBe(404);
+      expect((await fetch(`${origin}/sources/feed/blobs/${BEN}/bafkreibread.webp`)).status).toBe(502);
+      const record = await fetch(origin + soup.absoluteURL); // a record keeps the handler's own headers
+      expect(record.headers.get('cache-control')).toBe('private, max-age=60');
+    } finally { await srv.close(); }
   });
 });

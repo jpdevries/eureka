@@ -665,8 +665,9 @@ first. The protocol has no network-wide listing (a PDS lists its own
 repositories and a relay streams events), so somebody has to have been
 listening; the host names that index and the driver shapes what it
 yields as folders. It is a separate driver from §4.3 because nothing
-but the entries is shared: there is no repository to describe, no PDS
-to ask and no blob to serve.
+but the entries is shared: there is no repository to describe and, as
+installed, no PDS to ask and no blob to serve. A host that wants the
+pictures of indexed records turns on the route of MS-98.
 
 - **MS-94 Model.** `createAtprotoIndexSource({ collection, index })`
   takes one NSID and an index. The root lists `recent`, the newest
@@ -722,15 +723,84 @@ to ask and no blob to serve.
   one and `blobs`, the blob references the record makes (`cid`,
   `mimeType`, `size`, and `alt` and `aspectRatio` where the parent
   object has them), as data. A repository's folder entry carries
-  `atproto.did` and `handle`. The driver fetches nothing but the index:
-  it resolves no DID, asks no PDS and serves no blob, and a record the
-  index did not yield does not open. In §4.3 the host names the one
-  repository the server talks to; here the DIDs come from whoever
-  published a record, and resolving one (`did:web` above all) or
+  `atproto.did` and `handle`. As installed, the driver fetches nothing
+  but the index: it resolves no DID, asks no PDS and serves no blob, and
+  a record the index did not yield does not open. In §4.3 the host names
+  the one repository the server talks to; here the DIDs come from
+  whoever published a record, and resolving one (`did:web` above all) or
   fetching a blob from the PDS its document names would have the server
   request an address a stranger chose. A host that wants a record's
-  picture builds it from `blobs` against a service it trusts, or draws
-  it in a card (01 CON-12b).
+  picture builds it from `blobs` against a service it trusts, draws it
+  in a card (01 CON-12b), or turns on the route of MS-98.
+- **MS-98 Pictures of indexed records (opt-in).** With `blobs: true`
+  (or an object of the limits below) the source serves the pictures
+  that indexed records reference, at
+  `{urlPrefix}/blobs/{did}/{cid}.{ext}`, by fetching each from its
+  repository's PDS. Without the option the driver MUST NOT make any of
+  these requests, and installing the source never starts one: a blob is
+  fetched when somebody asks for its URL and at no other time. With the
+  route on, a reference the route will serve gains `url` in
+  `atproto.blobs`, and a record's `absolutePreviewURL` is its first such
+  picture (with that picture's `alt` as the entry's `alt`); a record
+  with none keeps its text thumbnail. Because the addresses involved are
+  chosen by whoever published a record, every one of these holds:
+  1. *Only what the index named.* A URL opens only when a record in the
+     current read of the index, in that repository, references that
+     content id. Anything else is 404 and causes no outbound request, so
+     a visitor cannot make the server fetch something of their choosing.
+  2. *`did:plc` only.* The repository's server is read from its DID
+     document in the PLC directory, the one address in the route that
+     the host chooses (`plcDirectory`, default `https://plc.directory`).
+     `did:web` is never resolved: resolving it means requesting a host
+     name the publisher wrote. A blob of a `did:web` repository stays
+     data. The document must be for the DID asked about; the PDS is
+     remembered for `identityTtl` (default one hour).
+  3. *Public https hosts only, at every hop.* The PDS endpoint, and
+     every redirect from it (`getBlob` commonly answers 307 to a signed
+     storage URL), must be `https` on the default port, without
+     credentials, with a host name rather than an address literal, and
+     every address that name resolves to must be on the public internet:
+     not loopback, private, link-local (where cloud metadata services
+     live), carrier-grade NAT, unique-local, multicast, documentation or
+     reserved, in IPv4 or in any IPv6 form that carries an IPv4 address.
+     The connection is made to the address that was checked, so a name
+     cannot resolve one way for the check and another for the request.
+     At most three redirects are followed, by hand, each one checked the
+     same way. A hop that fails is refused before it is requested.
+  4. *Pictures only, judged by their bytes.* A reference is offered only
+     when its record declares JPEG, PNG, GIF, WebP or AVIF, and a
+     response is served only when its first bytes are one of those,
+     under that type, whatever the record or the PDS said. SVG is never
+     served: it is a document that can run script on the origin serving
+     it. Responses carry `X-Content-Type-Options: nosniff` and
+     `Content-Security-Policy: default-src 'none'; sandbox`.
+  5. *A size cap.* `maxBytes` (default 10 MB) bounds a picture. A
+     reference whose record declares more is not offered; a response
+     that declares more is refused unread; one that turns out longer is
+     dropped at the cap.
+  6. *Bounded work.* At most `concurrency` pictures are fetched at a
+     time (default 4), one fetch serves every request for the same
+     picture, a fetch has `timeoutMs` in all (default 20 s), a picture
+     that could not be fetched is not asked for again for `retryAfter`
+     (default one minute), and at most `cacheBytes` of pictures are kept
+     in memory (default 32 MB).
+
+  A picture is served `Cache-Control: private, max-age=31536000,
+  immutable`, since a content id names its bytes, and honours `Range`.
+  Failures are 502 (503 when the PDS answered 429, 404 when the PDS or
+  the directory has no such blob or repository), and the message never
+  says what was refused or why (MS-08); that goes to the log. Not
+  checked: that the bytes hash to the content id.
+
+  The guards do not remove what the route costs, which is why it is
+  off until asked for (informative). The host pays for the bytes, and
+  the grid's preview is the whole picture: the server does not resize
+  it (§6 renders previews of files, and a record's file is its JSON).
+  Pictures that strangers published are served from the
+  host's own origin, so what they show is the host's to moderate. And
+  every visitor's requests reach a PDS from one address: a PDS that
+  limits requests by address (about 3 000 in five minutes on the large
+  hosted ones) limits the whole site at once.
 
 ## 5. WebDAV (`createWebDavSource`)
 
