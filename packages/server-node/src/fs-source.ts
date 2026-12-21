@@ -27,8 +27,12 @@ export interface MediaSource extends Source {
   remove(p: string): Promise<void>;
   removeMany(dir: string, filenames: string[]): Promise<Entry[]>;
   zip(dir: string, filenames: string[]): Promise<Readable>;
-  /** Serve a file for `absoluteURL` requests (optionally a byte range), or null when outside the source. */
-  open(p: string, range?: { start: number; end?: number }): Promise<{ stream: Readable; size: number; contentType: string; start?: number; end?: number } | null>;
+  /**
+   * Serve a file for `absoluteURL` requests (optionally a byte range), or null when outside the source. `headers` are
+   * response headers for this file, over the handler's own (a driver serving bytes it does not own sets `nosniff` and
+   * how long they may be kept; 11 MS-98).
+   */
+  open(p: string, range?: { start: number; end?: number }): Promise<{ stream: Readable; size: number; contentType: string; start?: number; end?: number; headers?: Record<string, string> } | null>;
   /**
    * The text thumbnail of a text-like file (02 HTML-66c), or null for other files. Cached by size and mtime.
    * `maxAge` (seconds) says how long this one rendering may be kept without asking again, whatever its URL: a source

@@ -169,7 +169,7 @@ export function tidTime(rkey: string): number | undefined {
 }
 
 /** A blob reference found in a record, with what its parent object says about it (`alt`, `aspectRatio` on a Bluesky image or video). */
-export interface BlobRef { cid: string; mimeType: string; size?: number; alt?: string; aspectRatio?: { width: number; height: number } }
+export interface BlobRef { cid: string; mimeType: string; size?: number; alt?: string; aspectRatio?: { width: number; height: number }; /** Where this server serves the blob, when it does (11 MS-98). */ url?: string }
 /** Every blob a record value references: `{ $type: "blob", ref: { $link }, mimeType, size }` and the legacy `{ cid, mimeType }` form. */
 export function blobRefs(value: unknown): BlobRef[] {
   const out: BlobRef[] = [];

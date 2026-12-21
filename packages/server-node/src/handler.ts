@@ -307,8 +307,8 @@ export function createEurekaHandler(opts: HandlerOptions): NodeHandler {
           if (!file) { json(res, { error: 'not found' }, 404); return true; }
           if (range && file.start !== undefined && file.end !== undefined) {
             if (file.end < file.start) { res.writeHead(416, { 'content-range': `bytes */${file.size}` }); res.end(); return true; }
-            res.writeHead(206, { 'content-type': file.contentType, 'content-length': file.end - file.start + 1, 'content-range': `bytes ${file.start}-${file.end}/${file.size}`, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=60' });
-          } else res.writeHead(200, { 'content-type': file.contentType, 'content-length': file.size, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=60' });
+            res.writeHead(206, { 'content-type': file.contentType, 'content-length': file.end - file.start + 1, 'content-range': `bytes ${file.start}-${file.end}/${file.size}`, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=60', ...file.headers });
+          } else res.writeHead(200, { 'content-type': file.contentType, 'content-length': file.size, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=60', ...file.headers }); // a driver's own headers for this file win (11 MS-98)
           file.stream.pipe(res); return true;
         }
       }
