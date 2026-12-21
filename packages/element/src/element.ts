@@ -10,7 +10,7 @@ import {
 import { createIds, instance, type Ctx, type Ids, type ListingWindow } from '@markuptips/eureka-html';
 import { AltSuggestions } from './alt.js';
 import { ATTRIBUTES, buildConfig } from './config.js';
-import { fragmentFrom, morphChildren } from './morph.js';
+import { applyDataStyles, fragmentFrom, morphChildren } from './morph.js';
 import { ListingWindower, scrollerOf, type Anchor } from './window.js';
 
 interface Hydrated {
@@ -541,6 +541,7 @@ export class EurekaBrowser extends HTMLElement {
     const ctx: Ctx = { state, t: this.#t, ids: this.#ids, level: 1, iconSprite: this.#iconSprite, rowMemo: { previous: this.#rowMarkup, next }, ...(listingWindow ? { window: listingWindow } : {}), keymap: this.#keymap, actions: this.#hostActions, cards: this.#cards, previews: this.#previews, placeholderIndex: this.#placeholderIndex, goto: this.#gotoText, ...(this.#moveMissing !== undefined ? { moveMissing: this.#moveMissing } : {}), platform: /Mac|iPhone|iPad/.test(navigator.platform) ? 'mac' : 'other', ...(this.#contextTarget ? { contextMenu: { path: this.#contextTarget } } : {}), ...(this.#treeFocus?.at === this.#treeAt(state) ? { treeFocus: this.#treeFocus.cd } : {}), playing: this.#playing, textThumbnails: this.#textThumbs, ...(this.#alt?.view ? { alt: this.#alt.view } : {}) };
     const byId = new Map<string, string>();
     morphChildren(this, fragmentFrom(instance(ctx).value), { resolveKeep: (id) => { if (!byId.size) for (const [p, m] of next) byId.set(this.#ids.item('row', basename(p)), m); return byId.get(id); } });
+    applyDataStyles(this); // nodes the morph adopted whole: their proportions, depth and spacer sizes, before anything measures (02 HTML-06)
     this.#rowMarkup = next;
     this.#handCards(state);
     this.#afterRender(state);

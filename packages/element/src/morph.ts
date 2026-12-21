@@ -76,8 +76,42 @@ export function morphNode(from: ChildNode, to: ChildNode, options: MorphOptions 
 function morphCard(from: Element, to: Element): void {
   if (!from.classList.contains('eureka__card')) from.classList.add('eureka__card');
   const name = to.getAttribute('data-card'); if (name !== null && from.getAttribute('data-card') !== name) from.setAttribute('data-card', name);
-  const style = (from as HTMLElement).style, ratio = (to as HTMLElement).style.getPropertyValue('--eureka-media-ratio');
-  if (style.getPropertyValue('--eureka-media-ratio') !== ratio) { if (ratio) style.setProperty('--eureka-media-ratio', ratio); else style.removeProperty('--eureka-media-ratio'); }
+  const ratio = to.getAttribute('data-ratio');
+  if (ratio === null) from.removeAttribute('data-ratio'); else if (from.getAttribute('data-ratio') !== ratio) from.setAttribute('data-ratio', ratio);
+  styleFromData(from as HTMLElement);
+}
+
+/**
+ * Markup carries no `style` attribute (02 HTML-06): a Content Security Policy whose `style-src` has no 'unsafe-inline'
+ * refuses the attribute, from the parser and from `setAttribute` alike. The few values that differ per element travel as
+ * data attributes, and are set here through the CSSOM, which such a policy allows:
+ * `data-ratio="W / H"` (media proportions), `data-depth="N"` (a tree level), `data-block-size="N"` (a spacer, in px).
+ */
+const DATA_STYLED = '[data-ratio], [data-depth], [data-block-size]';
+const RATIO = /^\d+(?:\.\d+)? \/ \d+(?:\.\d+)?$/, COUNT = /^\d+$/;
+
+/** Set the styles the data attributes of `root`'s descendants ask for; cheap to repeat, since a value already there is left alone. */
+export function applyDataStyles(root: ParentNode): void {
+  for (const el of root.querySelectorAll<HTMLElement>(DATA_STYLED)) styleFromData(el);
+}
+
+function styleFromData(el: HTMLElement): void {
+  const style = el.style;
+  if (!style) return;
+  const put = (prop: string, value: string | null): void => {
+    if (value === null) { if (style.getPropertyValue(prop)) style.removeProperty(prop); }
+    else if (style.getPropertyValue(prop) !== value) style.setProperty(prop, value);
+  };
+  const ratio = el.getAttribute('data-ratio'), depth = el.getAttribute('data-depth'), size = el.getAttribute('data-block-size');
+  const r = ratio !== null && RATIO.test(ratio) ? ratio : null;
+  if (el.classList.contains('eureka__card')) { put('--eureka-media-ratio', r); return; } // a host's element (02 HTML-66i): every other inline style on it is the host's
+  // an animated picture's wrapper takes the proportions itself; a skeleton reads them through the custom property
+  const own = el.classList.contains('eureka__media-animated') || el.classList.contains('eureka__media-object');
+  put('aspect-ratio', own ? r : null);
+  put('--eureka-media-ratio', own ? null : r);
+  put('--depth', depth !== null && COUNT.test(depth) ? depth : null);
+  put('block-size', size !== null && COUNT.test(size) ? `${size}px` : null);
+  if (!el.getAttribute('style')) el.removeAttribute('style'); // nothing left: no empty attribute behind
 }
 
 const KEEP: Record<string, Set<string>> = { DIALOG: new Set(['open']) };
@@ -85,7 +119,14 @@ const KEEP: Record<string, Set<string>> = { DIALOG: new Set(['open']) };
 function morphAttributes(from: Element, to: Element): void {
   const keep = KEEP[from.tagName];
   for (const a of Array.from(to.attributes)) if (from.getAttribute(a.name) !== a.value) from.setAttribute(a.name, a.value);
-  for (const a of Array.from(from.attributes)) if (!to.hasAttribute(a.name) && !keep?.has(a.name)) from.removeAttribute(a.name);
+  // `style` is never in the markup (02 HTML-06), so it is not the markup's to remove: what the data attributes ask for is
+  // kept in step below, and anything else on it was set through the CSSOM by the element (the row menu's position)
+  let styled = false;
+  for (const a of Array.from(from.attributes)) {
+    if (a.name === 'style' && !to.hasAttribute('style')) { styled = true; continue; }
+    if (!to.hasAttribute(a.name) && !keep?.has(a.name)) from.removeAttribute(a.name);
+  }
+  if (styled || from.matches(DATA_STYLED)) styleFromData(from as HTMLElement);
 }
 
 function syncControl(from: Element, to: Element): void {

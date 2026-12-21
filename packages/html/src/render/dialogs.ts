@@ -163,7 +163,7 @@ function altDialog(ctx: Ctx, shell: (cls: string, title: string, body: Raw) => R
 function folderRadio(ctx: Ctx, cd: string, name: string, depth: number, paths: readonly string[], dest: string): Raw {
   const id = ctx.ids.id('move-folder__' + (cd === '/' ? 'root' : cssSafe(cd)));
   // named by its whole path, which ends with the visible name (WCAG 2.5.3), so two folders called "img" read apart
-  return html`<div class="eureka__folder-picker__item" style="--depth: ${depth}"><input type="radio" id="${id}" name="eureka__move-folder" value="${cd}" aria-label="${cd === '/' ? name : cd}"${attr('checked', dest !== '' && dest === cd)}${attr('disabled', transferProblem(paths, cd) !== null)}><label for="${id}">${name}</label></div>`;
+  return html`<div class="eureka__folder-picker__item" data-depth="${depth}"><input type="radio" id="${id}" name="eureka__move-folder" value="${cd}" aria-label="${cd === '/' ? name : cd}"${attr('checked', dest !== '' && dest === cd)}${attr('disabled', transferProblem(paths, cd) !== null)}><label for="${id}">${name}</label></div>`;
 }
 
 const KEY_NAMES: Record<string, string> = { ' ': 'key.space', Enter: 'key.enter', Escape: 'key.escape', Backspace: 'key.backspace', Delete: 'key.delete', Home: 'key.home', End: 'key.end', PageUp: 'key.pageUp', PageDown: 'key.pageDown', ArrowUp: 'key.arrowUp', ArrowDown: 'key.arrowDown', ArrowLeft: 'key.arrowLeft', ArrowRight: 'key.arrowRight' };

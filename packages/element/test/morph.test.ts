@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { fragmentFrom, morphChildren } from '../src/morph.js';
+import { applyDataStyles, fragmentFrom, morphChildren } from '../src/morph.js';
 
 const host = (markup: string) => { const d = document.createElement('div'); d.innerHTML = markup; return d; };
 const apply = (d: HTMLElement, markup: string) => morphChildren(d, fragmentFrom(markup));
@@ -64,20 +64,58 @@ describe('keep placeholders (PERF-11)', () => {
   });
 });
 
+describe('styles from data attributes (02 HTML-06)', () => {
+  it('sets proportions, depth and spacer sizes through the CSSOM, and leaves a value that is already there alone', () => {
+    const d = host('<p class="eureka__media-skeleton" data-ratio="4000 / 3000"></p><span class="eureka__media-animated" data-ratio="336 / 125"></span>'
+      + '<div class="eureka__folder-picker__item" data-depth="2"></div><table><tbody><tr class="eureka__spacer" id="s" data-block-size="1200"></tr></tbody></table>');
+    applyDataStyles(d);
+    const [skeleton, animated, item] = [...d.children] as HTMLElement[];
+    const spacer = d.querySelector<HTMLElement>('#s')!;
+    expect(skeleton!.style.getPropertyValue('--eureka-media-ratio')).toBe('4000 / 3000');
+    expect(animated!.style.getPropertyValue('aspect-ratio')).toBe('336 / 125');
+    expect(animated!.style.getPropertyValue('--eureka-media-ratio')).toBe('');
+    expect(item!.style.getPropertyValue('--depth')).toBe('2');
+    expect(spacer.style.getPropertyValue('block-size')).toBe('1200px');
+    applyDataStyles(d);
+    expect(spacer.style.getPropertyValue('block-size')).toBe('1200px');
+  });
+  it('ignores a value that is not a ratio or a count', () => {
+    const d = host('<p class="eureka__media-skeleton" data-ratio="1; color: red"></p><div data-depth="2em"></div><div data-block-size="-4"></div>');
+    applyDataStyles(d);
+    for (const el of d.children) expect(el.hasAttribute('style')).toBe(false);
+  });
+  it('a morph keeps them in step and never wipes what the element set through the CSSOM', () => {
+    const d = host('<table><tbody><tr class="eureka__spacer" id="s" data-block-size="1200"></tr><tr id="r"><td><p id="k" class="eureka__media-skeleton" data-ratio="4 / 3"></p></td></tr></tbody></table><div id="menu"></div>');
+    applyDataStyles(d);
+    const spacer = d.querySelector<HTMLElement>('#s')!, skeleton = d.querySelector<HTMLElement>('#k')!, menu = d.querySelector<HTMLElement>('#menu')!;
+    menu.style.setProperty('left', '12px'); // the row menu's position
+    apply(d, '<table><tbody><tr class="eureka__spacer" id="s" data-block-size="800"></tr><tr id="r"><td><p id="k" class="eureka__media-skeleton"></p></td></tr></tbody></table><div id="menu"></div>');
+    expect(d.querySelector('#s')).toBe(spacer);
+    expect(spacer.style.getPropertyValue('block-size')).toBe('800px');
+    expect(skeleton.style.getPropertyValue('--eureka-media-ratio')).toBe(''); // its proportions are no longer known
+    expect(skeleton.hasAttribute('style')).toBe(false);
+    expect(menu.style.getPropertyValue('left')).toBe('12px');
+  });
+});
+
 describe('a host card (02 HTML-66i)', () => {
   it('keeps the card\'s children and its own attributes; only what Eureka wrote is kept in step', () => {
-    const d = host('<div id="cell"><x-card class="eureka__card" data-card="note" data-path="a.json" style="--eureka-media-ratio: 3 / 4"><img alt=""></x-card><button>menu</button></div>');
+    const d = host('<div id="cell"><x-card class="eureka__card" data-card="note" data-path="a.json" data-ratio="3 / 4"><img alt=""></x-card><button>menu</button></div>');
     const card = d.querySelector<HTMLElement>('x-card')!;
+    applyDataStyles(d);
+    expect(card.style.getPropertyValue('--eureka-media-ratio')).toBe('3 / 4');
+    card.style.setProperty('outline', '1px solid'); // the host's own inline style
     card.innerHTML = '<p>drawn by the host</p>';
     card.setAttribute('face', 'back');
     card.classList.add('mine');
-    apply(d, '<div id="cell"><x-card class="eureka__card" data-card="post" data-path="a.json" style="--eureka-media-ratio: 1 / 1"><img alt="new"></x-card><button>Menu</button></div>');
+    apply(d, '<div id="cell"><x-card class="eureka__card" data-card="post" data-path="a.json" data-ratio="1 / 1"><img alt="new"></x-card><button>Menu</button></div>');
     expect(d.querySelector('x-card')).toBe(card);
     expect(card.innerHTML).toBe('<p>drawn by the host</p>');
     expect(card.getAttribute('face')).toBe('back');
     expect(card.classList.contains('mine')).toBe(true);
     expect(card.dataset.card).toBe('post');
     expect(card.style.getPropertyValue('--eureka-media-ratio')).toBe('1 / 1');
+    expect(card.style.getPropertyValue('outline')).not.toBe(''); // kept
     expect(d.querySelector('button')!.textContent).toBe('Menu'); // siblings still morph
   });
   it('replaces a card drawn for another path, so one element only ever has one entry', () => {
